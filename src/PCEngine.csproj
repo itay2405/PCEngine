@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Net Condition="'$(Net)' == ''">net8.0-windows</Net>
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>$(Net)</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <AssemblyName>PCEngine</AssemblyName>
+    <RootNamespace>PCEngine</RootNamespace>
+    <Version>1.0.0</Version>
+    <Description>Game memory laboratory</Description>
+    <ApplicationIcon>..\assets\icon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <TieredPGO>true</TieredPGO>
+    <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))=/PCEngine/</PathMap>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ACLab" />
+    <PackageReference Include="Iced" Version="1.21.0" />
+    <PackageReference Include="MoonSharp" Version="2.0.0" />
+    <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
+    <PackageReference Include="Dirkster.AvalonDock" Version="5.1.0" />
+    <PackageReference Include="Dirkster.AvalonDock.Themes.VS2013" Version="5.1.0" />
+    <PackageReference Include="Dirkster.AvalonDock.Serializer.Xml" Version="5.1.0" />
+    <Resource Include="Fonts\*.ttf" />
+    <EmbeddedResource Include="..\THIRD-PARTY-NOTICES.txt" LogicalName="notices" />
+    <Content Include="..\build\practice\Practice*.exe" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\build\net\**\*.*" Exclude="..\build\net\**\*.pdb" Link="net\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

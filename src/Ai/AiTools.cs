@@ -1,0 +1,320 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Threading;
+
+namespace PCEngine
+{
+    /// <summary>What an AI can do with PCEngine. Every answer is short text: names where there are names, one thing a line, and what was left out is said.</summary>
+    public sealed partial class AiTools
+    {
+        public sealed record Take(string Name, string Type, bool Must, string Says, string[] Of);
+        public sealed record Tool(string Name, bool Reads, string Says, Take[] Takes, Func<AiTools, Args, string> Do)
+        {
+            public JsonObject Schema()
+            {
+                var props = new JsonObject(); foreach (var t in Takes) { var o = new JsonObject { ["type"] = t.Type, ["description"] = t.Says }; if (t.Type == "array") o["items"] = new JsonObject { ["type"] = "string" }; if (t.Of != null) o["enum"] = new JsonArray(t.Of.Select(x => (JsonNode)x).ToArray()); props[t.Name] = o; }
+                return new JsonObject { ["name"] = Name, ["description"] = Says, ["inputSchema"] = new JsonObject { ["type"] = "object", ["properties"] = props, ["required"] = new JsonArray(Takes.Where(t => t.Must).Select(t => (JsonNode)t.Name).ToArray()) }, ["annotations"] = new JsonObject { ["readOnlyHint"] = Reads, ["destructiveHint"] = !Reads, ["openWorldHint"] = false } };
+            }
+        }
+        /// <summary>What came with a call. Numbers and texts are taken for each other, because AIs and command lines mix them.</summary>
+        public sealed class Args
+        {
+            readonly JsonObject o; public Args(JsonObject o) => this.o = o; public string Str(string n, string or = null) => o[n] is null ? or : o[n] is JsonValue v ? v.TryGetValue<string>(out var s) ? s : v.ToJsonString() : o[n].ToJsonString(); public string Must(string n) => Str(n) is { } s && s.Trim() != "" ? s : throw new ArgumentException($"\"{n}\" is missing.");
+            public int Int(string n, int or) => Str(n) is not { } s ? or : int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : s.StartsWith("0x") && int.TryParse(s[2..], NumberStyles.HexNumber, null, out v) ? v : throw new ArgumentException($"\"{n}\" should be a whole number."); public bool Yes(string n) => Str(n)?.ToLowerInvariant() is "true" or "yes" or "1";
+            /// <summary>A shell can only give text: a JSON list in it is a list too.</summary>
+            static string[] Listed(string t) { if (!t.StartsWith('[')) return null; try { return new Args(new JsonObject { ["x"] = JsonNode.Parse(t) }).List("x"); } catch (System.Text.Json.JsonException) { return null; } }
+            public string[] List(string n) => o[n] is JsonArray a ? a.Select(x => x is JsonValue v && v.TryGetValue<string>(out var s) ? s : x?.ToJsonString() ?? "null").ToArray() : Str(n) is { Length: > 0 } t ? Listed(t) ?? t.Split(';').Select(x => x.Trim()).ToArray() : Array.Empty<string>();
+            public override string ToString() => string.Join(" ", o.Select(x => $"{x.Key}={(Str(x.Key) is { Length: > 60 } l ? l[..60] + "\u2026" : Str(x.Key))}")).Replace("\n", " ");
+        }
+
+        readonly Session S; readonly Dispatcher ui; readonly object one = new(); public AiTools(Session s) { S = s; ui = Dispatcher.CurrentDispatcher; }
+        T On<T>(Func<T> f) => ui.Invoke(f); void On(Action a) => ui.Invoke(a);
+        public (string text, bool bad) Run(string name, JsonObject with)
+        {
+            var t = All.FirstOrDefault(x => x.Name == name); if (t == null) return ($"There is no tool \"{name}\". There are: {string.Join(", ", All.Select(x => x.Name))}.", true); var stray = with.Select(x => x.Key).Where(k => t.Takes.All(x => x.Name != k)).ToList(); if (stray.Count > 0) return ($"{name} doesn't take \"{stray[0]}\". It takes: {string.Join(", ", t.Takes.Select(x => x.Name))}.", true);
+            lock (one) try { var a = new Args(with); if (!t.Reads) On(() => MainWindow.Now?.Panel<LogPanel>("log").Add($"AI: {name} {a}", true)); return (t.Do(this, a), false); }
+                catch (Exception e) when (e is ArgumentException or BadAddress or AsmError or ScriptError or Win32Exception or InvalidOperationException or NotSupportedException or TimeoutException or FormatException or IOException or MissingMethodException or UnauthorizedAccessException or OperationCanceledException) { return (e.Message, true); }
+                catch (Exception e) when (e is not OutOfMemoryException) { Log.Write("ai: " + e); return ($"PCEngine made a mistake here ({e.GetType().Name}: {e.Message}). Its log has the details.", true); }
+        }
+
+        // ---- small things all of them use ----
+
+        Proc G => S.Game ?? throw new InvalidOperationException("No game is attached. Use games to see what runs, then attach."); IEngine E => (G, S.Shapes?.Engine).Item2 ?? throw new InvalidOperationException("PCEngine doesn't know this game's engine, so there are no classes: " + S.EngineNote + " Use search, code and watch.");
+        /// <summary>Does something the session complains about aloud, and gives the complaint to the AI instead.</summary>
+        void Tell(Func<bool> f) { string said = null; void Hear(string t) => said = t; var ok = On(() => { S.Said += Hear; try { return f(); } finally { S.Said -= Hear; } }); if (!ok) throw new InvalidOperationException(said ?? "That didn't work."); }
+        static string Hex(long a) => a.ToString("X"); string Name(long a) => On(() => S.InFunction(a) ?? S.Short(a)); string Where(long a) => Name(a) is var n && n == Hex(a) ? n : $"{Hex(a)} {n}";
+        static Kind KindOf(string s, Kind or) => s?.Trim().ToLowerInvariant() switch { null or "" => or, "auto" or "any" => Kind.Auto, "byte" or "bool" or "u8" or "i8" => Kind.Byte, "short" or "int16" or "i16" or "u16" => Kind.Int16, "int" or "int32" or "i32" or "u32" => Kind.Int32, "long" or "int64" or "i64" or "u64" => Kind.Int64, "float" or "f32" => Kind.Float, "double" or "f64" => Kind.Double, "text" or "string" => Kind.Text, "bytes" => Kind.Bytes, "pointer" or "ptr" => Kind.Pointer, _ => throw new ArgumentException($"\"{s}\" isn't a type. Types: byte, short, int, long, float, double, pointer, text, bytes.") };
+        static string Word(Kind k) => k switch { Kind.Int16 => "short", Kind.Int32 => "int", Kind.Int64 => "long", _ => k.ToString().ToLowerInvariant() }; static readonly string[] Types = { "auto", "byte", "short", "int", "long", "float", "double", "text", "bytes", "pointer" };
+        string Lines(IEnumerable<string> l, int max, string none) { var a = l.Take(max + 1).ToList(); if (a.Count == 0) return none; bool more = a.Count > max; if (more) a.RemoveAt(max); return string.Join("\n", a) + (more ? $"\n\u2026 more than {max}. Ask with a narrower find, or a higher max." : ""); }
+        bool Has(string text, string find) => string.IsNullOrWhiteSpace(find) || find.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(w => text?.Contains(w, StringComparison.OrdinalIgnoreCase) == true);
+        ClassInfo ClassOf(string n) { var all = E.Classes(); return all.FirstOrDefault(c => c.Name == n) ?? all.FirstOrDefault(c => string.Equals(c.Name, n, StringComparison.OrdinalIgnoreCase)) ?? all.FirstOrDefault(c => c.Name?.EndsWith("." + n, StringComparison.OrdinalIgnoreCase) == true); }
+        ClassInfo Class(string n) => ClassOf(n) ?? throw new ArgumentException($"There is no class {n}." + (E.Classes().Where(c => Has(c.Name, n)).OrderBy(c => c.Name.Length).Take(6).Select(c => c.Name).ToList() is { Count: > 0 } l ? " Close: " + string.Join(", ", l) : ""));
+
+        /// <summary>A place the way an AI writes it: an address, a name, game.exe+10, [a+10]+8, a saved value, or fields: Class.staticField.field, 1F00A0.field, Class.field on the first live object.</summary>
+        (long at, Field field) Place(string s)
+        {
+            s = s.Trim(); _ = G; if (Regex.IsMatch(s, "^0x[0-9A-Fa-f]+$")) return (Convert.ToInt64(s, 16), null); var (at, why) = On(() => { var k = S.Kept.FirstOrDefault(k => k.Name == s); if (k != null) return (k.At, "That value is gone right now."); var a = S.Find(s, out var w); return (a, w); }); if (at == 0 && Regex.IsMatch(s, @"^[A-Za-z_][\w@?$!.]*(\+|$)") && On(() => S.Studies.All(x => x.Base != G.Main.Base))) { Study(G.Main.Base); at = On(() => S.Find(s, out why)); } if (at != 0) return (at, null); // names from the game's file are known once it was read
+            var parts = s.Replace("->", ".").Split('.'); if (S.Shapes?.Engine is { } en && en.Classes().FirstOrDefault(x => x.Name == s) is { } whole) return (en.Instances(whole.Id, 1).FirstOrDefault() is var one and not 0 ? one : throw new InvalidOperationException($"No {whole.Name} exists right now."), null); if (S.Shapes?.Engine is not { } e || parts.Length < 2) throw new ArgumentException($"\"{s}\" leads nowhere: {why ?? "it is 0"}"); long obj = 0; Field f = null; int i = 1;
+            if (Regex.IsMatch(parts[0], "^(0x)?[0-9A-Fa-f]{4,16}$") && ClassOf(parts[0]) == null) obj = Convert.ToInt64(parts[0], 16);
+            else
+            {
+                ClassInfo c = null; for (i = parts.Length - 1; i > 0; i--) if (string.Join(".", parts.Take(i)) is var n && (e.Classes().FirstOrDefault(x => x.Name == n) ?? (i == 1 ? ClassOf(n) : null)) is { } x) { c = x; break; } if (c == null) throw new ArgumentException($"\"{s}\" leads nowhere: there is no class or place named {parts[0]}.");
+                f = e.Get(c.Id).Fields?.FirstOrDefault(x => x.Static && x.At != 0 && x.Name.Equals(parts[i], StringComparison.OrdinalIgnoreCase)); if (f != null) { at = f.At; i++; } else { obj = e.Instances(c.Id, 1).FirstOrDefault(); if (obj == 0) throw new InvalidOperationException($"{c.Name} has no static field {parts[i]}, and no {c.Name} exists right now."); }
+            }
+            for (; i < parts.Length; i++)
+            {
+                if (f != null) { if (f.Kind != Kind.Pointer) { throw new ArgumentException($"{f.Name} is a {f.Type}, not an object."); } obj = e.Plain(G.ReadPtr(at)); if (obj == 0) throw new InvalidOperationException($"{f.Name} is null right now."); }
+                (at, f) = FieldOf(obj, parts[i]);
+            }
+            return (at, f);
+        }
+        (long at, Field f) FieldOf(long obj, string name)
+        {
+            var e = S.Shapes?.Engine; obj = e?.Home(obj) ?? obj; var cls = e?.ClassAt(obj) is { } id and not 0 ? e.Get(id) : null; var f = cls?.Fields?.FirstOrDefault(x => !x.Static && x.Name == name) ?? cls?.Fields?.FirstOrDefault(x => !x.Static && x.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? On(() => S.FieldNamed(S.Shapes.ObjectName(obj), name)); return f == null ? throw new ArgumentException($"{cls?.Name ?? Hex(obj)} has no field {name}.") : (obj + f.Offset, f);
+        }
+        long At(Args a, string n = "at") => Place(a.Must(n)).at;
+        /// <summary>The address of an object: where a field points when a field was named.</summary>
+        long Object(string s) { var (at, f) = Place(s); if (f is { Kind: Kind.Pointer }) at = E.Plain(G.ReadPtr(at)); if (at == 0) throw new InvalidOperationException($"{s} is null right now."); return S.Shapes?.Engine?.Home(at) ?? at; }
+
+        /// <summary>Waits until the module around an address is understood.</summary>
+        Analysis Study(long at) { for (int i = 0; i < 1200; i++) { var a = On(() => S.Study(at)); if (a != null) return a; if (On(() => S.ModuleAt(at) == null || S.Studying == null)) return null; Thread.Sleep(50); } throw new TimeoutException("Still reading the game's code. Ask again in a moment."); }
+        GameMethod Method(string full, int given = -1)
+        {
+            full = Regex.Replace(full, @"\(.*$", "").Trim(); int cut = full.LastIndexOf('.'); if (cut <= 0) throw new ArgumentException("Write a function as Class.Name."); var c = Class(full[..cut]); var name = full[(cut + 1)..]; if (name == "" && full.EndsWith("..ctor")) { name = ".ctor"; c = Class(full[..^6]); }
+            var l = E.Methods(c.Id).Where(m => m.Name == name).ToList(); for (var up = c; l.Count == 0 && up?.Parent != null && (up = ClassOf(up.Parent)) != null;) l = E.Methods(up.Id).Where(m => m.Name == name).ToList(); return (given < 0 ? null : l.FirstOrDefault(m => m.Takes.Count == given)) ?? l.FirstOrDefault() ?? throw new ArgumentException($"{c.Name} has no function {name}. See class {c.Name}.");
+        }
+        long CodeOf(GameMethod m) { long at = E.Compile(m); if (at == 0) throw new InvalidOperationException(m.Name + (m.Written ? " is written in the game's script language: read it with source." : " has no machine code of its own (abstract, visual scripting, or not used yet).")); return at; }
+        /// <summary>A place in code: an address, or Class.Function.</summary>
+        long CodeAt(string s) { try { var (at, f) = Place(s); if (f == null) return at; } catch (Exception e) when (e is ArgumentException or InvalidOperationException && S.Shapes?.Engine != null && s.Contains('.')) { try { return CodeOf(Method(s)); } catch (ArgumentException) { throw e; } } return CodeOf(Method(s)); }
+
+        /// <summary>Data or code: a field named like one, else what CodeAt finds.</summary>
+        long Spot(string s) { try { return Place(s).at; } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return CodeAt(s); } }
+
+        int SizeOf(long at) => S.Shapes.SizeOf(at) is var n and not 0 ? n : 0x100; // unknown: a first look
+        string Slot(long obj, Slot x) { var v = x.Value; if (x.Look is Look.Object or Look.Class or Look.Pointer && x.Target != 0) v = v == Hex(x.Target) ? v : $"{v} @{Hex(x.Target)}"; return $"+{x.Offset:X} {x.Name ?? "?"} = {v}" + (x.Type != null && x.Look is not (Look.Object or Look.Text) ? $"  ({x.Type})" : x.Name == null ? $"  ({Word(x.Kind)})" : ""); }
+        string Show(long at, Field f) => S.Shapes.Show(f, G.Read(at, f.Kind == Kind.Auto ? 4 : Values.Size(f.Kind, G.PtrSize)));
+
+        // ---- games ----
+
+        [System.Runtime.InteropServices.DllImport("user32")] static extern bool EnumWindows(Seen f, IntPtr l); delegate bool Seen(IntPtr h, IntPtr l); [System.Runtime.InteropServices.DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
+        string Games(string find)
+        {
+            var titled = new HashSet<int>(); EnumWindows((h, _) => { if (IsWindowVisible(h)) { N.GetWindowThreadProcessId(h, out var pid); titled.Add((int)pid); } return true; }, IntPtr.Zero); var o = new List<(long mem, string line)>(); var win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            foreach (var p in Process.GetProcesses()) using (p) try { if (p.Id is 0 or 4 || p.Id == Environment.ProcessId) continue; string path = null; try { path = p.MainModule?.FileName; } catch (Win32Exception) { } if (find == null ? !titled.Contains(p.Id) || path?.StartsWith(win, StringComparison.OrdinalIgnoreCase) == true : !Has(p.ProcessName + " " + p.MainWindowTitle, find)) continue; o.Add((p.WorkingSet64, $"{p.Id}  {p.ProcessName}.exe  {p.WorkingSet64 >> 20} MB  {p.MainWindowTitle}{(path == null ? "  (needs administrator rights)" : "")}")); } catch (InvalidOperationException) { }
+            return Lines(o.OrderByDescending(x => x.mem).Select(x => x.line), 40, "Nothing like that runs.");
+        }
+        string Attach(string game)
+        {
+            Process q; if (game.Equals("practice", StringComparison.OrdinalIgnoreCase)) { var exe = Path.Combine(AppContext.BaseDirectory, "Practice64.exe"); q = Process.GetProcessesByName("Practice64").FirstOrDefault() ?? Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = AppContext.BaseDirectory }); q.WaitForInputIdle(3000); }
+            else if (int.TryParse(game, out var pid)) q = Process.GetProcessById(pid); else q = Process.GetProcessesByName(Regex.Replace(game, @"\.exe$", "", RegexOptions.IgnoreCase)).OrderByDescending(x => x.MainWindowHandle != IntPtr.Zero).ThenByDescending(x => JsLink.Leads(x.Id)).ThenByDescending(x => x.WorkingSet64).FirstOrDefault() ?? throw new ArgumentException($"No {game} runs. Use games to see what does.");
+            if (On(() => S.Game?.Process.Id) != q.Id) Tell(() => { if (MainWindow.Now is { } w) return w.OpenGame(q) ? true : throw new InvalidOperationException(w.ToastText.Text); try { S.Open(q); return true; } catch (Win32Exception e) when (e.NativeErrorCode == 5) { throw new InvalidOperationException("Windows doesn't let PCEngine in. The game runs as administrator (then PCEngine and the AI's program have to as well), or it protects itself."); } });
+            for (int i = 0; i < 600 && S.EngineNote == "Reading the engine\u2026"; i++) Thread.Sleep(50); return Status();
+        }
+        static readonly string[] Guards = { "EasyAntiCheat", "BEClient", "vgc", "EOSAC", "nProtect", "xigncode", "ACE-Base" };
+        string Status()
+        {
+            if (S.Game == null) return "No game is attached."; var g = G; var o = new StringBuilder($"{g.Name}.exe, process {g.Process.Id}, {(g.Is64 ? "64" : "32")}-bit. Main module {g.Main?.Name} at {Hex(g.Main?.Base ?? 0)}.\nEngine: {S.EngineNote}"); var e = S.Shapes?.Engine; if (e != null) { o.Append($", {e.Classes().Count:N0} classes"); if (S.Speaker is { } sp) o.Append($", scripts in {sp.Tongue}"); }
+            if (g.Modules().FirstOrDefault(m => Guards.Any(x => m.Name.StartsWith(x, StringComparison.OrdinalIgnoreCase))) is { } guard) o.Append($"\nWARNING: this game runs an anti-cheat ({guard.Name}). Changing it can get the player banned. Ask them first.");
+            try { if (e != null && RootsOf(e) is { Count: > 0 } r) o.Append("\nGood places to start: " + string.Join(", ", r.Select(x => $"{x.name} @{Hex(x.at)}"))); } catch (Exception x) when (x is BadAddress or TimeoutException or NotSupportedException) { }
+            On(() => { if (S.Kept.Count > 0) o.Append($"\nSaved values: {S.Kept.Count} (see values)"); if (S.Scripts.Count > 0) o.Append($"\nScripts: {string.Join(", ", S.Scripts.Select(x => x.Name + (x.On ? " (on)" : "")))}"); if (S.Changes.Count > 0) o.Append($"\nCode changed: {string.Join(", ", S.Changes.Select(c => c.Name))}"); if (S.Scanner.Started) o.Append($"\nSearch: {S.Scanner.Count:N0} places left"); if (S.Debugger?.PausedAt is { } p) o.Append($"\nPAUSED at {Where(p.Ip)}"); }); return o.ToString();
+        }
+        static List<(string name, long at)> RootsOf(IEngine e) => e switch { UnrealView u => u.Roots(), GodotView g => g.Roots(), LuaView l => l.Roots(), JsView j => j.Roots(), ReView r => r.Roots(), _ => new() };
+
+        // ---- values ----
+
+        string Search(Args a)
+        {
+            var sc = (G, S.Scanner).Item2; var step = a.Str("step") ?? (sc.Started ? "narrow" : "new"); var how = a.Str("match", "exact"); var v = a.Str("value"); var b = a.Str("to"); var m = how switch { "exact" => Match.Exact, "bigger" => Match.Bigger, "smaller" => Match.Smaller, "between" => Match.Between, "unknown" => Match.Unknown, "changed" => Match.Changed, "unchanged" => Match.Unchanged, "increased" => b == null && v != null ? Match.IncreasedBy : Match.Increased, "decreased" => b == null && v != null ? Match.DecreasedBy : Match.Decreased, "hidden" => Match.Hidden, "group" => Match.Group, _ => throw new ArgumentException("match: exact, bigger, smaller, between, unknown, changed, unchanged, increased, decreased, hidden or group.") };
+            int max = a.Int("max", 20); var t = Stopwatch.StartNew(); if (step == "undo") { if (!sc.CanUndo) throw new InvalidOperationException("There is no step to go back."); On(sc.Undo); } else if (step == "clear") { On(sc.Reset); return "Search cleared."; }
+            else if (step != "list") { if (m is Match.Exact or Match.Bigger or Match.Smaller or Match.Between or Match.Hidden or Match.Group && string.IsNullOrWhiteSpace(v)) throw new ArgumentException("\"value\" is missing."); if (step == "new") sc.First(KindOf(a.Str("type"), Kind.Auto), m, v, b, null, CancellationToken.None); else if (step == "narrow") sc.Next(m, v, b, null, CancellationToken.None); else throw new ArgumentException("step: new, narrow, undo, clear or list."); }
+            long n = sc.Count; if (step == "new" && m is Match.Unknown or Match.Hidden && step == "new") return "Remembered all of the game's memory. Now let the value change in the game, then narrow with increased, decreased, changed or unchanged" + (m == Match.Hidden ? " (or hidden with the new number)." : "."); if (n == 0) return "0 places. " + (step == "new" ? "The game may keep it as another type, scaled (a bar often counts to 1.0), or scrambled (match hidden)." : "It was ruled out, or it moved. step=undo goes back.");
+            var hits = sc.Take(max); return $"{n:N0} places, {t.Elapsed.TotalSeconds:0.0} s\n" + string.Join("\n", hits.Select(h => { var c = sc.How(h); if (c is { How: Coder.Way.Plus, Key: 0 }) c = null; string W(byte[] x) => c != null ? c.Show(BitConverter.ToInt32(x)) : Values.Show(h.Kind, x); return $"{(On(() => S.Shapes.Place(h.At)) is { } p ? p : Hex(h.At))}  {Word(h.Kind)}  {(G.TryRead(h.At, h.Before.Length, out var now) ? W(now) : "gone")}{(c != null ? "  hidden: " + c : "")}"; })) + (n > max ? $"\n\u2026 {n - max:N0} more" : "");
+        }
+        string ReadAt(Args a)
+        {
+            var (at, f) = Place(a.Must("at")); int n = Math.Clamp(a.Int("count", 1), 1, 4096); var k = KindOf(a.Str("type"), f == null ? Kind.Auto : f.Kind); if (f != null && a.Str("type") == null) return $"{Hex(at)} {f.Owner}.{f.Name} = {Show(at, f)}  ({f.Type})";
+            if (k == Kind.Auto) { var b = new byte[Math.Max(16, n == 1 ? 64 : n)]; int got = G.ReadSome(at, b, b.Length); if (got == 0) throw new BadAddress(at); return string.Join("\n", Enumerable.Range(0, (got + 15) / 16).Select(i => { var r = b.AsSpan(i * 16, Math.Min(16, got - i * 16)).ToArray(); return $"{Hex(at + i * 16)}  {string.Join(" ", r.Select(x => x.ToString("X2"))),-47}  {new string(r.Select(x => x is >= 32 and < 127 ? (char)x : '.').ToArray())}"; })); }
+            if (k is Kind.Text or Kind.Bytes) { var b = new byte[n == 1 ? 256 : n]; int got = G.ReadSome(at, b, b.Length); if (got == 0) throw new BadAddress(at); if (k == Kind.Bytes) return Convert.ToHexString(b, 0, got); bool wide = got > 3 && b[0] != 0 && b[1] == 0 && b[2] != 0; var s = wide ? Encoding.Unicode.GetString(b, 0, got & ~1) : Encoding.UTF8.GetString(b, 0, got); int z = s.IndexOf('\0'); return z < 0 ? s : s[..z]; }
+            int size = Values.Size(k, G.PtrSize); return string.Join("\n", Enumerable.Range(0, n).Select(i => { var b = G.Read(at + i * size, size); return $"{(n > 1 ? $"[{i}] {Hex(at + i * size)} = " : "")}{(k == Kind.Pointer ? Where(BitConverter.ToInt64(b.Concat(new byte[8]).Take(8).ToArray())) : Values.Show(k, b))}"; }));
+        }
+        string WriteAt(Args a)
+        {
+            var (at, f) = Place(a.Must("at")); var v = a.Must("value"); var t = a.Str("type"); var k = t != null ? KindOf(t, Kind.Auto) : f?.Kind ?? On(() => S.Kept.FirstOrDefault(x => x.At == at)?.Kind) ?? throw new ArgumentException("Say the type too: the place has no name that would tell."); if (k == Kind.Auto) throw new ArgumentException("This field holds several values. Read the object at its address, or give a type.");
+            if (k == Kind.Pointer) { long to = v.Trim() is "null" or "0" ? 0 : Object(v); G.WritePtr(at, to); return $"{Hex(at)} leads to {(to == 0 ? "null" : Where(to))} now."; } if (f != null) v = S.Shapes.Typed(f.Names, v, Values.Size(k)); byte[] was = null; int len = k is Kind.Text or Kind.Bytes ? Math.Max(1, Values.Parse(k, v)?.Length ?? 0) : Values.Size(k, G.PtrSize); G.TryRead(at, len, out was); Tell(() => S.Write(at, k, v, len, out _));
+            return $"{Hex(at)}: {(was == null ? "?" : f != null ? S.Shapes.Show(f, was) : Values.Show(k, was))} -> {(f != null ? Show(at, f) : Values.Show(k, G.Read(at, len)))}";
+        }
+        string Kept(Args a)
+        {
+            _ = G; var act = a.Str("do", "list"); if (act == "list") return On(() => Lines(S.Kept.Select(k => { k.Tick(G); return $"{k.Name} = {k.Value}{(k.Held ? "  HELD" : "")}  {k.Place}  ({Word(k.Kind)}{(k.Stable ? "" : ", lost when the game restarts")})"; }), 200, "Nothing is saved yet. values do=keep saves one."));
+            if (act is "undo" or "redo") return On(() => S.Undo(act == "redo"));
+            if (act == "keep") { var text = a.Must("at"); var (at, f) = Place(text); var k = KindOf(a.Str("type"), f?.Kind ?? Kind.Int32); var by = text.Contains('>') ? Address.Parse(text) : null; var x = On(() => S.Keep(at, k, 0, a.Str("name") ?? (f == null ? null : f.Name), by)); if (a.Yes("hold")) On(() => x.Held = true); return $"Kept {x.Name} = {x.Value}{(x.Held ? ", held" : "")}."; }
+            var name = a.Must("name"); var it = On(() => S.Kept.FirstOrDefault(k => k.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) ?? throw new ArgumentException($"No saved value is named {name}.");
+            switch (act) { case "hold": if (a.Str("value") is { } v0) Tell(() => S.Write(it, v0)); On(() => { it.Held = false; it.Tick(G); it.Held = true; }); return it.Held ? $"{it.Name} stays {it.Value}." : throw new InvalidOperationException("It can't be read right now, so it can't be held."); case "release": On(() => it.Held = false); return $"{it.Name} is free again."; case "drop": On(() => S.Drop(it)); return $"{it.Name} is off the list."; case "set": { var v = a.Must("value"); Tell(() => S.Write(it, v)); On(() => it.Tick(G)); return $"{it.Name} = {it.Value}"; } default: throw new ArgumentException("do: list, keep, set, hold, release or drop."); }
+        }
+
+        // ---- classes and objects ----
+
+        string Classes(Args a) { var l = E.Classes().Where(c => Has(c.Name, a.Str("find")) && Has(c.Module, a.Str("module"))); if (a.Str("find") == null && a.Str("module") == null) l = l.Where(c => !E.Foreign(c.Module)); var o = l.OrderBy(c => E.Foreign(c.Module)).ThenBy(c => a.Str("find") == null ? 0 : c.Name.Length).ThenBy(c => c.Name); return $"{o.Count():N0} classes\n" + Lines(o.Select(c => c.Name + (c.Parent == null ? "" : " : " + c.Parent) + (c.Module == null ? "" : $"  [{c.Module}]")), a.Int("max", 60), "None."); }
+        string OneClass(Args a)
+        {
+            var c = Class(a.Must("name")); var i = E.Get(c.Id); var find = a.Str("find"); int max = a.Int("max", 120); var o = new StringBuilder(c.Name); if ((i.Parent ?? c.Parent) is { } up) o.Append(" : " + up); if (c.Module != null) o.Append($"  [{c.Module}]"); var fs = (i.Fields ?? new()).Where(f => Has(f.Name, find)).ToList();
+            string Now(Field f) { if (f.At == 0 || f.Kind == Kind.Auto) return ""; try { return " = " + Show(f.At, f); } catch (BadAddress) { return ""; } } o.Append($"\nFields ({fs.Count}):\n" + Lines(fs.Select(f => f.Static ? $"  static {f.Name}: {f.Type}{Now(f)}{(f.At == 0 ? "" : "  @" + Hex(f.At))}" : $"  +{f.Offset:X} {f.Name}: {f.Type}{(f.Owner != null && f.Owner != c.Name && !c.Name.EndsWith("." + f.Owner) ? "  (from " + f.Owner + ")" : "")}"), max, "  none"));
+            var ms = E.Methods(c.Id).Where(m => Has(m.Name, find)).ToList(); o.Append($"\nFunctions ({ms.Count}):\n" + Lines(ms.Select(m => $"  {(m.Result.Trim() == "" ? "" : m.Result.Trim() + " ")}{m.Sign}{(m.Owner != null && m.Owner != c.Name && !c.Name.EndsWith("." + m.Owner) ? "  (from " + m.Owner + ")" : "")}"), max, "  none")); return o.ToString();
+        }
+        string Objects(Args a)
+        {
+            var c = Class(a.Must("class")); int max = Math.Clamp(a.Int("max", 10), 1, 500); var l = E.Instances(c.Id, max + 1); if (l.Count == 0) return $"No {c.Name} exists right now."; var want = a.List("fields"); return Lines(l.Select(at => { string n = E.NameAt(at); var every = S.Shapes.Read(at, Math.Min(0x800, SizeOf(at))).Where(x => x.Name != "vtable").ToList(); var slots = every.Where(x => x.Name != null); if (want.Length == 0 && !slots.Any()) slots = every.Where(x => x.Look != Look.Empty); slots = want.Length > 0 ? slots.Where(x => want.Contains(x.Name, StringComparer.OrdinalIgnoreCase)) : slots.Take(6); return $"{Hex(at)}{(n == c.Name ? "" : " " + n)}  {string.Join("  ", slots.Select(x => $"{x.Name ?? $"+{x.Offset:X}"}={x.Value}"))}"; }), max, "");
+        }
+        string OneObject(Args a)
+        {
+            long at = Object(a.Must("at")); var sh = S.Shapes ?? throw new InvalidOperationException("No game is attached."); int size = a.Int("size", 0); if (size <= 0) size = SizeOf(at); var l = sh.Read(at, Math.Clamp(size, 8, 0x4000)); var find = a.Str("find"); bool all = a.Yes("all"); var o = l.Where(x => (all || x.Look != Look.Empty || x.Name != null) && Has(x.Name ?? x.Value, find)); return $"{sh.ObjectName(at) ?? "Unknown structure"} @{Hex(at)}\n" + Lines(o.Select(x => Slot(at, x)), a.Int("max", 150), "Nothing but zeros.");
+        }
+        string Call(Args a)
+        {
+            var with = a.List("with"); var m = Method(a.Must("function"), with.Length); if (m.Bare) throw new InvalidOperationException("C++ doesn't say what a function takes or answers, so it can't be called. pseudocode shows what it does."); if (m.Abstract || m.Generic) throw new InvalidOperationException(m.Name + " can't be called by itself."); if (with.Length != m.Takes.Count) throw new ArgumentException($"{m.Sign} takes {m.Takes.Count} values."); long on = 0; if (!m.Static) { on = a.Str("on") is { } s ? Object(s) : E.Instances(Class(a.Must("function")[..a.Must("function").Split('(')[0].LastIndexOf('.')]).Id, 1).FirstOrDefault(); if (on == 0) throw new InvalidOperationException($"No {m.Owner} exists right now, and this function works on one."); }
+            return E.Invoke(m, on, with);
+        }
+
+        // ---- the game's own scripts ----
+
+        IEngine Speaker => (G, S.Speaker).Item2 ?? throw new InvalidOperationException("This game has no script language PCEngine can talk to. Use pseudocode for its code and call for its functions."); ClassInfo Scripted(string n) => Speaker.Classes() is var l && (l.FirstOrDefault(c => c.Name == n) ?? l.FirstOrDefault(c => string.Equals(c.Name, n, StringComparison.OrdinalIgnoreCase))) is { } c ? c : throw new ArgumentException($"There is no class or script {n}.");
+        string Source(Args a)
+        {
+            var c = Scripted(a.Must("class")); var t = Speaker.Source(c.Id) ?? throw new InvalidOperationException(Speaker.SourceWhy ?? $"{c.Name} has no script text."); var l = t.Split('\n'); int from = Math.Max(1, a.Int("from", 1)), n = a.Int("lines", 200); if (a.Str("find") is { } f) { var at = l.Select((x, i) => (x, i)).Where(x => Has(x.x, f)).ToList(); return $"{at.Count} of {l.Length} lines\n" + Lines(at.Select(x => $"{x.i + 1}: {(x.x.Length > 300 ? x.x[..300] + "\u2026" : x.x)}"), 80, "None."); }
+            var part = string.Join("\n", l.Skip(from - 1).Take(n)); if (part.Length > 40000) part = part[..40000] + "\n\u2026 cut: these lines are very long"; return $"// {c.Name}, lines {from}-{Math.Min(l.Length, from + n - 1)} of {l.Length}\n{part}";
+        }
+        string ChangeSource(Args a)
+        {
+            var e = Speaker; var c = Scripted(a.Must("class")); string t; if (a.Yes("restore")) { t = e.Original(c.Id); if (t == null) return "It is the game's own version already."; } else { var now = e.Source(c.Id) ?? throw new InvalidOperationException(e.SourceWhy ?? "It has no script text."); var old = a.Must("old").Replace("\r", ""); int n = Regex.Matches(now, Regex.Escape(old)).Count; if (n != 1) throw new ArgumentException(n == 0 ? "\"old\" isn't in this script. Copy it exactly, tabs included (see source)." : $"\"old\" is there {n} times. Take more of what is around it."); int i = now.IndexOf(old, StringComparison.Ordinal); t = now[..i] + (a.Str("new") ?? "").Replace("\r", "") + now[(i + old.Length)..]; }
+            return e.Rewrite(c.Id, t) is { } why ? throw new InvalidOperationException(why) : a.Yes("restore") ? "The game runs its own version again." : "The game runs your version now, until it is restored or you detach.";
+        }
+        string Console_(Args a) => Speaker.Talk(a.Must("code"), a.Str("it") is { } s ? Object(s) : 0);
+
+        // ---- code ----
+
+        string Listing(Args a)
+        {
+            long at = CodeAt(a.Must("at")); Study(at); int n = Math.Clamp(a.Int("count", 40), 1, 600); int bytes = 0; if (a.Str("count") == null && On(() => S.Study(at)?.Function(at)) is { start: not 0 } f) { at = f.start; bytes = (int)Math.Min(f.end - f.start, 4000); n = 300; }
+            var l = Code.Decode(G, at, n, bytes); return $"{Where(at)}\n" + On(() => string.Join("\n", l.Select(i => { long x = (long)i.IP; return $"{Hex(x)}  {Code.Text(i, y => S.Label(y, x))}{(S.Comment(x) is { } c ? "  ; " + c : "")}"; })));
+        }
+        string PseudoOf(Args a)
+        {
+            long at = CodeAt(a.Must("at")); var st = Study(at); long start = st?.Function(at).start is { } x and not 0 ? st.Owner(x) is var o and not 0 ? o : x : On(() => S.FunctionMade(at, true)?.start ?? at); var known = On(() => S.Known(start)); var p = Pseudo.Of(G, st, start, known); if (p.Lines.Count == 0) throw new InvalidOperationException(p.Why ?? "This function can't be read."); return $"// {Where(start)}{(p.Why == null ? "" : "\n// " + p.Why)}\n{p}";
+        }
+        string Refs(Args a)
+        {
+            long at = Spot(a.Must("at")); Study(at); var l = On(() => S.RefsTo(at)); return $"{l.Count} uses of {Where(at)}\n" + Lines(l.Select(r => { var i = r.kind == RefKind.Data ? "" : Code.Decode(G, r.from, 1).Select(q => Code.Text(q, y => S.Label(y, r.from))).FirstOrDefault(); return $"{r.kind.ToString().ToLowerInvariant()}  {Where(r.from)}  {i}"; }), a.Int("max", 60), "None in the modules read so far.");
+        }
+        string Functions(Args a)
+        {
+            var find = a.Str("find"); long at = a.Str("module") is { } mod ? (G.Mod(mod) ?? throw new ArgumentException($"No module {mod}.")).Base : G.Main.Base; var st = Study(at); if (st == null) throw new InvalidOperationException("This module can't be read."); var o = new List<string>(); On(() => { foreach (var (k, v) in S.Calls.Where(c => Has(c.Value, find)).Take(400)) o.Add($"{Hex(k)}  {v}"); });
+            foreach (var s in st.Starts) { long x = st.Base + s; var n = On(() => S.Named(x)); if (n != null && Has(n, find) && !S.Calls.ContainsKey(x)) o.Add($"{Hex(x)}  {n}"); if (o.Count > 2000) break; } return $"{st.Starts.Length:N0} functions in {st.Module.Name}. Named{(find == null ? "" : " like that")}:\n" + Lines(o, a.Int("max", 60), "None.");
+        }
+        string Strings(Args a)
+        {
+            long at = a.Str("module") is { } mod ? (G.Mod(mod) ?? throw new ArgumentException($"No module {mod}.")).Base : G.Main.Base; var st = Study(at) ?? throw new InvalidOperationException("This module can't be read."); var find = a.Must("find"); return Lines(st.Strings.Where(s => Has(s.Text, find)).OrderByDescending(s => s.Uses > 0).ThenBy(s => s.Text.Length).Select(s => $"{Hex(st.Base + s.At)}  {s.Uses} uses  \"{(s.Text.Length > 160 ? s.Text[..160] + "\u2026" : s.Text)}\""), a.Int("max", 40), "No text like that.");
+        }
+        string Patch(Args a)
+        {
+            if (a.Str("do") == "undo") { long u = a.Str("at") is { } s0 ? CodeAt(s0) : 0; int n = On(() => { var l = S.Changes.Where(c => u == 0 || u >= c.At && u < c.At + c.Length).ToList(); foreach (var c in l) S.PutBack(c); MainWindow.Now?.ShowChanges(); return l.Count; }); return n == 0 ? "Nothing was changed there." : $"{n} put back."; }
+            long at = CodeAt(a.Must("at")); var text = a.Must("code").Trim(); byte[] b; var first = Code.Decode(G, at, 1).FirstOrDefault(); if (first.Length == 0) throw new BadAddress(at); if (text.Equals("nothing", StringComparison.OrdinalIgnoreCase)) b = Enumerable.Repeat((byte)0x90, first.Length).ToArray(); else if (Regex.IsMatch(text, @"^([0-9A-Fa-f]{2}\s*)+$") && text.Length > 2) b = Convert.FromHexString(Regex.Replace(text, @"\s", "")); else { var o = new List<byte>(); foreach (var line in text.Split('\n', ';').Select(x => x.Trim()).Where(x => x != "")) o.AddRange(On(() => Assembler.Line(line, at + o.Count, G.Is64, S.Symbols))); b = o.ToArray(); }
+            int whole = 0; foreach (var i in Code.Decode(G, at, 64)) { if (whole >= b.Length) break; whole += i.Length; } int put = b.Length; b = b.Concat(Enumerable.Repeat((byte)0x90, Math.Max(0, whole - put))).ToArray(); if (S.Shapes.Region(at)?.Code != true) throw new ArgumentException("That isn't code. Use write for values."); On(() => { S.Replace(at, b, a.Str("name") ?? "AI change"); MainWindow.Now?.ShowChanges(); });
+            return $"Changed {put} bytes{(b.Length > put ? $" and filled {b.Length - put} left over with nop" : "")}:\n" + On(() => string.Join("\n", Code.Decode(G, at, 32, b.Length).Select(i => $"{Hex((long)i.IP)}  {Code.Text(i, y => S.Label(y, (long)i.IP))}")));
+        }
+        string Always(Args a) { var m = Method(a.Must("function")); long at = CodeOf(m); return On(() => S.Always(m, at, a.Str("answer"))) is { } why ? throw new InvalidOperationException(why) : $"{m.Owner}.{m.Name} {(a.Str("answer") is { } v ? "always answers " + v : "does nothing")} now. patch do=undo puts it back."; }
+        string Script(Args a)
+        {
+            _ = G; var act = a.Str("do", "list"); if (act == "list") return On(() => Lines(S.Scripts.Select(x => $"{x.Name}{(x.On ? "  (on)" : "")}"), 200, "No scripts yet.")); if (act == "hook") { long at = CodeAt(a.Must("at")); Study(at); return On(() => S.HookText(at)); } var name = a.Must("name"); var it = On(() => S.Scripts.FirstOrDefault(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase)));
+            if (act == "write") { var t = a.Must("text"); bool lua = a.Yes("lua") || it?.Lua == true; if (it != null && it.Lua != lua) throw new ArgumentException($"{name} is written in {(it.Lua ? "Lua" : "assembler")}. Take another name."); var bad = lua ? LuaCheck(t) : On(() => PCEngine.Script.Check(G, S.Symbols, t)); if (bad != null) throw new ArgumentException(bad); On(() => { if (it != null) { it.On = false; it.Text = t; } else { it = new SavedScript(S, name, t) { Lua = lua }; S.Scripts.Add(it); S.SaveScripts(); } }); if (!a.Yes("on")) return $"Saved {name}. script do=on runs it."; act = "on"; }
+            if (it == null) throw new ArgumentException($"There is no script {name}."); switch (act) { case "read": return it.Text; case "output": return On(() => it.Printed == "" ? "It printed nothing." : it.Printed.TrimEnd()); case "remove": On(() => { it.On = false; S.Scripts.Remove(it); S.SaveScripts(); }); return $"{name} is gone."; case "on": case "off": On(() => { it.Problem = null; it.On = act == "on"; }); if (it.Lua && act == "on" && it.Problem == null) return $"{name} runs. script do=output shows what it prints."; if (it.On != (act == "on")) throw new InvalidOperationException(it.Problem ?? "It didn't work."); return $"{name} is {act}." + (it.On && !it.Lua && it.Live.Written.Count > 0 ? " It changed " + string.Join(", ", it.Live.Written.Select(w => Where(w.at))) + "." : ""); default: throw new ArgumentException("do: list, read, write, on, off, remove, hook or output."); }
+        }
+        string Signature(Args a) { long at = CodeAt(a.Must("at")); var m = S.ModuleAt(at) ?? throw new ArgumentException("That isn't in one of the game's files."); return Code.Signature(G, m, at) ?? throw new InvalidOperationException("No pattern of up to 96 bytes finds only this place."); }
+        string PathsTo(Args a) { long at = At(a); using var stop = new CancellationTokenSource(Math.Clamp(a.Int("seconds", 40), 1, 300) * 1000); try { var l = Paths.Find(G, at, a.Int("depth", 5), stop: stop.Token); return $"{l.Count} ways to {Hex(at)} that should survive a restart. Restart the game and check which still lead there.\n" + Lines(l.OrderBy(x => x.Steps.Length).Select(x => x.ToString()), a.Int("max", 25), "None. Try a greater depth, or the start of the object instead of the field."); } catch (OperationCanceledException) { throw new TimeoutException("Too many ways to follow in that time. Lower the depth or give it more seconds."); } }
+        string NameIt(Args a) { long at = Spot(a.Must("at")); if (a.Str("name") is { } n && On(() => S.SetName(at, n)) is { } why) throw new ArgumentException(why); if (a.Str("comment") is { } c) On(() => S.SetComment(at, c)); return Where(at) + (On(() => S.Comment(at)) is { } t ? "  ; " + t : ""); }
+        string MemoryOver(string act)
+        {
+            var map = G.Map(); if (act == "mark") { On(() => S.MarkMemory(map)); return "Marked. Make the game do something (load a level, spawn an enemy), then ask with do=new."; } if (act == "usage") return On(() => S.Heap.Count == 0 ? "Not measured yet." : "Heap, seconds ago: size. " + string.Join(", ", S.Heap.Where((x, i) => i % Math.Max(1, S.Heap.Count / 40) == 0 || i == S.Heap.Count - 1).Select(x => $"{Session.Clock - x.t:0}: {MapDiff.Size((long)x.v)}")));
+            if (act != "new") throw new ArgumentException("do: mark, new or usage."); var then = On(() => S.MemoryMark) ?? throw new InvalidOperationException("Mark a moment first (do=mark)."); var l = MapDiff.Beyond(map, then); var gone = MapDiff.Beyond(then, map); return $"{MapDiff.Size(l.Sum(r => r.Size))} new, {MapDiff.Size(gone.Sum(r => r.Size))} given back since the mark.\n" + Lines(l.OrderByDescending(r => r.Size).Select(r => $"{Hex(r.Base)}  {MapDiff.Size(r.Size),9}  {r.Use}"), 40, "Nothing new.");
+        }
+        string Memory(Args a) { if (a.Str("do") is { } act) return MemoryOver(act); var find = a.Str("find"); if (a.Str("at") is { } s) { long at = Place(s).at; var r = S.Shapes.Region(at) ?? throw new BadAddress(at); return $"{Where(at)}\n{Hex(r.Base)}-{Hex(r.Base + r.Size)}  {r.Use}, {r.Rights}"; } return Lines(G.Modules().Where(m => Has(m.Name, find)).Select(m => $"{Hex(m.Base)}  {m.Size >> 10,8:N0} KB  {m.Name}"), 80, "None."); }
+
+        // ---- watching and stopping ----
+
+        string Watch_(Args a)
+        {
+            var text = a.Must("at"); var kind = a.Str("for", "write"); long at = kind == "run" ? CodeAt(text) : Place(text).at; int ms = Math.Clamp(a.Int("ms", 3000), 100, 60000), size = a.Int("size", 4); var k = kind switch { "write" => Watch.Write, "access" => Watch.Access, "run" => Watch.Run, _ => throw new ArgumentException("for: write, access or run.") }; bool had = S.Debugger?.Attached == true; var d = On(S.Debug); var p = d.Add(at, size, k); try { Thread.Sleep(ms); } finally { d.Remove(p); if (!had) On(S.StopDebug); }
+            var l = p.Touches.Values.OrderByDescending(x => x.Count).ToList(); if (l.Count == 0) return $"Nothing {(k == Watch.Run ? "ran" : k == Watch.Write ? "wrote" : "touched")} it in {ms / 1000.0:0.0} s. Make it happen in the game while watching (a higher ms)."; foreach (var t in l.Take(1)) Study(t.Ip);
+            return Lines(l.Select(t => { var i = k == Watch.Run ? Code.Decode(G, t.Ip, 1).FirstOrDefault() : Code.Before(G, t.Ip, t.Last, at); long x = i.Length == 0 ? t.Ip : (long)i.IP; return $"{t.Count}x  {Where(x)}  {(i.Length == 0 ? "" : On(() => Code.Text(i, y => S.Label(y, x))))}\n      {string.Join(" ", Regs(t.Last))}"; }), 12, "") + "\npseudocode at one of these explains the function around it.";
+        }
+        IEnumerable<string> Regs(Registers r) => r.Names.Select((n, i) => $"{n}={Hex(r.R[i])}{(S.Shapes?.ObjectName(r.R[i]) is { } o ? "(" + o + ")" : "")}");
+        string Debug(Args a)
+        {
+            _ = G; var act = a.Must("do"); var d = S.Debugger; string Now() { if (S.Debugger?.PausedAt is not { } r) return "The game runs."; Study(r.Ip); var x = Enumerable.Range(0, 16).Where(i => r.Xmm != null && r.Xmm[i] != 0).Take(8).Select(i => $"xmm{i}={r.Xmm[i].ToString("0.###", CultureInfo.InvariantCulture)}"); return $"PAUSED at {Where(r.Ip)}{(S.Debugger.Why is { } w ? " (" + w + ")" : "")}\n{string.Join("\n", On(() => Code.Decode(G, r.Ip, 6).Select((i, n) => (n == 0 ? "> " : "  ") + Hex((long)i.IP) + "  " + Code.Text(i, y => S.Label(y, (long)i.IP)))))}\n{string.Join(" ", Regs(r))}\n{string.Join(" ", x)}"; }
+            string Step(Action s) { if (d?.PausedAt is not { } was) throw new InvalidOperationException("The game isn't paused. debug do=stop at=... first."); s(); var c = Stopwatch.StartNew(); while (c.ElapsedMilliseconds < 3000 && (d.PausedAt == null || ReferenceEquals(d.PausedAt, was))) Thread.Sleep(5); return Now(); }
+            switch (act)
+            {
+                case "stop": { long at = CodeAt(a.Must("at")); d = On(S.Debug); var p = d.Points.FirstOrDefault(x => x.At == at && x.Kind == Watch.Run) ?? d.Add(at, 1, Watch.Run, a.Str("log") == null); try { d.SetCondition(p, a.Str("if")); d.SetLog(p, a.Str("log")); } catch (AsmError) { d.Remove(p); throw; } On(() => MainWindow.Now?.Redraw()); if (a.Str("log") != null) return $"Writes a line each time {Where(at)} runs. debug do=lines shows them."; var c = Stopwatch.StartNew(); int ms = a.Int("ms", 3000); while (d.PausedAt == null && c.ElapsedMilliseconds < ms) Thread.Sleep(10); return d.PausedAt != null ? Now() : $"Set. The game hasn't come by yet; debug do=state looks again."; }
+                case "remove": { if (d == null) return "No breakpoints."; long at = a.Str("at") is { } s ? CodeAt(s) : 0; int n = 0; foreach (var p in d.Points.Where(p => at == 0 || p.At == at).ToList()) { d.Remove(p); n++; } if (d.PausedAt != null) d.Run(); if (at == 0) On(S.StopDebug); On(() => MainWindow.Now?.Redraw()); return $"{n} removed."; }
+                case "list": return d == null ? "No breakpoints." : Lines(d.Points.Select(p => $"{Where(p.At)}  {p.Kind.ToString().ToLowerInvariant()}  {p.Hits} hits"), 100, "No breakpoints."); case "state": return Now(); case "run": if (d?.PausedAt == null) return "The game runs already."; d.Run(); return "Running."; case "into": return Step(() => d.StepInto()); case "over": return Step(() => d.StepOver()); case "out": return Step(() => d.StepOut());
+                case "stack": { if (d?.PausedAt is not { } r) throw new InvalidOperationException("The game isn't paused."); return string.Join("\n", Code.Frames(G, r).Select(f => Where(f.R.Ip) + (f.Guess ? "  (likely)" : ""))); }
+                case "lines": { if (d == null) return "None."; var o = new List<string>(); while (o.Count < 200 && d.Lines.TryDequeue(out var l)) o.Add(l); return o.Count == 0 ? "None since the last look." : string.Join("\n", o); } default: throw new ArgumentException("do: stop, remove, list, state, run, into, over, out, stack or lines.");
+            }
+        }
+
+        // ---- the list ----
+
+        static Take T(string name, string says, bool must = false, string type = "string", params string[] of) => new(name, type, must, says, of.Length == 0 ? null : of); static Take M(string name, string says) => T(name, says, true); static Take I(string name, string says) => T(name, says, false, "integer"); static Take B(string name, string says) => T(name, says, false, "boolean"); static Take L(string name, string says) => T(name, says, false, "array");
+        const string AnyPlace = "Address (hex), name, game.exe+1A20, [base+10]+8, or fields by name: Class.staticField.field, 1F00A0.field"; const string CodePlace = "Address, function name, or Class.Function";
+        public static readonly Tool[] All =
+        {
+            new("games", true, "Lists running programs PCEngine could attach to.", new[] { T("find", "Part of a name; also finds programs without a window") }, (t, a) => t.Games(a.Str("find"))),
+            new("attach", false, "Opens a running game and reads its engine. \"practice\" starts PCEngine's own practice game.", new[] { M("game", "Process name or number") }, (t, a) => t.Attach(a.Must("game"))),
+            new("detach", false, "Puts back every change and lets go of the game.", Array.Empty<Take>(), (t, a) => { t.On(() => t.S.Close()); return "Let go of the game."; }),
+            new("status", true, "The attached game, its engine, good places to start, and what is changed right now.", Array.Empty<Take>(), (t, a) => t.Status()),
+            new("search", true, "Finds where a value is kept. First search, change the value in the game, then search again to narrow; repeat until few are left.", new[] { T("value", "What to look for; for group several numbers like \"82 100 30\"; with increased or decreased: by how much"), T("type", "auto looks for int, float and double", false, "string", Types), T("match", "Default exact. unknown starts without a number; hidden finds scrambled numbers; group finds several numbers close together", false, "string", "exact", "bigger", "smaller", "between", "unknown", "changed", "unchanged", "increased", "decreased", "hidden", "group"), T("to", "Upper end for between"), T("step", "Default: narrow when a search is running, otherwise new", false, "string", "new", "narrow", "undo", "clear", "list"), I("max", "Results to show, default 20") }, (t, a) => t.Search(a)),
+            new("read", true, "Reads memory: a named field as its value, otherwise the given type, otherwise a hex dump.", new[] { M("at", AnyPlace), T("type", "Type to read as", false, "string", Types), I("count", "How many values, or bytes for a dump, text or bytes") }, (t, a) => t.ReadAt(a)),
+            new("write", false, "Writes a value into the game. Shows the old and the new one.", new[] { M("at", AnyPlace), M("value", "The new value; true/false and names of a list of choices work; for an object field another object's address or null"), T("type", "Needed when the place has no name", false, "string", Types) }, (t, a) => t.WriteAt(a)),
+            new("values", false, "The saved values of this game: keep one, set it, hold it so the game can't change it. undo takes back the last value written, anywhere; redo writes it again.", new[] { T("do", "Default list", false, "string", "list", "keep", "set", "hold", "release", "drop", "undo", "redo"), T("name", "Which one, or the name for a new one"), T("at", "For keep: " + AnyPlace + ", or a path from pointer_paths"), T("type", "For keep", false, "string", Types), T("value", "For set and hold"), B("hold", "For keep: hold it at once") }, (t, a) => t.Kept(a)),
+            new("pointer_paths", true, "Finds ways to an address that still work after the game restarts.", new[] { M("at", AnyPlace), I("depth", "Most pointers on the way, default 5"), I("seconds", "Longest time, default 40"), I("max", "Results, default 25") }, (t, a) => t.PathsTo(a)),
+            new("classes", true, "Finds the game's classes by name. Without find: the game's own, without library code.", new[] { T("find", "Words that are all in the name"), T("module", "Part of the module's name"), I("max", "Default 60") }, (t, a) => t.Classes(a)),
+            new("class", true, "One class: fields with offsets and types, static fields with their values, functions.", new[] { M("name", "Class name"), T("find", "Only fields and functions with these words"), I("max", "Lines of each kind, default 120") }, (t, a) => t.OneClass(a)),
+            new("objects", true, "The living objects of a class, each with a few of its fields.", new[] { M("class", "Class name"), L("fields", "Which fields to show"), I("max", "Default 10") }, (t, a) => t.Objects(a)),
+            new("object", true, "Everything in one object (or at any address) by name, with values and where pointers lead.", new[] { M("at", AnyPlace), T("find", "Only fields with these words"), I("size", "Bytes, when the object's size isn't known"), B("all", "Also empty unnamed places"), I("max", "Default 150") }, (t, a) => t.OneObject(a)),
+            new("call", false, "Calls one of the game's functions and says what it answered.", new[] { M("function", "Class.Function"), T("on", "The object it works on; without it, the first living one"), L("with", "Its values in order") }, (t, a) => t.Call(a)),
+            new("always", false, "Makes a function answer the same thing always, or do nothing.", new[] { M("function", "Class.Function"), T("answer", "What to answer; leave out for: do nothing") }, (t, a) => t.Always(a)),
+            new("source", true, "The game's own script text, in games that carry it (Lua, Godot, JavaScript).", new[] { M("class", "Class or script name"), T("find", "Only lines with these words"), I("from", "First line"), I("lines", "How many, default 200") }, (t, a) => t.Source(a)),
+            new("change_source", false, "Replaces a piece of the game's script while it runs.", new[] { M("class", "Class or script name"), T("old", "Text that is there exactly once"), T("new", "What to put there"), B("restore", "Instead: put the game's own version back") }, (t, a) => t.ChangeSource(a)),
+            new("console", false, "Runs a line in the game's own script language and shows the answer.", new[] { M("code", "The line"), T("it", "An object to be called \"it\" in the line") }, (t, a) => t.Console_(a)),
+            new("functions", true, "Finds functions by name in the game's code.", new[] { T("find", "Words in the name"), T("module", "Default: the main one"), I("max", "Default 60") }, (t, a) => t.Functions(a)),
+            new("strings", true, "Finds texts in the game's files and how often code uses them. refs on one leads to that code.", new[] { M("find", "Words"), T("module", "Default: the main one"), I("max", "Default 40") }, (t, a) => t.Strings(a)),
+            new("pseudocode", true, "A function written the way a programmer would, with the names PCEngine knows.", new[] { M("at", CodePlace) }, (t, a) => t.PseudoOf(a)),
+            new("code", true, "The instructions of a function, or a number of them from an address.", new[] { M("at", CodePlace), I("count", "Instructions from exactly there; without it, the whole function") }, (t, a) => t.Listing(a)),
+            new("refs", true, "Who calls a function or uses an address.", new[] { M("at", CodePlace), I("max", "Default 60") }, (t, a) => t.Refs(a)),
+            new("watch", false, "Watches an address for a while and says which instructions write it, touch it or run there, with registers. The game goes on.", new[] { M("at", AnyPlace), T("for", "Default write", false, "string", "write", "access", "run"), I("size", "1, 2, 4 or 8 bytes, default 4"), I("ms", "How long, default 3000") }, (t, a) => t.Watch_(a)),
+            new("camera", false, "Finds the game's camera matrices by their geometry: find, then make the camera turn and say turned, or leave it and say still, until few are left. list shows position, direction and angle; screen says where on the screen a place in the world is.", new[] { T("do", "Default list", false, "string", "find", "turned", "still", "list", "screen"), T("place", "For screen: \"x, y, z\" or the address of three floats"), I("max", "How many to list, default 30") }, (t, a) => t.Camera(a)),
+            new("known_code", true, "Well-known code recognised in the game's files: random generators, hashes, checksums, ciphers, angle and gravity constants, cheat and debug texts the developers left in, protection.", new[] { T("find", "Only what has these words"), I("max", "How many, default 80") }, (t, a) => t.KnownCode(a)),
+            new("notes", false, "The user's own page of notes about this game; add writes a line at its end.", new[] { T("add", "Text to add; without it the page is read") }, (t, a) => t.PageOf(a)),
+            new("timeline", true, "How the kept values changed over the last seconds, with the moment of every change: shows what changes together.", new[] { T("name", "Only this value; default all"), I("seconds", "How far back, default 30"), I("max", "Changes listed for each, default 20") }, (t, a) => t.Timeline(a)),
+            new("ran", false, "Finds the code behind something that happens in the game, by elimination: start watches every function; then say not after a while in which it didn't happen (drops all that ran) and happened right after it did (keeps only what ran). A few rounds leave the code that does it.", new[] { T("do", "Default list", false, "string", "start", "happened", "not", "list", "stop"), T("module", "For start: which file's code; default the game's own"), I("max", "How many to list, default 60") }, (t, a) => t.Ran(a)),
+            new("debug", false, "Breakpoints and steps. A stop freezes the game until run.", new[] { T("do", "stop sets a breakpoint and waits for it", true, "string", "stop", "remove", "list", "state", "run", "into", "over", "out", "stack", "lines"), T("at", CodePlace), T("if", "Only stop when this holds, like rcx == 5 && [rax+10] < 3"), T("log", "Write a line instead of stopping, like health {[rcx+10]}"), I("ms", "How long to wait for a stop, default 3000") }, (t, a) => t.Debug(a)),
+            new("time", false, "The game's clock: pause it, let it run for one frame, or change how fast it runs. A paused game can be read and written, but nothing in it can be called.", new[] { T("do", "Default state", false, "string", "state", "pause", "go", "step", "speed"), T("speed", "For speed: 0.5 is half as fast, 1 normal"), I("ms", "For step: how long it runs, default 17") }, (t, a) => t.Time(a)),
+            new("patch", false, "Changes instructions in place: assembler lines, hex bytes, or \"nothing\" for nops. Remembers what was there.", new[] { T("at", CodePlace), T("code", "New instructions, a line each; hex bytes; or nothing"), T("name", "What to call the change"), T("do", "undo puts back the one at \"at\", or all", false, "string", "undo") }, (t, a) => t.Patch(a)),
+            new("script", false, "Cheat scripts in Cheat Engine's assembler language ([ENABLE]/[DISABLE], alloc, aobscanmodule, labels). hook writes a ready one for a line of code.", new[] { T("do", "Default list", false, "string", "list", "read", "write", "on", "off", "remove", "hook", "output"), T("name", "Which script"), T("text", "For write"), B("on", "For write: switch it on at once"), B("lua", "For write: it is Lua (as the lua tool takes it) that keeps running beside the game"), T("at", "For hook: " + CodePlace) }, (t, a) => t.Script(a)),
+            new("cheats", false, "The quickest way to a cheat. find lists ready ones for this game, found by the names of its classes, fields and functions, each a line of Lua; make saves a line as a cheat and switches it on. The lines: always(\"Class.Function\"[, answer]) does nothing or always answers; hold(\"Class\", \"field\"[, value or \"maxField\"]) keeps it there, full, or from falling; limit(..., most); gain(..., times) multiplies what is earned; times(..., factor); damage(\"Class.Function\", factor[, others]) makes hits hurt more or less (0 none, 1000 kills), with two numbers you and everyone else (Unreal); others(\"Class\", \"field\", value) sets it for everyone but you (Unreal); keep(\"place\", \"Function\"[, values]) calls a function a few times a second. They act on every living object of the class.", new[] { T("do", "Default find", false, "string", "find", "make", "on", "off", "remove"), T("find", "Only what has these words"), T("name", "The cheat's name"), T("line", "For make: the Lua"), B("again", "Look again, for example once a level is loaded"), I("max", "Default 60") }, (t, a) => t.CheatsOf(a)),
+            new("lua", false, "Runs a Lua script: many steps in one call. read(place[,type]), write(place,value[,type]), address(place), hex(n), objects(\"Class\"), object(place) (fields and functions by name: e.health = 1, e:Heal(5)), scan(\"48 8B ??\"[,module]), key(\"F5\"), sleep(ms), every(ms, f), say(text), print(...); every other tool as pc.name{argument=value}, which answers its text. No files, no programs.", new[] { M("text", "The script"), I("seconds", "Stopped after this long, default 10") }, (t, a) => t.LuaNow(a)),
+            new("signature", true, "A byte pattern that finds this code again after an update.", new[] { M("at", CodePlace) }, (t, a) => t.Signature(a)),
+            new("name", false, "Gives an address a name or a comment, remembered for this game and used everywhere.", new[] { M("at", CodePlace), T("name", "The name; empty removes it"), T("comment", "The comment") }, (t, a) => t.NameIt(a)),
+            new("memory", true, "The game's modules, or what kind of memory an address is in. do=mark, then do=new: what the game asked for and gave back in between. do=usage: heap size over time.", new[] { T("do", "Instead of modules", false, "string", "mark", "new", "usage"), T("find", "Part of a module's name"), T("at", AnyPlace) }, (t, a) => t.Memory(a)),
+            new("window", false, "PCEngine's own window as text: what each panel shows and where, and anything cut off, overlapping or off the edge. Also uses it: open a panel or layout, go to an address, press a button, type, pick a row.", new[] { T("do", "Default look", false, "string", "look", "check", "open", "go", "press", "type", "pick", "key", "settings", "size"), T("panel", "Only this panel (look), or the one to open"), T("target", "Text or tooltip of what to press, type into or pick; the address for go; 1280x800 for size"), T("text", "For type") }, (t, a) => t.Window(a)),
+        };
+    }
+}

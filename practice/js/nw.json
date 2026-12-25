@@ -1,0 +1,1 @@
+{ "name": "pcengine-practice-nw", "version": "1.0.0", "main": "index.html", "window": { "show": false, "title": "PCEngine practice" }, "chromium-args": "--disable-background-timer-throttling --disable-backgrounding-occluded-windows --mute-audio" }

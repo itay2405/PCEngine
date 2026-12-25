@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs inside .NET games, on .NET Framework 4 and on .NET Core 3 and later, in both bitnesses: only what all of them have. -->
+  <PropertyGroup><PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))=/PCEngine/</PathMap>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <DebugType>none</DebugType>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+</Project>

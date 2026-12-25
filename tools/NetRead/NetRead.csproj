@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Reads .NET games. ClrMD can only read a process of its own bitness, so this is built twice and PCEngine talks to the one that fits. -->
+  <PropertyGroup><PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))=/PCEngine/</PathMap>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <DebugType>none</DebugType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+  <ItemGroup><PackageReference Include="Microsoft.Diagnostics.Runtime" Version="3.1.512801" /><PackageReference Include="System.Reflection.Metadata" Version="8.0.0" /></ItemGroup>
+</Project>

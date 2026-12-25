@@ -1,0 +1,14 @@
+<Window x:Class="ACLab.LabWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="AssaultCube lab" Width="860" Height="700" MinWidth="720" MinHeight="460" WindowStartupLocation="CenterScreen" Background="{StaticResource Bg}" Foreground="{StaticResource Text}" FontFamily="{StaticResource UiFont}" FontSize="13" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <Window.Resources><Style x:Key="Pick" TargetType="RadioButton"><Setter Property="Foreground" Value="{StaticResource Text}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,1"/><Setter Property="FocusVisualStyle" Value="{StaticResource Ring}"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+    <Border x:Name="B" CornerRadius="6" Background="Transparent"><ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="#0DFFFFFF"/></Trigger><Trigger Property="IsChecked" Value="True"><Setter TargetName="B" Property="Background" Value="#3A2229"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></Window.Resources>
+  <Grid x:Name="Root" Margin="26,20,26,20"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions><Grid.ColumnDefinitions><ColumnDefinition Width="300"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <StackPanel Grid.ColumnSpan="2"><TextBlock Style="{StaticResource H1}" Text="AssaultCube lab"/><TextBlock x:Name="State" Style="{StaticResource Sub}" Margin="0,6,0,0"/></StackPanel>
+    <ScrollViewer Grid.Row="1" Margin="-10,16,24,0" VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="List"/></ScrollViewer>
+    <Border Grid.Row="1" Grid.Column="1" Margin="0,16,0,0" Style="{StaticResource Group}" Padding="22,18"><ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel>
+      <TextBlock x:Name="CheatName" FontSize="17" FontWeight="SemiBold"/><TextBlock x:Name="What" Style="{StaticResource Sub}" LineHeight="19" Margin="0,6,0,0"/>
+      <StackPanel x:Name="AimMore" Orientation="Horizontal" Margin="0,14,0,0"><CheckBox x:Name="Seen" Style="{StaticResource Switch}" IsChecked="True" AutomationProperties.Name="Skip enemies behind walls"/><TextBlock Text="Skip enemies behind walls" VerticalAlignment="Center" Margin="10,0,0,0"/></StackPanel>
+      <TextBlock Style="{StaticResource Section}" Text="How it works" Margin="0,22,0,6"/><TextBlock x:Name="How" TextWrapping="Wrap" LineHeight="20"/>
+      <TextBlock Style="{StaticResource Section}" Text="Find it yourself in PCEngine" Margin="0,22,0,6"/><TextBlock x:Name="Find" TextWrapping="Wrap" LineHeight="20"/>
+    </StackPanel></ScrollViewer></Border>
+  </Grid>
+</Window>

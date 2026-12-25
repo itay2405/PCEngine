@@ -1,0 +1,23 @@
+config_version=4
+_global_script_classes=[ {
+"base": "Node2D",
+"class": "Hero",
+"language": "GDScript",
+"path": "res://hero.gd"
+}, {
+"base": "Hero",
+"class": "Boss",
+"language": "GDScript",
+"path": "res://boss.gd"
+} ]
+_global_script_class_icons={
+"Boss": "",
+"Hero": ""
+}
+[application]
+config/name="PCEngine practice"
+run/main_scene="res://main.tscn"
+[autoload]
+Game="*res://game.gd"
+[debug]
+settings/fps/force_fps=60

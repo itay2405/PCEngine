@@ -1,0 +1,9 @@
+config_version=5
+[application]
+config/name="PCEngine practice"
+run/main_scene="res://main.tscn"
+run/flush_stdout_on_print=true
+run/max_fps=60
+config/features=PackedStringArray("4.1")
+[autoload]
+Game="*res://game.gd"

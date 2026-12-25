@@ -1,0 +1,97 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+
+namespace PCEngine
+{
+    public partial class ExplorePage : PageBase
+    {
+        public class FieldItem : Row { public Field F; public string Off => F.Static ? "" : F.Offset.ToString("X"); public string Name => F.Name; public string Type => F.Type; string v = ""; public string Value { get => v; set => Set(ref v, value); } }
+        /// <summary>A function of the class.</summary>
+        public class MethodItem { public GameMethod M; public string Name => M.Name; public string Takes => M.Sign[M.Name.Length..]; public string Result => M.Result; public string Full => M.Result + " " + M.Owner + "." + M.Sign; }
+        public class HeadItem { public string Text { get; set; } }
+        sealed class Rows : DataTemplateSelector { public override DataTemplate SelectTemplate(object x, DependencyObject d) => (DataTemplate)Application.Current.FindResource(x is MethodItem ? "MethodRow" : x is HeadItem ? "HeadRow" : "FieldRow"); }
+        List<FieldItem> fields = new(); List<GameMethod> methods = new();
+        List<ClassInfo> all; ClassInfo picked; int turn;
+        public ExplorePage() { InitializeComponent(); Fields.ItemTemplateSelector = new Rows(); }
+        public void Find(string cls) { Shown(); Filter.Text = cls; if (List.Items.Count > 0) List.SelectedIndex = 0; }
+        public override void Shown() { if (all == null) Reset(); }
+        public override async void Reset()
+        {
+            all = null; picked = null; Detail.Visibility = Visibility.Hidden; Lower.Height = new GridLength(0); List.ItemsSource = null; Roots.Children.Clear(); Views.Children.Clear(); Count.Text = ""; var e = S.Shapes?.Engine; Lead.Text = S.Game == null ? "Choose a game first." : e == null ? S.EngineNote : "Reading the classes\u2026"; if (e == null) return;
+            try { var l = await Task.Run(e.Classes); if (S.Shapes?.Engine != e) return; all = l; } catch (Exception x) when (x is BadAddress or TimeoutException or System.ComponentModel.Win32Exception) { Lead.Text = "The classes couldn't be read: " + x.Message; return; }
+            if (S.Views.Count > 1) foreach (var v in S.Views) { var b = new RadioButton { Style = (Style)FindResource("Seg"), GroupName = "views", Content = v.Title, IsChecked = v == e }; b.Click += (s, x) => { if (v != S.Shapes?.Engine) { Filter.Text = ""; S.Use(v); } }; Views.Children.Add(b); }
+            Lead.Text = e.Title + ". " + (e is JsView ? "The game's classes and global objects, its script files, and classes hidden inside bundles, found by going through everything the page holds." : e is LuaView ? "Lua keeps everything in tables, named here the way scripts reach them. A script file lists the local variables its functions share." : e is CppView ? "The game's own class names. C++ leaves out the names of fields and functions. Name fields in Object: they show up here and on every object of that class." : "The names the game's developers used: pick a class to see its fields, then find its live objects."); FilterChanged(null, null);
+            if (e is UnrealView or ReView or GodotView or LuaView or JsView) { var r = await Task.Run(() => e is UnrealView u ? u.Roots() : e is GodotView gv ? gv.Roots() : e is LuaView lv ? lv.Roots() : e is JsView jv ? jv.Roots() : ((ReView)e).Roots().Take(12).ToList()); if (S.Shapes?.Engine != e) return; Roots.Children.Clear(); foreach (var (n, a) in r) { var b = new Button { Style = (Style)FindResource("ToolText"), Content = n }; b.Click += (s, x) => W.Inspect(a); Roots.Children.Add(b); } }
+        }
+        async void FilterChanged(object s, TextChangedEventArgs e)
+        {
+            if (all == null) return; var q = Filter.Text.Trim(); var src = all; bool cpp = S.Shapes?.Engine is CppView; var main = S.Game?.Main?.Name; int mine = ++turn; await Task.Delay(q == "" ? 0 : 120); if (mine != turn) return;
+            // the game's own classes first, then names that start with what was typed, then the shortest
+            string Short(string n) => n.Substring(n.LastIndexOf('.') + 1);
+            var e0 = S.Shapes.Engine; var l = await Task.Run(() => src.Where(c => q == "" || c.Name.Contains(q, StringComparison.OrdinalIgnoreCase)).OrderBy(c => cpp ? c.Module != main : e0.Foreign(c.Module)).ThenBy(c => c.Name.Contains('<') && !cpp /* the compiler's */).ThenBy(c => q != "" && !Short(c.Name).StartsWith(q, StringComparison.OrdinalIgnoreCase)).ThenBy(c => q == "" ? 0 : c.Name.Length).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList()); if (mine != turn) return;
+            List.ItemsSource = l; Count.Text = l.Count == 0 ? "No class has that in its name." : l.Count == 1 ? "1 class" : $"{l.Count:N0} classes";
+        }
+        async void ClassPicked(object s, SelectionChangedEventArgs e)
+        {
+            if (List.SelectedItem is not ClassInfo c) return; var eng = S.Shapes?.Engine; if (eng == null) return; ClassInfo i; List<GameMethod> ms; try { (i, ms) = await Task.Run(() => (eng.Get(c.Id), eng.Methods(c.Id))); } catch (Exception x) when (x is BadAddress or TimeoutException or System.ComponentModel.Win32Exception) { S.Say("This class couldn't be read: " + x.Message); return; }
+            if (List.SelectedItem != c) return; picked = i; Detail.Visibility = Visibility.Visible; if (Lower.Height.Value == 0) Lower.Height = new GridLength(1.2, GridUnitType.Star); ClassTitle.Text = i.Name; ParentText.Text = (i.Parent == null ? "" : "Built on " + i.Parent + ". ") + (i.Fields.Count == 1 ? "1 field" : $"{i.Fields.Count} fields") + (ms.Count == 0 ? "" : ms.Count == 1 ? ", 1 function" : $", {ms.Count} functions"); fields = i.Fields.Select(f => new FieldItem { F = f }).ToList(); methods = ms; Members(); if (eng.Tongue != null && W.OnScreen().Contains("source")) _ = W.Panel<SourcePanel>("source").Open(c); Live.ItemsSource = null; LiveText.Text = ""; Beat();
+        }
+        public async void FindClick(object s, RoutedEventArgs e)
+        {
+            var c = picked; var eng = S.Shapes?.Engine; if (c == null || eng == null) return; FindB.IsEnabled = false; LiveText.Text = "Looking\u2026"; List<long> l; try { l = await Task.Run(() => eng.Instances(c.Id, 200)); } catch (Exception x) when (x is BadAddress or TimeoutException or System.ComponentModel.Win32Exception) { l = new(); S.Say(x.Message); } FindB.IsEnabled = true; if (picked != c) return;
+            Live.ItemsSource = l.Select(a => a.ToString("X")).ToList(); LiveText.Text = l.Count == 0 ? "None exist right now. The game may make one later: when a level loads, or when you meet that enemy." : l.Count == 1 ? "One object. Double-click to open it." : $"{l.Count} objects. Double-click one to open it.";
+        }
+        void LiveOpen(object s, MouseButtonEventArgs e) { if (Live.SelectedItem is string a) W.Inspect(Convert.ToInt64(a, 16)); }
+        void LivePicked(object s, SelectionChangedEventArgs e) { if (Live.SelectedItem is string a) S.Go(Convert.ToInt64(a, 16), this); }
+        void LiveKey(object s, KeyEventArgs e) { if (e.Key == Key.Enter && Live.SelectedItem is string a) W.Inspect(Convert.ToInt64(a, 16)); }
+        void MemberChanged(object s, TextChangedEventArgs e) => Members();
+        void Members()
+        {
+            var q = Member.Text.Trim(); var o = new List<object>(); var fs = fields.Where(f => q == "" || f.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || f.Type?.Contains(q, StringComparison.OrdinalIgnoreCase) == true).ToList(); var ms = methods.Where(m => q == "" || m.Sign.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (methods.Count > 0 && fs.Count > 0) o.Add(new HeadItem { Text = "Fields" }); o.AddRange(fs); if (ms.Count > 0) o.Add(new HeadItem { Text = "Functions" }); o.AddRange(ms.Select(m => new MethodItem { M = m })); Fields.ItemsSource = o; Member.Visibility = fields.Count + methods.Count > 8 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        public void CallPicked() { if (Fields.SelectedItem is MethodItem m) Call(m.M); }
+        void MemberKey(object s, KeyEventArgs e) { if (e.Key == Key.Enter) FieldOpen(s, null); else if (e.Key == Key.Apps) Ui.Menu(Fields, Menu()); else return; e.Handled = true; }
+        void MemberMenu(object s, MouseButtonEventArgs e) { Ui.Menu(Fields, Menu()); e.Handled = true; }
+        IEnumerable<Control> Menu()
+        {
+            if (Fields.SelectedItem is not MethodItem { M: var m }) yield break; bool runs = !m.Abstract && !m.Generic, told = S.Shapes.Engine?.Tongue != null; if (!told || m.Written) yield return Acts.Do(m.Written ? "Read and change it" : "Read its code", "Enter", () => Show(m), runs); if (!m.Bare) yield return Acts.Do("Call it\u2026", "@call", () => Call(m), runs); yield return new Separator();
+            if (told) { yield return Acts.Do("Copy its name", "", () => Clipboard.SetText(m.Owner + "." + m.Name)); yield break; }
+            if (m.Bare) { yield return Acts.Do("Stop the game when it runs", "", () => With(m, W.ToggleStop), runs); yield return Acts.Do("Write a script that hooks it", "", () => With(m, W.HookScript), runs); yield return new Separator(); yield return Acts.Do("Copy its name", "", () => Clipboard.SetText(m.Owner + "." + m.Name)); yield break; }
+            yield return Acts.Do("Make it do nothing", "", () => Always(m, null), runs && m.Returns == "System.Void"); yield return Acts.Do(m.Returns == "System.Boolean" ? "Always answer yes or no\u2026" : "Always answer\u2026", "", () => W.Ask($"What should {m.Name} always answer?", m.Returns == "System.Boolean" ? "true" : "0", Fields, new Rect(20, 20, 0, 0), t => Always(m, t)), runs && (m.Returns == "System.Boolean" || m.Gives is Kind.Byte or Kind.Int16 or Kind.Int32 or Kind.Int64 or Kind.Float or Kind.Double));
+            yield return Acts.Do("Stop the game when it runs", "", () => With(m, W.ToggleStop), runs); yield return Acts.Do("Write a script that hooks it", "", () => With(m, W.HookScript), runs); yield return new Separator(); yield return Acts.Do("Copy its name", "", () => Clipboard.SetText(m.Owner + "." + m.Name));
+        }
+        /// <summary>Finds the function's machine code (Mono makes it now if it hasn't run yet), then does something with it.</summary>
+        async void With(GameMethod m, Action<long> act)
+        {
+            var e = S.Shapes?.Engine; if (e == null) return; long at = 0; try { at = await Task.Run(() => e.Compile(m)); } catch (Exception x) when (x is BadAddress or TimeoutException or System.ComponentModel.Win32Exception) { S.Say(x.Message); return; } if (S.Shapes?.Engine != e) return; if (at == 0) { S.Say(m.Name + (m.Written ? " is written in the game's script language, so it has no machine code. Change it in Source." : e is GodotView ? " belongs to the engine and can only be called." : e is UnrealView ? " was made in Blueprints, Unreal's visual scripting, so it has no machine code. You can still call it." : e is NetView && !m.Abstract && !m.Generic ? " hasn't run yet, and .NET makes a function's code the first time it runs. Do in the game what would use it, then try again." : " has no code of its own.")); return; } act(at);
+        }
+        public void Show(GameMethod m) { if (m.Written) _ = Read(m); else With(m, W.ShowCode); }
+        Task Read(GameMethod m) { W.Open("source"); return all?.FirstOrDefault(c => c.Name == m.Owner) is { } c ? W.Panel<SourcePanel>("source").Open(c, m) : Task.CompletedTask; }
+        /// <summary>Makes a function answer one thing always. Null when it was asked for, otherwise what is wrong with the answer.</summary>
+        public string Always(GameMethod m, string value) { var bad = Session.Answers(S.Game, m, value, out _); if (bad != null) return bad; With(m, at => { if (S.Always(m, at, value) is { } why) S.Say(why); else { W.ShowChanges(); W.Say(m.Name + (value == null ? " does nothing now." : $" always answers {value} now."), "Put back", () => { if (S.Changes.LastOrDefault(c => c.At == at) is { } c) { S.PutBack(c); W.ShowChanges(); } }); } }); return null; }
+        /// <summary>Asks for the values, then calls the function on the marked live object.</summary>
+        public void Call(GameMethod m)
+        {
+            if (m.Bare) { S.Say("C++ doesn't say what this function takes, so it can't be called from here. Its code shows it."); return; } if (m.Abstract || m.Generic) { S.Say("This one can't be called by itself."); return; } if (m.Takes.Count == 0) { Go("", m); return; }
+            W.Ask($"Call {m.Sign}" + (m.Takes.Count > 1 ? ", with ; between the values" : ""), string.Join("; ", m.Takes.Select(t => t.type == "System.Boolean" ? "true" : t.type == "System.String" ? "\"\"" : t.type == null ? "nil" : t.kind == Kind.Pointer ? "null" : t.kind == Kind.Auto ? "0, 0, 0" : "1")), Fields, new Rect(20, 20, 0, 0), t => { var given = t.Split(';'); if (given.Length != m.Takes.Count) return $"It takes {m.Takes.Count} values, with ; between them."; Go(t, m); return null; });
+        }
+        public string Answer { get; private set; }
+        async void Go(string t, GameMethod m)
+        {
+            var e = S.Shapes?.Engine; if (e == null) return; Answer = null; var c = picked; long on = Live.SelectedItem is string a ? Convert.ToInt64(a, 16) : 0; try
+            {
+                Answer = await Task.Run(() => { if (!m.Static && on == 0) on = e.Instances(c.Id, 1).FirstOrDefault(); if (!m.Static && on == 0) throw new NotSupportedException($"No {c.Name} exists right now, and this function works on one."); return e.Invoke(m, on, m.Takes.Count == 0 ? Array.Empty<string>() : t.Split(';')); });
+                long o = 0; bool obj = m.Gives == Kind.Pointer && m.Returns != "System.String" && long.TryParse(Answer, System.Globalization.NumberStyles.HexNumber, null, out o) && o > 0x10000; W.Say($"{m.Owner}.{m.Name}: {Answer}", obj ? "Open" : null, obj ? () => W.Inspect(o) : null);
+            }
+            catch (Exception x) when (x is BadAddress or TimeoutException or NotSupportedException or InvalidOperationException or MissingMethodException or System.ComponentModel.Win32Exception) { Answer = x.Message; S.Say(x.Message); }
+        }
+        void FieldOpen(object s, MouseButtonEventArgs e) { if (Fields.SelectedItem is MethodItem m) { if (e == null || OnRow(e.OriginalSource)) Show(m.M); return; } if (Fields.SelectedItem is FieldItem { F: { At: not 0 } f }) { if (f.Kind == Kind.Pointer && S.Game.TryRead(f.At, S.Game.PtrSize, out var b)) { var t = S.Game.Is64 ? BitConverter.ToInt64(b, 0) : BitConverter.ToUInt32(b, 0); if (t != 0) W.Inspect(S.Shapes.Engine.Plain(t)); } else S.Keep(f.At, f.Kind, 0, f.Owner + " " + f.Name); } }
+        int beat; public override void Beat() { if (++beat % 10 != 1 || picked == null || S.Game == null) return; foreach (var f in fields.Where(f => f.F.At != 0 && f.F.Kind != Kind.Auto)) f.Value = S.Game.TryRead(f.F.At, Values.Size(f.F.Kind, S.Game.PtrSize), out var b) ? S.Shapes.Show(f.F, b) : ""; }
+    }
+}
