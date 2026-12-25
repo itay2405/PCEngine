@@ -20,7 +20,7 @@ namespace PCEngine
 
         public static List<ThreadRow> AllThreads(this Proc p)
         {
-            var o = new List<ThreadRow>(); ProcessThreadCollection all; try { p.Process.Refresh(); all = p.Process.Threads; } catch (Exception e) when (e is InvalidOperationException or Win32Exception) { return o; } var d = stackalloc long[6]; var c = (byte*)NativeMemory.AlignedAlloc(1232 + 64, 64);
+            var o = new List<ThreadRow>(); if (p.File_ != null) return o; ProcessThreadCollection all; try { p.Process.Refresh(); all = p.Process.Threads; } catch (Exception e) when (e is InvalidOperationException or Win32Exception) { return o; } var d = stackalloc long[6]; var c = (byte*)NativeMemory.AlignedAlloc(1232 + 64, 64);
             try
             {
                 foreach (ProcessThread t in all)

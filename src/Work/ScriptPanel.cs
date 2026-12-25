@@ -25,13 +25,13 @@ namespace PCEngine
         public string Name { get => name; set { Set(ref name, string.IsNullOrWhiteSpace(value) ? "Untitled" : value.Trim()); s.SaveScripts(); } }
         public string Text { get => text; set { if (text == value) return; text = value; s.SaveScripts(); } } public Script Live => live;
         /// <summary>Written in Lua: it runs beside the game instead of changing its code, and is on until it ends.</summary>
-        public bool Lua { get; init; } CancellationTokenSource run; public string Printed { get; private set; } = ""; readonly StringBuilder fresh = new(); public event Action Prints;
+        public bool Lua { get; init; } CancellationTokenSource run; /* its cheats have been looked for and done once */ public volatile bool Ready; public string Printed { get; private set; } = ""; readonly StringBuilder fresh = new(); public event Action Prints;
         /// <summary>Done once a Lua script that was switched off has put back what it changed.</summary>
         public Task Ended { get; private set; } = Task.CompletedTask;
         void Start()
         {
-            var mine = run = new(); var ui = Dispatcher.CurrentDispatcher; var tools = s.Tools; var code = text; Printed = ""; lock (fresh) fresh.Clear(); Prints?.Invoke(); void Show() { string t; lock (fresh) { t = fresh.ToString(); fresh.Clear(); } if (t == "" || run != mine && run != null) return; Printed = (Printed + t) is { Length: > 60000 } l ? l[^40000..] : Printed + t; Prints?.Invoke(); }
-            var going = Task.Factory.StartNew(() => tools.Lua(code, t => { bool first; lock (fresh) { if (fresh.Length > 200000) return; first = fresh.Length == 0; fresh.Append(t).Append('\n'); } if (first) ui.BeginInvoke(DispatcherPriority.Background, Show); }, mine.Token), TaskCreationOptions.LongRunning); Ended = going; going.ContinueWith(t => ui.BeginInvoke(() =>
+            var mine = run = new(); var ui = Dispatcher.CurrentDispatcher; var tools = s.Tools; var code = text; Ready = false; Printed = ""; lock (fresh) fresh.Clear(); Prints?.Invoke(); void Show() { string t; lock (fresh) { t = fresh.ToString(); fresh.Clear(); } if (t == "" || run != mine && run != null) return; Printed = (Printed + t) is { Length: > 60000 } l ? l[^40000..] : Printed + t; Prints?.Invoke(); }
+            var going = Task.Factory.StartNew(() => tools.Lua(code, t => { bool first; lock (fresh) { if (fresh.Length > 200000) return; first = fresh.Length == 0; fresh.Append(t).Append('\n'); } if (first) ui.BeginInvoke(DispatcherPriority.Background, Show); }, mine.Token, () => Ready = true), TaskCreationOptions.LongRunning); Ended = going; going.ContinueWith(t => ui.BeginInvoke(() =>
             {
                 Show(); var bad = t.IsFaulted ? t.Exception.InnerException.Message : t.Result; if (t.IsFaulted) Log.Write("lua: " + t.Exception); if (bad != null && (run == mine || run == null)) { Problem = bad; s.Say(name + ": " + bad); } if (run != mine) { if (bad != null) s.ScriptSwitched(this); return; } run = null; Tell(nameof(On)); s.ScriptSwitched(this);
             }));

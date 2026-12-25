@@ -20,6 +20,7 @@ using Microsoft.Diagnostics.Runtime;
 //   class ADDRESS        id of the object there
 //   objects ID MAX       addresses
 //   words ID             value, name of an enum
+//   array ADDRESS        what it holds: id, size, how far the first is from the start, kind, name, enum id, whether they lie in it
 static unsafe class NetRead
 {
     static ClrRuntime rt; static int ptr; static readonly Dictionary<ulong, (MetadataReader md, byte[] raw)> meta = new(); static readonly Dictionary<ulong, ClrType> types = new(); static readonly Dictionary<ulong, ClrMethod> methods = new(); static readonly Dictionary<string, ClrType> byName = new(); static DateTime fresh;
@@ -57,6 +58,7 @@ static unsafe class NetRead
             case "names": Fresh(); foreach (var t in All()) foreach (var m in t.Methods) if (Code(m) is var c && c != 0 && m.Type.MethodTable == t.MethodTable) yield return Row(c, Name(m)); break;
             case "class": { var t = rt.Heap.GetObjectType(N(a[1])); if (t != null && !t.IsFree) { types[t.MethodTable] = t; yield return t.MethodTable.ToString(); } break; }
             case "objects": { int max = int.Parse(a[2]); ulong id = N(a[1]); rt.FlushCachedData(); var kin = new Dictionary<ulong, bool>(); bool Kin(ClrType t) { if (t == null) return false; if (!kin.TryGetValue(t.MethodTable, out var yes)) { try { yes = t.MethodTable == id || Kin(t.BaseType); } catch (Exception e) when (e is not OutOfMemoryException) { yes = false; /* a type the reader can't follow isn't the game's */ } kin[t.MethodTable] = yes; } return yes; } foreach (var o in rt.Heap.EnumerateObjects()) if (Kin(o.Type)) { yield return o.Address.ToString(); if (--max <= 0) break; } break; }
+            case "array": { ulong at = N(a[1]); var t = rt.Heap.GetObjectType(at); if (t == null || !t.IsArray || t.ComponentType is not { } c || t.Name.EndsWith(",]")) break; types[c.MethodTable] = c; yield return Row(c.MethodTable, t.ComponentSize, (long)(t.GetArrayElementAddress(at, 0) - at), Kind(c.ElementType), c.Name, c.IsEnum ? c.MethodTable : 0, c.IsValueType ? 1 : 0); break; }
             case "words": { var t = Type(N(a[1])); if (t.IsEnum) foreach (var (n, v) in t.AsEnum().EnumerateValues()) yield return Row(Convert.ToInt64(v is ulong u ? unchecked((long)u) : v), n); break; }
             default: throw new ArgumentException("unknown question");
         }

@@ -82,6 +82,6 @@ namespace PCEngine
         void FilterChanged(object s, TextChangedEventArgs e) { var q = Filter.Text.Trim(); List.ItemsSource = all.Where(i => q == "" || i.Title.Contains(q, StringComparison.OrdinalIgnoreCase) || i.Exe.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList(); Empty.Visibility = List.Items.Count == 0 && all.Count > 0 ? Visibility.Visible : Visibility.Collapsed; }
         void OpenRow(object s, MouseButtonEventArgs e) { if (OnRow(e.OriginalSource) && List.SelectedItem is Item i) W.OpenGame(i.P); }
         void RowKey(object s, KeyEventArgs e) { if (e.Key == Key.Enter && List.SelectedItem is Item i) W.OpenGame(i.P); }
-        void PracticeClick(object s, RoutedEventArgs e) => W.OpenPractice();
+        void PracticeClick(object s, RoutedEventArgs e) => W.OpenPractice(); void FileClick(object s, RoutedEventArgs e) => W.OpenFile();
     }
 }

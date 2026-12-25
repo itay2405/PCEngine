@@ -18,7 +18,8 @@ namespace PCEngine
         public sealed class Col { public string Head; public string Path; public double Width; public string Tone; public bool Mono, Right, Icon; public Func<T, IComparable> Key; }
         public readonly ListView List = new(); public readonly TextBox Filter = new(); public readonly TextBlock Count = new(); public readonly StackPanel Tools = new() { Orientation = Orientation.Horizontal }; readonly TextBlock empty = new();
         readonly Col[] cols; readonly Func<T, string> words; List<T> all = new(); Col by; bool down; int turn; public string Empty { set => empty.Text = value; }
-        public event Action<T> Open, Picked; public Func<T, IEnumerable<Control>> Menu; readonly string noun;
+        public event Action<T> Open, Picked; public Func<T, IEnumerable<Control>> Menu; readonly string noun; /// <summary>How narrow the wide column may get before the others are pushed out of sight.</summary>
+        public double Least = 90;
         static object Res(string k) => Application.Current.FindResource(k);
 
         public Table(string noun, string hint, Func<T, string> words, params Col[] cols)
@@ -37,7 +38,7 @@ namespace PCEngine
             Filter.PreviewKeyDown += (s, e) => { if (e.Key == Key.Down && List.Items.Count > 0) { List.SelectedIndex = Math.Max(0, List.SelectedIndex); (List.ItemContainerGenerator.ContainerFromIndex(List.SelectedIndex) as UIElement)?.Focus(); e.Handled = true; } else if (e.Key == Key.Escape && Filter.Text != "") { Filter.Text = ""; e.Handled = true; } else if (e.Key == Key.Enter && List.Items.Count > 0) { Open?.Invoke((T)(List.SelectedItem ?? List.Items[0])); e.Handled = true; } };
             List.SizeChanged += (s, e) => Stretch(g);
         }
-        void Stretch(GridView g) { double w = List.ActualWidth - 14; int wide = Array.FindIndex(cols, c => c.Width == 0); if (wide < 0 || w < 50) return; g.Columns.First(x => ((string)x.Header).StartsWith(cols[wide].Head)).Width = Math.Max(90, w - g.Columns.Where(x => !((string)x.Header).StartsWith(cols[wide].Head)).Sum(x => x.ActualWidth > 0 ? x.ActualWidth : x.Width)); }
+        void Stretch(GridView g) { double w = List.ActualWidth - 14; int wide = Array.FindIndex(cols, c => c.Width == 0); if (wide < 0 || w < 50) return; g.Columns.First(x => ((string)x.Header).StartsWith(cols[wide].Head)).Width = Math.Max(Least, w - g.Columns.Where(x => !((string)x.Header).StartsWith(cols[wide].Head)).Sum(x => x.ActualWidth > 0 ? x.ActualWidth : x.Width)); }
         void ShowMenu(T x) { if (!List.SelectedItems.Contains(x)) List.SelectedItem = x; if (Menu?.Invoke(x) is { } m) Ui.Menu(List, m); }
         static T RowOf(object s) { for (var d = s as DependencyObject; d != null; d = d is Visual ? VisualTreeHelper.GetParent(d) : null) if (d is ListViewItem { DataContext: T t }) return t; return null; }
         /// <summary>Where the marked row is, for a question next to it.</summary>

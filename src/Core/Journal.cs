@@ -15,7 +15,7 @@ namespace PCEngine
         readonly string file; StreamWriter o; readonly Dictionary<long, byte[]> open = new(); static string Folder => Path.Combine(Log.Folder, "changes");
         /// <summary>The same process, not a later one Windows gave the same number.</summary>
         static string Key(Process g) { try { return $"{g.Id}-{g.StartTime.ToUniversalTime().Ticks:X}"; } catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { return null; } }
-        public Journal(Proc p) { file = Key(p.Process) is { } k ? Path.Combine(Folder, $"{k}.{Environment.ProcessId}-{Guid.NewGuid():N}.txt") : null; }
+        public Journal(Proc p) { file = p.File_ == null && Key(p.Process) is { } k ? Path.Combine(Folder, $"{k}.{Environment.ProcessId}-{Guid.NewGuid():N}.txt") : null; }
 
         public void Did(long at, byte[] before, byte[] after)
         {

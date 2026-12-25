@@ -36,6 +36,7 @@ namespace PCEngine
             if (only is null or "lua") foreach (var x64 in new[] { true, false }) if (bits == null || bits == "64" == x64) try { LuaTest(x64); } catch (Exception e) { Check("lua ran", false, e.ToString()); }
             if (only is null or "re") foreach (var x64 in new[] { true, false }) if (bits == null || bits == "64" == x64) try { ReTest(x64); } catch (Exception e) { Check("re ran", false, e.ToString()); }
             if (only is null or "unreal") foreach (var x64 in new[] { true, false }) if (bits == null || bits == "64" == x64) try { UnrealTest(x64); } catch (Exception e) { Check("unreal ran", false, e.ToString()); }
+            if (only is null or "file") foreach (var x64 in new[] { true, false }) if (bits == null || bits == "64" == x64) try { FileTest(x64); } catch (Exception e) { Check("file ran", false, e.ToString()); }
             foreach (var exe in new[] { "Practice64.exe", "Practice32.exe" })
                 foreach (var (name, test) in new (string, Action<Proc, Practice>)[] { ("scan", Scan), ("unknown", Unknown), ("text", Text), ("clever", Clever), ("asm", Asm), ("script", ScriptTest), ("analysis", AnalysisTest), ("clock", ClockTest), ("hunt", HuntTest), ("finds", FindsTest), ("camera", CameraTest) }.Concat(More()))
                 {

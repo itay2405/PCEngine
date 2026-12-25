@@ -3,12 +3,11 @@
   <!-- Design tokens and controls, the same file in PMod, PSF and PCEngine, gothic: near-black with a red warmth, one crimson accent, white and silver text, antique gold for warnings -->
   <!-- Inter (rsms.me/inter, SIL Open Font License), inside the exe: WPF can only fake the bold of Windows 11's variable Segoe -->
   <FontFamily x:Key="UiFont">pack://application:,,,/PCEngine;component/Fonts/#Inter, Segoe UI</FontFamily>
-  <FontFamily x:Key="Display">pack://application:,,,/PCEngine;component/Fonts/#Inter, Segoe UI</FontFamily>
   <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
   <!-- text -->
   <Style x:Key="H1" TargetType="TextBlock">
-    <Setter Property="FontSize" Value="20"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="FontFamily" Value="{StaticResource Display}"/>
+    <Setter Property="FontSize" Value="20"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="FontFamily" Value="{DynamicResource UiFont}"/>
   </Style>
   <!-- small caps-like label above a group (sidebar, side panel) -->
   <Style x:Key="Eyebrow" TargetType="TextBlock">
@@ -278,7 +277,7 @@
   </Style>
 
   <Style TargetType="ToolTip">
-    <Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="FontSize" Value="12"/><Setter Property="FontFamily" Value="{StaticResource UiFont}"/><Setter Property="HasDropShadow" Value="False"/>
+    <Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="FontSize" Value="12"/><Setter Property="FontFamily" Value="{DynamicResource UiFont}"/><Setter Property="HasDropShadow" Value="False"/>
     <Setter Property="ContentTemplate"><Setter.Value><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" MaxWidth="300" LineHeight="17"/></DataTemplate></Setter.Value></Setter>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToolTip">
       <Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="6" Padding="10,7"><ContentPresenter/></Border>
@@ -341,7 +340,7 @@
 
   <!-- right-click menus: a glyph (Tag), the text, and the key on the right -->
   <Style TargetType="ContextMenu">
-    <Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="FontFamily" Value="{StaticResource UiFont}"/><Setter Property="FontSize" Value="12.5"/><Setter Property="HasDropShadow" Value="False"/>
+    <Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="FontFamily" Value="{DynamicResource UiFont}"/><Setter Property="FontSize" Value="12.5"/><Setter Property="HasDropShadow" Value="False"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu">
       <Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="8" Padding="4" MinWidth="190"><StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/></Border>
     </ControlTemplate></Setter.Value></Setter>
@@ -355,10 +354,12 @@
           <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsSubmenuOpen}" Placement="Right" HorizontalOffset="4" VerticalOffset="-5" AllowsTransparency="True" Focusable="False"><Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="8" Padding="4" MinWidth="150"><ScrollViewer MaxHeight="460" VerticalScrollBarVisibility="Auto"><StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/></ScrollViewer></Border></Popup>
           <TextBlock x:Name="Sub" DockPanel.Dock="Right" Text="&#xE76C;" FontFamily="{StaticResource Icons}" FontSize="9" Foreground="{DynamicResource Faint}" Margin="16,0,-2,0" VerticalAlignment="Center" Visibility="Collapsed"/>
           <TextBlock DockPanel.Dock="Right" Text="{TemplateBinding InputGestureText}" FontSize="11" Foreground="{DynamicResource Faint}" Margin="24,0,0,0" VerticalAlignment="Center"/>
-          <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+          <ContentPresenter x:Name="Pic" ContentSource="Icon" VerticalAlignment="Center" Margin="0,0,9,0" TextElement.Foreground="{DynamicResource Muted}"/>
+          <ContentPresenter ContentSource="Header" VerticalAlignment="Center" RecognizesAccessKey="True"/>
         </DockPanel>
       </Border>
       <ControlTemplate.Triggers>
+        <Trigger Property="Icon" Value="{x:Null}"><Setter TargetName="Pic" Property="Visibility" Value="Collapsed"/></Trigger>
         <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="B" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
         <Trigger Property="IsEnabled" Value="False"><Setter TargetName="B" Property="Opacity" Value="0.4"/></Trigger>
         <Trigger Property="HasItems" Value="True"><Setter TargetName="Sub" Property="Visibility" Value="Visible"/></Trigger>
@@ -464,7 +465,7 @@
     <Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="CaretBrush" Value="{DynamicResource Text}"/><Setter Property="SelectionBrush" Value="{DynamicResource Accent}"/><Setter Property="FontSize" Value="13"/><Setter Property="Height" Value="32"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
       <Border x:Name="B" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6"><Grid>
-        <TextBlock x:Name="Hint" Text="{TemplateBinding Tag}" Foreground="{DynamicResource Faint}" Margin="11,0" VerticalAlignment="Center" Visibility="Collapsed" IsHitTestVisible="False" FontFamily="{StaticResource UiFont}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+        <TextBlock x:Name="Hint" Text="{TemplateBinding Tag}" Foreground="{DynamicResource Faint}" Margin="11,0" VerticalAlignment="Center" Visibility="Collapsed" IsHitTestVisible="False" FontFamily="{DynamicResource UiFont}" FontSize="12" TextTrimming="CharacterEllipsis"/>
         <ScrollViewer x:Name="PART_ContentHost" Margin="8,0" VerticalAlignment="Center"/></Grid></Border>
       <ControlTemplate.Triggers>
         <Trigger Property="Text" Value=""><Setter TargetName="Hint" Property="Visibility" Value="Visible"/></Trigger>

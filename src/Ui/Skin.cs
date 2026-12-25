@@ -70,7 +70,7 @@ namespace PCEngine
         public static void Apply()
         {
             var p = Prefs.Now; now = Mix(Chosen, p.Colours); Light = Shine(now["Bg"]) > .3; lock (flat) flat.Clear(); var r = Application.Current.Resources; foreach (var (k, c) in now) { r[k] = Flat(k); if (live.TryGetValue(k, out var b) && !b.IsFrozen) b.Color = c; }
-            var fonts = Fonts.SystemFontFamilies.Any(f => f.Source == p.Font) ? p.Font + ", Cascadia Mono, Consolas" : "Cascadia Mono, Consolas"; Mono = fonts; CodeSize = p.CodeSize; Row = p.Roomy ? 24 : 20; r["MonoFont"] = new FontFamily(fonts); r["RowHeight"] = Row; r["CodeSize"] = p.CodeSize; Scale.ScaleX = Scale.ScaleY = p.Scale; Glyphs.Fit(); Changed?.Invoke();
+            var fonts = Fonts.SystemFontFamilies.Any(f => f.Source == p.Font) ? p.Font + ", Cascadia Mono, Consolas" : "Cascadia Mono, Consolas"; Mono = fonts; CodeSize = p.CodeSize; Row = p.Roomy ? 24 : 20; Ui.Font = p.UiFont != "" && Fonts.SystemFontFamilies.Any(f => f.Source == p.UiFont) ? new FontFamily(p.UiFont + ", Segoe UI") : Ui.Own; r["UiFont"] = Ui.Font; r["MonoFont"] = new FontFamily(fonts); r["RowHeight"] = Row; r["CodeSize"] = p.CodeSize; Scale.ScaleX = Scale.ScaleY = p.Scale; Glyphs.Fit(); Changed?.Invoke();
         }
     }
 }

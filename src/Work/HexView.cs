@@ -30,7 +30,7 @@ namespace PCEngine
             bool same = readAt == Top && now.Length == n, moved = false; if (!same) when = new long[n]; else for (int i = 0; i < n; i++) if (b[i] != now[i]) { when[i] = t; moved = true; } now = b; good = g; readAt = Top;
             if (!quiet || moved || when.Any(w => w != 0 && t - w < 1300)) InvalidateVisual(); if (!quiet) MoveBar();
         }
-        void MoveBar() { var r = S.Shapes?.Map.At(Top) ?? S.Shapes?.Map.At(At); if (r == null) { Bar.Visibility = Visibility.Hidden; return; } moving = true; Bar.Visibility = Visibility.Visible; bar0 = r.Base & ~(Per - 1L); Bar.Maximum = Math.Max(1, r.Size - Rows * Per); Bar.ViewportSize = Rows * Per; Bar.LargeChange = Rows * Per; Bar.SmallChange = Per; Bar.Value = Math.Clamp(Top - bar0, 0, Bar.Maximum); moving = false; }
+        void MoveBar() { var r = S.Shapes?.Region(Top) ?? S.Shapes?.Region(At); if (r == null) { Bar.Visibility = Visibility.Hidden; return; } moving = true; Bar.Visibility = Visibility.Visible; bar0 = r.Base & ~(Per - 1L); Bar.Maximum = Math.Max(1, r.Size - Rows * Per); Bar.ViewportSize = Rows * Per; Bar.LargeChange = Rows * Per; Bar.SmallChange = Per; Bar.Value = Math.Clamp(Top - bar0, 0, Bar.Maximum); moving = false; }
 
         double HexAt => Glyphs.Width * 14 + 10; double CharAt => HexAt + Glyphs.Width * (Per * 3 + 2.5 - (Per == 8 ? 1 : 0)); int Per = 16;
         double ByteX(int c) => HexAt + (c * 3 + (c >= 8 ? 1 : 0)) * Glyphs.Width;
@@ -57,7 +57,7 @@ namespace PCEngine
             base.OnMouseDown(e); Focus(); if (S.Game == null || Top == 0) return; if (e.ChangedButton == MouseButton.XButton1) { S.Back(); return; } if (e.ChangedButton == MouseButton.XButton2) { S.Forward(); return; }
             long at = HitTest(e.GetPosition(this), out text); if (e.ChangedButton == MouseButton.Right && at >= Math.Min(At, Until) && at <= Math.Max(At, Until)) return; if (e.ClickCount == 2) { FollowPointer(at); return; } if (Keyboard.Modifiers == ModifierKeys.Shift) Until = at; else { At = Until = at; if (e.ChangedButton == MouseButton.Left) CaptureMouse(); } low = false; S.Point(At, this); InvalidateVisual(); Changed?.Invoke();
         }
-        public void FollowPointer(long at) { at &= -S.Game.PtrSize; try { long v = S.Game.ReadPtr(at); if (S.Shapes.Map.At(v) != null) S.Go(v); else MainWindow.Now.Say("There's no pointer here."); } catch (BadAddress) { } }
+        public void FollowPointer(long at) { at &= -S.Game.PtrSize; try { long v = S.Game.ReadPtr(at); if (S.Shapes.Region(v) != null) S.Go(v); else MainWindow.Now.Say("There's no pointer here."); } catch (BadAddress) { } }
         protected override void OnMouseMove(MouseEventArgs e) { if (!IsMouseCaptured) return; long at = HitTest(e.GetPosition(this), out _); if (at != Until) { Until = at; InvalidateVisual(); Changed?.Invoke(); } }
         protected override void OnMouseUp(MouseButtonEventArgs e) { if (IsMouseCaptured) ReleaseMouseCapture(); base.OnMouseUp(e); }
         protected override void OnMouseWheel(MouseWheelEventArgs e) { Scroll(-e.Delta / 40); e.Handled = true; }

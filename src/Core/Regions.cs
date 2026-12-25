@@ -44,7 +44,7 @@ namespace PCEngine
         /// <summary>Where each thread's stack is, from its thread block.</summary>
         public static List<(int tid, long low, long high)> Stacks(this Proc p)
         {
-            var o = new List<(int, long, long)>(); System.Diagnostics.ProcessThreadCollection all; try { p.Process.Refresh(); all = p.Process.Threads; } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { return o; }
+            var o = new List<(int, long, long)>(); if (p.File_ != null) return o; System.Diagnostics.ProcessThreadCollection all; try { p.Process.Refresh(); all = p.Process.Threads; } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { return o; }
             foreach (System.Diagnostics.ProcessThread t in all)
             {
                 var h = OpenThread(0x40, false, t.Id); if (h == IntPtr.Zero) continue; var d = new long[6]; int bad = NtQueryInformationThread(h, 0, d, 48, IntPtr.Zero); CloseHandle(h); if (bad != 0 || d[1] == 0) continue;

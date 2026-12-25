@@ -17,11 +17,11 @@ namespace PCEngine
     public partial class MainWindow : Window
     {
         public static MainWindow Now; public Session Session { get; } = new(); readonly DispatcherTimer toast = new() { Interval = TimeSpan.FromSeconds(6) }; Process practice; readonly HomePage home; Session S => Session;
-        static string Agreed => Path.Combine(Log.Folder, "agreed.txt");
+        internal static string Agreed => Path.Combine(Log.Folder, "agreed.txt");
 
         public MainWindow()
         {
-            Now = this; InitializeComponent(); Dock.Theme = new HouseTheme(); Skin.Changed += () => { Dock.Theme = new HouseTheme(); Resize_(); }; home = new HomePage(); Home.Child = home; SetUpKeys(); SetUpPanels(); SetUpTime(); Place(); Keymap.Tip(GearB, "Settings", "settings"); void Jump() => JumpKey.Text = "     " + Keymap.Label("palette"); Jump(); Keymap.Changed += Jump;
+            Now = this; InitializeComponent(); AllowDrop = true; Dock.Theme = new HouseTheme(); Skin.Changed += () => { Dock.Theme = new HouseTheme(); Resize_(); }; home = new HomePage(); Home.Child = home; SetUpKeys(); SetUpPanels(); SetUpRail(); SetUpMenus(); SetUpTime(); Place(); Keymap.Tip(GearB, "Settings", "settings"); void Jump() => JumpKey.Text = Keymap.Label("palette"); Jump(); Keymap.Changed += Jump;
             S.Said += t => Say(t); S.Remade += ShowChanges; S.Opened += () => { Home.Visibility = Visibility.Collapsed; Everyone(); }; S.Closed += () => { Everyone(); ShowHome(); }; S.EngineReady += () => { Header(); foreach (var p in Live) if (p is ExplorePage) p.Reset(); else if (p is SourcePanel sp) sp.Ready(); else if (p is ConsolePanel cp) cp.Ready(); else if (p is InspectPage { At: not 0 } ip) ip.Open(ip.At, false); if (S.Cursor != 0) Panel<InspectPage>("inspect")?.Follow(S.Cursor, false); };
             S.Tick += () => { if (S.Debugger?.Lines.IsEmpty == false || made.ContainsKey("log")) Panel<LogPanel>("log").Drain(); foreach (var id in OnScreen()) Panel<PageBase>(id).Beat(); if (made.TryGetValue("learn", out var l)) ((LearnPage)l).Check(); Status(); }; S.Paused += PausedNow; S.Studied += a => Status(); S.NamesChanged += () => { Status(); }; S.Moved += CursorMoved;
             toast.Tick += (s, e) => { toast.Stop(); Toast.Visibility = Visibility.Collapsed; }; Closing += (s, e) => { SaveLayout(); S.Close(); Leaving(); }; StateChanged += (s, e) => { Root.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : default; MaxB.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922"; };
@@ -29,14 +29,14 @@ namespace PCEngine
             PreviewKeyDown += Keys_; PreviewMouseDown += (s, e) => { if (S.Game == null || Settings.IsVisible) return; if (e.ChangedButton == MouseButton.XButton1) S.Back(); else if (e.ChangedButton == MouseButton.XButton2) S.Forward(); else return; e.Handled = true; }; Everyone(); ShowHome(); if (!File.Exists(Agreed)) Welcome.Visibility = Visibility.Visible;
         }
 
-        void Everyone() { Header(); foreach (var p in Live) p.Reset(); bool on = S.Game != null; Modes.IsEnabled = PanelsB.IsEnabled = JumpB.IsEnabled = on; Modes.Opacity = on ? 1 : 0.4; ShowChanges(); Status(); }
-        void Header() { var g = S.Game; PickText.Text = S.Title ?? "Choose a game"; PickMore.Text = g == null ? "" : (g.Is64 ? "64-bit" : "32-bit") + (S.Shapes.Engine != null ? "  \u00B7  " + S.Shapes.Engine.Title : ""); Dot.Fill = Ui.Brush(g == null ? "Faint" : "DReal"); }
+        void Everyone() { Header(); foreach (var p in Live) p.Reset(); bool on = S.Game != null; Modes.IsEnabled = JumpB.IsEnabled = Rail.IsEnabled = on; Modes.Opacity = Rail.Opacity = on ? 1 : 0.4; ShowChanges(); Status(); }
+        void Header() { var g = S.Game; PickText.Text = S.Title ?? "Choose a game"; PickMore.Text = g == null ? "" : (g.Is64 ? "64-bit" : "32-bit") + (g.File_ != null ? " file, not running" : "") + (S.Shapes.Engine != null ? "  \u00B7  " + S.Shapes.Engine.Title : ""); Dot.Fill = Ui.Brush(g == null ? "Faint" : "DReal"); }
         void ShowHome() { Home.Visibility = Visibility.Visible; home.Shown(); }
         void Status()
         {
             AiB.Content = AiLink.Talking ? "AI connected" : "AI"; AiB.Foreground = Ui.Brush(AiLink.Talking ? "Good" : "Faint");
             if (S.Game == null) { StatusText.Text = StatusRight.Text = ""; return; } long at = S.Cursor; var r = at == 0 ? null : S.Shapes.Region(at); var named = at == 0 ? "" : S.InFunction(at) ?? S.Short(at); StatusText.Text = at == 0 ? "" : at.ToString("X") + (named == at.ToString("X") ? "" : "   " + named) + (r == null ? "   not in memory" : $"   {S.Shapes.Use(at)}, {r.Rights}");
-            StatusRight.Text = S.Studying != null ? $"Reading {S.Studying}\u2026" : string.Join("   ", new[] { S.Debugger?.Attached == true ? S.Debugger.PausedAt != null ? "Paused" : "Debugger in the game" : S.Frozen ? "Game paused" : null, S.Studies.FirstOrDefault(a => a.Base == S.Game.Main?.Base) is { } m ? $"{m.Starts.Length:N0} functions" : null }.Where(x => x != null));
+            StatusRight.Text = S.Studying != null ? $"Reading {S.Studying}\u2026" : string.Join("   ", new[] { S.Debugger?.Attached == true ? S.Debugger.PausedAt != null ? "Paused" : "Debugger in the game" : S.Frozen ? "Game paused" : null, S.Studies.FirstOrDefault(a => a.Base == S.Game.Main?.Base) is { } m ? m.CommonCount == 0 ? $"{m.Starts.Length:N0} functions" : $"{m.Starts.Length - m.CommonCount:N0} functions and {m.CommonCount:N0} of libraries" : null }.Where(x => x != null));
         }
 
         /// <summary>The step signs every debugger uses: an arrow into, over or out of a dot, the call.</summary>
@@ -58,14 +58,28 @@ namespace PCEngine
             catch (Exception e) when (e is Win32Exception or InvalidOperationException or ArgumentException) { Say("This program can't be opened: " + e.Message); }
             return false;
         }
+        /// <summary>Reads a program or library from disk; asks for one when none is given.</summary>
+        public void OpenFile(string path = null)
+        {
+            if (path == null) { var d = new Microsoft.Win32.OpenFileDialog { Title = "Open a program or library to read. It isn't run.", Filter = "Programs and libraries|*.exe;*.dll;*.sys;*.ocx;*.asi|All files|*.*" }; if (d.ShowDialog(this) != true) return; path = d.FileName; }
+            try { S.OpenFile(path); SetLayout("Dissect"); } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException) { Say("This file can't be opened: " + e.Message); }
+        }
+        /// <summary>A copy of the opened file with the changes made here.</summary>
+        void SaveFile()
+        {
+            if (S.Game?.File_ is not { } f) return; var d = new Microsoft.Win32.SaveFileDialog { Title = "Save the changed file under another name", InitialDirectory = Path.GetDirectoryName(f.Path), FileName = Path.GetFileNameWithoutExtension(f.Path) + " changed" + Path.GetExtension(f.Path), Filter = "All files|*.*" }; if (d.ShowDialog(this) != true) return;
+            try { int n = f.Save(d.FileName); Say(n == 0 ? "Saved. Nothing was changed yet, so it is the same as the original." : $"Saved with {n:N0} changed byte{(n == 1 ? "" : "s")}. The original is untouched. A signature it had no longer fits."); } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException) { Say("It couldn't be saved: " + e.Message); }
+        }
+        protected override void OnDragOver(DragEventArgs e) { base.OnDragOver(e); if (!e.Handled && e.Data.GetDataPresent(DataFormats.FileDrop)) { e.Effects = DragDropEffects.Copy; e.Handled = true; } }
+        protected override void OnDrop(DragEventArgs e) { base.OnDrop(e); if (!e.Handled && e.Data.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } l) { e.Handled = true; OpenFile(l[0]); } }
         static bool Admin { get { using var i = WindowsIdentity.GetCurrent(); return new WindowsPrincipal(i).IsInRole(WindowsBuiltInRole.Administrator); } }
         public void OpenPractice()
         {
-            if (practice is { HasExited: false }) { if (S.Game?.Process.Id != practice.Id) OpenGame(practice); return; } var exe = Path.Combine(AppContext.BaseDirectory, "Practice64.exe"); if (!File.Exists(exe)) { Say("The practice game is missing. It belongs next to PCEngine.exe."); return; }
+            if (practice is { HasExited: false }) { if (S.Game?.Process?.Id != practice.Id) OpenGame(practice); return; } var exe = Path.Combine(AppContext.BaseDirectory, "Practice64.exe"); if (!File.Exists(exe)) { Say("The practice game is missing. It belongs next to PCEngine.exe."); return; }
             try { practice = Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = AppContext.BaseDirectory }); practice.WaitForInputIdle(3000); } catch (Win32Exception e) { Say("The practice game didn't start: " + e.Message); return; } if (OpenGame(practice)) { SetLayout("Find"); Open("learn"); }
         }
         /// <summary>The practice game was opened from here, so its missions are being played.</summary>
-        public bool Practising => practice is { HasExited: false } && S.Game?.Process.Id == practice.Id;
+        public bool Practising => practice is { HasExited: false } && S.Game?.Process?.Id == practice.Id;
         void PickClick(object s, RoutedEventArgs e) { if (Home.Visibility == Visibility.Visible && S.Game != null) Home.Visibility = Visibility.Collapsed; else ShowHome(); }
 
         // ---- doing things with addresses, from any panel ----
@@ -126,7 +140,7 @@ namespace PCEngine
 
         // ---- go to or do anything ----
 
-        public sealed class Hit { public string Name { get; set; } public string Kind { get; set; } public string Key { get; set; } = ""; public Action Do; }
+        public sealed class Hit { public string Name { get; set; } public string Kind { get; set; } public string Key { get; set; } = ""; public Action Do; public long At; } Peek pick;
         public void OpenPalette() { Palette.Visibility = Visibility.Visible; PText.Text = ""; Typed(); PText.Focus(); }
         void ClosePalette() { Palette.Visibility = Visibility.Collapsed; Dock.Focus(); }
         void PaletteOut(object s, MouseButtonEventArgs e) => ClosePalette(); void Swallow(object s, MouseButtonEventArgs e) => e.Handled = true; void PaletteTyped(object s, TextChangedEventArgs e) => Typed(); void JumpClick(object s, RoutedEventArgs e) => OpenPalette();
@@ -136,11 +150,13 @@ namespace PCEngine
         }
         void Typed()
         {
-            var q = PText.Text.Trim(); var o = new List<Hit>(); if (q != "") { long at = S.Find(q, out var why); if (at != 0) o.Add(new Hit { Name = q + (S.Short(at) is var n && n != q ? "   " + n : ""), Kind = "Go to", Key = "Enter", Do = () => S.Go(at) }); PSays.Text = at == 0 ? why : ""; } else PSays.Text = "Try  game.exe+1234,  a function name,  [rsp-style sums like name+10],  or  hex.";
+            var q = PText.Text.Trim(); var o = new List<Hit>(); if (q != "") { long at = S.Find(q, out var why); if (at != 0) o.Add(new Hit { Name = q + (S.Short(at) is var n && n != q ? "   " + n : ""), Kind = "Go to", Key = "Enter", At = at, Do = () => S.Go(at) }); PSays.Text = at == 0 ? why : ""; } else PSays.Text = "Try  game.exe+1234,  a function name,  [rsp-style sums like name+10],  or  hex.";
             bool Has(string t) => q == "" || q.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(w => t.Contains(w, StringComparison.OrdinalIgnoreCase)); o.AddRange(Commands().Where(c => Has(c.Name)));
-            if (q.Length > 1) { o.AddRange(S.Symbols.Own.Where(x => Has(x.Key)).Take(20).Select(x => new Hit { Name = x.Key, Kind = "Name", Do = () => S.Go(x.Value) })); if (S.Shapes.Engine is { } en) o.AddRange(en.Classes().Where(c => Has(c.Name)).OrderBy(c => c.Name.Length).Take(20).Select(c => new Hit { Name = c.Name, Kind = "Class", Do = () => { Open("classes"); Panel<ExplorePage>("classes").Filter.Text = c.Name; } })); foreach (var a in S.Studies) o.AddRange(a.Exports.Where(x => Has(x.Value)).Take(20).Select(x => new Hit { Name = x.Value, Kind = "Export", Do = () => S.Go(a.Base + x.Key) })); }
+            if (q.Length > 1) { o.AddRange(S.Symbols.Own.Where(x => Has(x.Key)).Take(20).Select(x => new Hit { Name = x.Key, Kind = "Name", At = x.Value, Do = () => S.Go(x.Value) })); if (S.Shapes.Engine is { } en) o.AddRange(en.Classes().Where(c => Has(c.Name)).OrderBy(c => c.Name.Length).Take(20).Select(c => new Hit { Name = c.Name, Kind = "Class", Do = () => { Open("classes"); Panel<ExplorePage>("classes").Filter.Text = c.Name; } })); foreach (var a in S.Studies) { void Some(IEnumerable<KeyValuePair<int, string>> of, string kind) => o.AddRange(of.Where(x => Has(x.Value)).OrderBy(x => x.Value.Length).Take(15).Select(x => new Hit { Name = x.Value, Kind = kind, At = a.Base + x.Key, Do = () => S.Go(a.Base + x.Key) })); Some(a.Debug, "Function"); Some(a.Exports, "Export"); Some(a.Imports, "Import"); }
+                o.AddRange(S.Calls.Where(x => Has(x.Value)).OrderBy(x => x.Value.Length).Take(15).Select(x => new Hit { Name = x.Value, Kind = "Function", At = x.Key, Do = () => S.Go(x.Key) })); if (q.Length > 2) foreach (var a in S.Studies) o.AddRange(a.Strings.Where(x => Has(x.Text)).OrderBy(x => x.Uses == 0).ThenBy(x => x.Text.Length).Take(15).Select(x => new Hit { Name = "\u201C" + x.Text.ReplaceLineEndings(" ") + "\u201D", Kind = "Text", At = a.Base + x.At, Key = x.Uses == 0 ? "" : x.Uses == 1 ? "1 use" : $"{x.Uses:N0} uses", Do = () => { S.Go(a.Base + x.At); if (x.Uses > 0) Open("refs"); } })); }
             PList.ItemsSource = o.Take(80).ToList(); PList.SelectedIndex = 0; if (o.Count > 0) PSays.Text = ""; PSays.Visibility = PSays.Text == "" ? Visibility.Collapsed : Visibility.Visible;
         }
+        void PaletteAt(object s, SelectionChangedEventArgs e) => (pick ??= new Peek(PList, PPeek)).Put((PList.SelectedItem as Hit)?.At ?? 0, 8);
         void PaletteKey(object s, KeyEventArgs e) { int n = PList.Items.Count; if (e.Key == Key.Down && n > 0) PList.SelectedIndex = (PList.SelectedIndex + 1) % n; else if (e.Key == Key.Up && n > 0) PList.SelectedIndex = (PList.SelectedIndex + n - 1) % n; else if (e.Key == Key.Enter) { DoHit(); e.Handled = true; return; } else return; PList.ScrollIntoView(PList.SelectedItem); e.Handled = true; }
         void PaletteClick(object s, MouseButtonEventArgs e) { if (PList.SelectedItem != null) DoHit(); }
         public void DoHit() { var h = PList.SelectedItem as Hit; if (h == null) return; ClosePalette(); h.Do(); }

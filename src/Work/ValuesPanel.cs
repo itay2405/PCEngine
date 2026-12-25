@@ -99,7 +99,7 @@ namespace PCEngine
             var copy = new MenuItem { Header = "Copy the list as" }; copy.Items.Add(Ui.Item("Cheat Engine table", () => Copy(Export.CheatTable(S)))); copy.Items.Add(Ui.Item("PMod trainer (C#)", () => Copy(Export.PMod(S)))); if (x is Kept k2) o.Add(Acts.Do("Copy address", "", () => Clipboard.SetText(k2.Address.ToString()))); o.Add(copy); o.Add(new Separator()); o.Add(Acts.Do(l.Count > 1 ? $"Remove {l.Count} lines" : "Remove", "Del", () => Remove(l))); Ui.Menu(list, o);
         }
         void Copy(string s) { Clipboard.SetText(s); W.Say(S.Kept.All(k => k.Stable) ? "Copied." : "Copied. Values without a path only work until the game restarts."); }
-        void OpenTable()
+        public void OpenTable()
         {
             if (S.Game == null) { W.Say("Choose a game first."); return; } var d = new Microsoft.Win32.OpenFileDialog { Filter = "Cheat Engine tables (*.ct)|*.ct|All files|*.*", Title = "Open a table" }; if (d.ShowDialog(W) == true) Load(d.FileName);
         }
@@ -108,7 +108,7 @@ namespace PCEngine
             try { var (v, s, notes) = S.Import(File.ReadAllText(file)); W.Say($"{v} values and {s} scripts added." + (notes.Count == 0 ? "" : $" {notes.Count} things couldn't be carried over: see the Log."), notes.Count == 0 ? null : "Show", () => W.Open("log")); foreach (var n in notes) W.Panel<LogPanel>("log").Add(n, true); if (s > 0) W.Panel<LogPanel>("log").Add("Scripts from others change the game's code when switched on. Read them first.", true); }
             catch (Exception e) when (e is FormatException or IOException or UnauthorizedAccessException) { W.Say(e.Message); }
         }
-        void SaveTable()
+        public void SaveTable()
         {
             if (S.Game == null || S.Kept.Count + S.Scripts.Count == 0) { W.Say("There's nothing in the list to save yet."); return; } var d = new Microsoft.Win32.SaveFileDialog { Filter = "Cheat Engine table (*.ct)|*.ct", FileName = S.Game.Process.ProcessName + ".CT", Title = "Save the list as a table" }; if (d.ShowDialog(W) != true) return;
             try { File.WriteAllText(d.FileName, Export.CheatTable(S)); W.Say("Saved. Open it in Cheat Engine or here." + (S.Scripts.Any(x => x.Lua) ? " Lua scripts aren't in it: they speak to PCEngine only." : "")); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { W.Say("Couldn't save: " + e.Message); }

@@ -37,10 +37,19 @@ namespace PCEngine
             Is64 = Environment.Is64BitOperatingSystem && N.IsWow64Process(h, out var wow) && !wow; Journal = new Journal(this);
         }
 
+        /// <summary>The file this was read from when nothing runs; there is no process then.</summary>
+        public readonly Still File_;
+        /// <summary>Opens a program or library from disk, without running it.</summary>
+        public Proc(Still f) { File_ = f; Is64 = f.Is64; Name = System.IO.Path.GetFileNameWithoutExtension(f.Path); Journal = new Journal(this); }
+        public const string NotRunning = "This is a file, so nothing in it runs. Open the game itself for that.";
+        // every read and write of the game's memory comes through these
+        bool Get(long a, byte[] b, int n, out long got) { if (File_ != null) { got = File_.Read(a, b.AsSpan(0, n)); return got == n; } bool ok = N.ReadProcessMemory(h, (IntPtr)a, b, n, out var g); got = (long)g; return ok; }
+        unsafe bool Get(long a, byte* b, int n, out long got) { if (File_ != null) { got = File_.Read(a, new Span<byte>(b, n)); return got == n; } bool ok = N.ReadProcessMemory(h, (IntPtr)a, b, n, out var g); got = (long)g; return ok; }
+
         /// <summary>Asked for names that aren't modules: what scripts registered.</summary>
         public Func<string, long?> Lookup;
         public static Proc Open(Process p) => new Proc(p);
-        public bool Alive { get { try { return !Process.HasExited; } catch { return false; } } }
+        public bool Alive { get { try { return File_ != null || !Process.HasExited; } catch { return false; } } }
         public int PtrSize => Is64 ? 8 : 4;
 
         // ---- modules ----
@@ -51,7 +60,7 @@ namespace PCEngine
         /// <summary>While a game is loading its files, Windows can't always say which ones it has: it fails, leaves a name out, or lists only its own loader before the game, whose exe always comes first. That passes, so it is asked again; a list it gave before is better than none.</summary>
         List<Module> ListModules()
         {
-            for (int again = 0; ; again++)
+            if (File_ != null) return new() { File_.Module }; for (int again = 0; ; again++)
             {
                 var list = ListOnce(out bool whole); if (whole || again == 200 || Process.HasExited) return list.Count > 0 || known == null ? list : known; System.Threading.Thread.Sleep(10);
             }
@@ -75,27 +84,27 @@ namespace PCEngine
         public byte[] Read(long a, int n)
         {
             var b = new byte[n]; Mirror?.Touched(a);
-            if (a == 0 || !N.ReadProcessMemory(h, (IntPtr)a, b, n, out var got) || (int)got != n) throw new BadAddress(a);
+            if (a == 0 || !Get(a, b, n, out var got) || got != n) throw new BadAddress(a);
             Cover(a, b, n); return b;
         }
 
         /// <summary>Asked for the function around an address outside any module.</summary>
         public Func<long, (long start, long end)> Bounds;
         /// <summary>Where a module's file is.</summary>
-        public string PathOf(Module m) { Process.Refresh(); foreach (ProcessModule x in Process.Modules) if ((long)x.BaseAddress == m.Base) return x.FileName; return null; }
-        internal bool Query(long a, out N.MemInfo m) => N.VirtualQueryEx(h, (IntPtr)a, out m, (IntPtr)Marshal.SizeOf<N.MemInfo>()) != IntPtr.Zero;
+        public string PathOf(Module m) { if (File_ != null) return File_.Path; Process.Refresh(); foreach (ProcessModule x in Process.Modules) if ((long)x.BaseAddress == m.Base) return x.FileName; return null; }
+        internal bool Query(long a, out N.MemInfo m) => File_ != null ? File_.Query(a, out m) : N.VirtualQueryEx(h, (IntPtr)a, out m, (IntPtr)Marshal.SizeOf<N.MemInfo>()) != IntPtr.Zero;
 
         /// <summary>Reads as much of len bytes as can be read from at on, stopping at the first page that can't; returns how much.</summary>
         public unsafe int ReadSome(long at, byte[] buf, int len)
         {
             fixed (byte* b = buf)
             {
-                if (N.ReadProcessMemory(h, (IntPtr)at, b, len, out var got) && got == len) { Cover(at, buf, len); return len; }
+                if (Get(at, b, len, out var got) && got == len) { Cover(at, buf, len); return len; }
                 int n = 0;
                 while (n < len)
                 {
                     int part = (int)Math.Min(len - n, 0x1000 - ((at + n) & 0xFFF));
-                    if (!N.ReadProcessMemory(h, (IntPtr)(at + n), b + n, part, out got) || got != part) break;
+                    if (!Get(at + n, b + n, part, out got) || got != part) break;
                     n += part;
                 }
                 Cover(at, buf, n); return n;
@@ -105,13 +114,13 @@ namespace PCEngine
         public bool TryRead(long a, int n, out byte[] b)
         {
             b = new byte[n]; Mirror?.Touched(a);
-            if (a <= 0x10000 || !N.ReadProcessMemory(h, (IntPtr)a, b, n, out var got) || (int)got != n) return false; Cover(a, b, n); return true;
+            if (a <= 0x10000 || !Get(a, b, n, out var got) || got != n) return false; Cover(a, b, n); return true;
         }
 
         // breakpoints written into the code: readers see the real byte, writers change the real byte, the breakpoint stays
         readonly System.Collections.Concurrent.ConcurrentDictionary<long, byte> masks = new();
         internal volatile Traps Traps; /// <summary>A read that sees the breakpoints too.</summary>
-        internal bool Bare(long a, byte[] b) => N.ReadProcessMemory(h, (IntPtr)a, b, b.Length, out var got) && got == b.Length;
+        internal bool Bare(long a, byte[] b) => Get(a, b, b.Length, out var got) && got == b.Length;
         void Cover(long at, byte[] b, int n) { Traps?.Cover(at, b, n); if (!masks.IsEmpty) foreach (var (a, v) in masks) if (a >= at && a < at + n) b[a - at] = v; }
         internal void Mask(long at) { if (!masks.ContainsKey(at)) masks[at] = Read(at, 1)[0]; Journal.Did(at, new[] { masks[at] }, new byte[] { 0xCC }); Raw(at, new byte[] { 0xCC }); }
         internal void Unmask(long at, bool keep = false) { if (!masks.TryGetValue(at, out var v)) return; if (Alive) try { Raw(at, new[] { v }); Journal.Undid(at); } catch (BadAddress) { } if (!keep) masks.TryRemove(at, out _); }
@@ -139,7 +148,7 @@ namespace PCEngine
         public IMirror Mirror;
         internal void Raw(long a, byte[] b)
         {
-            if (a == 0) throw new BadAddress(a);
+            if (a == 0) throw new BadAddress(a); if (File_ != null) { File_.Write(a, b); return; }
             if (N.WriteProcessMemory(h, (IntPtr)a, b, b.Length, out var put) && (int)put == b.Length) return;
             // code pages are read-only: open them for the write and close them again
             if (!N.VirtualProtectEx(h, (IntPtr)a, (IntPtr)b.Length, 0x40, out var old)) throw new BadAddress(a);
@@ -174,13 +183,13 @@ namespace PCEngine
         public readonly List<(long at, byte[] orig)> Sites = new List<(long, byte[])>();
 
         /// <summary>The page holds code (executable).</summary>
-        public bool IsCode(long a) => N.VirtualQueryEx(h, (IntPtr)a, out var mbi, (IntPtr)Marshal.SizeOf<N.MemInfo>()) != IntPtr.Zero && mbi.State == 0x1000 && (mbi.Protect & 0xF0) != 0;
+        public bool IsCode(long a) => Query(a, out var mbi) && mbi.State == 0x1000 && (mbi.Protect & 0xF0) != 0;
 
         /// <summary>Committed readable memory regions (base, size), optionally only private writable ones (the heap).</summary>
         public List<(long at, long size)> Regions(bool privateWritable)
         {
             var r = new List<(long, long)>(); long a = 0x10000;
-            while (N.VirtualQueryEx(h, (IntPtr)a, out var mbi, (IntPtr)Marshal.SizeOf<N.MemInfo>()) != IntPtr.Zero)
+            while (Query(a, out var mbi))
             {
                 long b = (long)mbi.Base, n = (long)mbi.RegionSize;
                 bool ok = mbi.State == 0x1000 && (mbi.Protect & 0x100) == 0 && (mbi.Protect & (privateWritable ? 0x44 : 0x66)) != 0; // not guard; RW / (RO, RW, RX/RWX)
@@ -204,13 +213,13 @@ namespace PCEngine
             var img = new byte[m.Size];
             for (long a = m.Base; a < m.Base + m.Size;)
             {
-                if (N.VirtualQueryEx(h, (IntPtr)a, out var mbi, (IntPtr)Marshal.SizeOf<N.MemInfo>()) == IntPtr.Zero) break;
+                if (!Query(a, out var mbi)) break;
                 long start = (long)mbi.Base, end = Math.Min(start + (long)mbi.RegionSize, m.Base + m.Size);
                 if (mbi.State == 0x1000 && (mbi.Protect & 0x101) == 0) // committed and not a guard / no-access page
                 {
                     var from = Math.Max(start, m.Base);
                     var chunk = new byte[end - from];
-                    if (N.ReadProcessMemory(h, (IntPtr)from, chunk, chunk.Length, out var got)) Buffer.BlockCopy(chunk, 0, img, (int)(from - m.Base), (int)got);
+                    if (Get(from, chunk, chunk.Length, out var got)) Buffer.BlockCopy(chunk, 0, img, (int)(from - m.Base), (int)got);
                 }
                 a = end > a ? end : a + 0x1000;
             }
@@ -247,6 +256,7 @@ namespace PCEngine
         internal void Shut(long at, int size) => N.VirtualProtectEx(h, (IntPtr)at, (IntPtr)size, 1, out _);
         public long Alloc(int size, long near = 0)
         {
+            HasLife();
             if (near != 0 && Is64)
                 for (long d = 0x10000; d < 0x7FF00000; d += 0x10000)
                     foreach (var a in new[] { near - d, near + d })
@@ -265,6 +275,7 @@ namespace PCEngine
         /// <summary>Memory PCEngine never frees: for code the game may still be running after PCEngine lets go (SpeedHack's timers).</summary>
         public long AllocKept(int size)
         {
+            if (File_ != null) throw new InvalidOperationException(NotRunning);
             var q = (long)N.VirtualAllocEx(h, IntPtr.Zero, (IntPtr)size, 0x3000, 0x40);
             if (q == 0) throw new Win32Exception(Marshal.GetLastWin32Error(), "no memory in the game for the cheat");
             return q;
@@ -277,11 +288,12 @@ namespace PCEngine
         public bool Frozen { get; private set; }
         public void Freeze(bool on)
         {
-            if (on == Frozen) return; int e = on ? N.NtSuspendProcess(h) : N.NtResumeProcess(h); if (e < 0) throw new InvalidOperationException($"Windows didn't let the game be {(on ? "paused" : "continued")} (0x{e:X}).");
+            if (on == Frozen) return; HasLife(); int e = on ? N.NtSuspendProcess(h) : N.NtResumeProcess(h); if (e < 0) throw new InvalidOperationException($"Windows didn't let the game be {(on ? "paused" : "continued")} (0x{e:X}).");
             Frozen = on; if (on) AppDomain.CurrentDomain.ProcessExit += Thaw; else AppDomain.CurrentDomain.ProcessExit -= Thaw;
         }
         void Thaw(object s, EventArgs e) { if (Frozen) N.NtResumeProcess(h); } // a game never stays frozen because PCEngine went away
-        void MustRun() { if (Frozen) throw new InvalidOperationException("The game is paused, so nothing in it can run. Let it go on first."); }
+        void HasLife() { if (File_ != null) throw new InvalidOperationException(NotRunning); }
+        void MustRun() { HasLife(); if (Frozen) throw new InvalidOperationException("The game is paused, so nothing in it can run. Let it go on first."); }
 
         /// <summary>Starts a thread of the game's at an address; waits for it when asked.</summary>
         public void Start(long at, int waitMs = 0)
@@ -296,6 +308,7 @@ namespace PCEngine
         /// </summary>
         public unsafe void Swap(IReadOnlyList<(long at, byte[] now)> changes)
         {
+            if (File_ != null) { foreach (var c in changes) Write(c.at, c.now); return; }
             var raw = new byte[1232 + 64]; fixed (byte* r = raw)
             {
                 byte* c = (byte*)(((long)r + 63) & ~63L);
@@ -431,7 +444,7 @@ namespace PCEngine
             List<Action> undo; lock (releases) { undo = releases.AsEnumerable().Reverse().ToList(); releases.Clear(); }
             foreach (var u in undo) try { if (Alive) u(); } catch (Exception e) { Log.Write("undo on release: " + e.Message); }
             if (Alive) foreach (var a in allocations.ToList()) Free(a); // a game that closed took its memory with it
-            Journal.Close(!Alive); N.CloseHandle(h);
+            Journal.Close(!Alive); if (File_ == null) N.CloseHandle(h);
         }
     }
 

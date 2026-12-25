@@ -82,10 +82,14 @@ namespace PCEngine
         }
         public void SetComment(long at, string text) { NoteAt(at).Comment = string.IsNullOrWhiteSpace(text) ? null : text.Trim(); Tidy(at); }
         void Tidy(long at) { if (notes[at] is { Name: null, Comment: null, Type: null, Vars: null, Types: null, Mark: false }) notes.Remove(at); SaveNotes(); AnchorSoon(); NamesChanged?.Invoke(); }
+        public bool NamedByYou(long at) => notes.TryGetValue(at, out var n) && n.Name != null;
         public string Comment(long at) => notes.TryGetValue(at, out var n) ? n.Comment : null;
 
         /// <summary>The name of an address: the user's, a script's, or the program's own. Null when it has none.</summary>
         public string Named(long at) { if (notes.TryGetValue(at, out var n) && n.Name != null) return n.Name; if (Symbols?.At(at) is { } s) return s; if (calls.TryGetValue(at, out var call)) return call; foreach (var a in studies.Values) if (a?.Name(at) is { } x) return x; return FunctionMade(at) is { } f && f.start == at ? f.name : null; }
+
+        /// <summary>Code that isn't the game's own: Windows, or a library the compiler put in. Shown dimmed.</summary>
+        public bool Common(long at) { if (notes.TryGetValue(at, out var n) && n.Name != null) return false; foreach (var a in studies.Values) if (a != null && a.Holds(at)) return a.IsLibrary(at) || a.Imports.ContainsKey((int)(at - a.Base)); return false; }
 
         /// <summary>What to call an address in code: its name, or one made from its place, the way IDA does (sub_ a function, loc_ a line, data_ a value).</summary>
         public string Label(long at, long seenFrom = 0)
@@ -96,7 +100,7 @@ namespace PCEngine
         /// <summary>A name the game's own files give away: one they export or import, with or without its file in front.</summary>
         long? Listed(string s)
         {
-            int cut = s.IndexOf('!'); var file = cut > 0 ? s[..cut] : null; if (cut > 0) s = s[(cut + 1)..]; foreach (var how in new[] { StringComparison.Ordinal, StringComparison.OrdinalIgnoreCase }) foreach (var a in Studies) if (file == null || a.Module.Name.Equals(file, StringComparison.OrdinalIgnoreCase)) foreach (var l in new[] { a.Exports, a.Imports }) foreach (var (at, n) in l) if (n.Equals(s, how)) return a.Base + at; return null;
+            int cut = s.IndexOf('!'); var file = cut > 0 ? s[..cut] : null; if (cut > 0) { foreach (var a in Studies) foreach (var (at, n) in a.Imports) if (n.Equals(s, StringComparison.OrdinalIgnoreCase)) return a.Base + at; s = s[(cut + 1)..]; } foreach (var how in new[] { StringComparison.Ordinal, StringComparison.OrdinalIgnoreCase }) foreach (var a in Studies) if (file == null || a.Module.Name.Equals(file, StringComparison.OrdinalIgnoreCase)) foreach (var l in new[] { a.Exports, a.Imports, a.Debug, a.Library }) foreach (var (at, n) in l) if (n.Equals(s, how) || file == null && n.EndsWith(s, how) && n.Length > s.Length && n[^(s.Length + 1)] == '!') return a.Base + at; return null;
         }
         /// <summary>The names Label makes up, read back.</summary>
         long? Generated(string s)

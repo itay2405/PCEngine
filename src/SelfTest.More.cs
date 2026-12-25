@@ -33,6 +33,7 @@ namespace PCEngine
             Check("health is a real number", l.Any(x => x.Look == Look.Real && x.Value == "100")); Check("weapon named", l.Any(x => x.Look == Look.Object && x.Value == "Rifle")); Check("name is text", l.Any(x => x.Look == Look.Text && x.Value == "\"Hero\""));
             Check("gold is a whole number", l.Any(x => x.Look == Look.Number && x.Value == "250"));
             for (int i = 1; i < l.Count; i++) if (l[i].Offset != l[i - 1].Offset + l[i - 1].Size) Check("no gaps", false);
+            long holds = p.Alloc(0x1000); s.Read(holds, 8); _ = s.Map; long young = p.Alloc(0x1000); p.Write(holds, p.Is64 ? BitConverter.GetBytes(young) : BitConverter.GetBytes((int)young)); Check("memory made a moment ago is pointed to", s.Read(holds, 8)[0].Target == young); p.Free(young); p.Free(holds);
             foreach (var t in new[] { "game.exe+1A20 > 10 > 58", "7FF712340000", "a.dll+0 > -8" }) Check("address text " + t, PCEngine.Address.Parse(t).ToString() == t, PCEngine.Address.Parse(t).ToString());
             Check("bad address refused", PCEngine.Address.Parse("hello") == null && PCEngine.Address.Parse("") == null && PCEngine.Address.Parse("a.exe+zz") == null);
         }

@@ -66,7 +66,7 @@ namespace PCEngine
         /// <summary>Whole numbers with a sign use other flags than addresses and decimals (comiss), so the two can disagree.</summary>
         public static string Compared(uint f) { if ((f >> 6 & 1) != 0) return "last compare: equal"; bool less = (f >> 7 & 1) != (f >> 11 & 1), below = (f & 1) != 0; return less == below ? "last compare: " + (less ? "less" : "greater") : below ? "last compare: less (decimals), greater (whole)" : "last compare: greater (decimals), less (whole)"; }
         static string Num(float f) => Values.Show(Kind.Float, BitConverter.GetBytes(f));
-        public static string Means(long v) { if (v == 0) return ""; if (S.Shapes.Map.At(v) is not { } reg) return v is > -100000 and < 100000 ? v.ToString() : ""; if (S.Shapes.ObjectName(v) is { } n) return n; if (S.InFunction(v) is { } f && reg.Code) return f; if (S.Study(v)?.StringAt(v) is { } s) return "\"" + s.Text + "\""; return S.ModuleAt(v) != null ? S.Short(v) : reg.Use; }
+        public static string Means(long v) { if (v == 0) return ""; if (S.Shapes.Region(v) is not { } reg) return v is > -100000 and < 100000 ? v.ToString() : ""; if (S.Shapes.ObjectName(v) is { } n) return n; if (S.InFunction(v) is { } f && reg.Code) return f; if (S.Study(v)?.StringAt(v) is { } s) return "\"" + s.Text + "\""; return S.ModuleAt(v) != null ? S.Short(v) : reg.Use; }
         public Table<R> Rows => t;
     }
 
@@ -89,7 +89,7 @@ namespace PCEngine
     {
         public sealed class R { public long At, V; public string Off { get; set; } public string Value { get; set; } public string Means { get; set; } public Brush Tone { get; set; } }
         readonly Table<R> t = new("stack", "Filter", r => r.Means, new() { Head = "At", Path = "Off", Width = 62, Mono = true, Tone = "Faint" }, new() { Head = "Value", Path = "Value", Width = 134, Mono = true }, new() { Head = "Means", Path = "Means", Tone = ".Tone" });
-        public StackPanel_() { t.Filter.Visibility = Visibility.Collapsed; t.Count.Visibility = Visibility.Collapsed; Content = t; Reset(); t.Open += r => { if (r.V != 0) S.Go(r.V, this); }; t.Picked += r => S.Point(r.At, this); t.Menu = r => Acts.Address(r.V, S.Shapes.Map.At(r.V)?.Code == true); S.Paused += Fill; }
+        public StackPanel_() { t.Filter.Visibility = Visibility.Collapsed; t.Count.Visibility = Visibility.Collapsed; Content = t; Reset(); t.Open += r => { if (r.V != 0) S.Go(r.V, this); }; t.Picked += r => S.Point(r.At, this); t.Menu = r => Acts.Address(r.V, S.Shapes.Region(r.V)?.Code == true); S.Paused += Fill; }
         void Fill()
         {
             if (S.Debugger?.PausedAt is not { } r) return; int n = S.Game.PtrSize; var b = new byte[128 * n]; int got = S.Game.ReadSome(r.Sp, b, b.Length) / n; var calls = Code.Stack(S.Game, r).Skip(1).Where(x => !x.guess).Select(x => x.ip).ToHashSet(); var o = new List<R>();

@@ -40,11 +40,11 @@ namespace PCEngine
         int Made(Ex e, bool bits, HashSet<Va> seen)
         {
             switch (e.Op) { case O.Zext: return e.A[0].Size; case O.Num: return -2; case O.Undef: return 0; case O.Ins: return bits || e.Size == 16 ? e.A[1].Size : e.Size; case O.Low: return e.A[0].Is(O.Var) && def.TryGetValue(e.A[0].V, out var d0) && d0.E.Is(O.Call) ? -1 : e.Size; case O.Call: return -1; case O.Sel: { int x = Made(e.A[1], bits, seen), y = Made(e.A[2], bits, seen); return x > 0 || y > 0 ? Math.Max(x, y) : x == -2 ? y : x; } }
-            if (!e.Is(O.Var)) return e.Size; if (!seen.Add(e.V)) return -3; if (e.V.Entry) return e.V.Key is 1 or 2 or 8 or 9 or >= 32 and < 36 or > 100000 ? -4 : 0; if (def.TryGetValue(e.V, out var d)) return Made(d.E, bits, seen);
+            if (!e.Is(O.Var)) return e.Size; if (!seen.Add(e.V)) return -3; if (e.V.Entry) return e.V.Key is 1 or 2 or 8 or 9 or >= 32 and < 36 or > Lifter.SLOT ? -4 : 0; if (def.TryGetValue(e.V, out var d)) return Made(d.E, bits, seen);
             if (!phi.TryGetValue(e.V, out var f)) return e.Size; int most = 0; bool call = false, num = false, entry = false, none = false; foreach (var v in f.From) { int k = Made(Ex.Of(v), bits, seen); if (k > 0) most = Math.Max(most, k); else if (k == -1) call = true; else if (k == -2) num = true; else if (k == -4) entry = true; else if (k == 0) none = true; } return none ? 0 : entry ? -4 : call ? -1 : most > 0 ? most : num ? -2 : -3;
         }
         Ex Args(Ex c) => c.With(c.A.Select((x, k) => { if (k == 0 || x.Size < 8 || !c.Is(O.Call)) return x; if (x.Is(O.Var) && def.TryGetValue(x.V, out var part) && part.E.Is(O.Ins)) return Ex.Mk(O.Zext, x.Size, part.E.A[1]); // what stands above a small value says nothing
-                if (x.Is(O.Undef)) return x; var v = x.Is(O.Low) && x.A[0].Is(O.Var) ? x.A[0] : x; int n = Made(v, v.Is(O.Var) && v.V.Key >= 90000 - 80000 + 1000, new()); return n is 4 or 8 && n < x.Size ? Ex.Low(x, n) : x; }).ToArray());
+                if (x.Is(O.Undef)) return x; var v = x.Is(O.Low) && x.A[0].Is(O.Var) ? x.A[0] : x; int n = Made(v, v.Is(O.Var) && v.V.Key >= Lifter.SLOT / 2, new()); return n is 4 or 8 && n < x.Size ? Ex.Low(x, n) : x; }).ToArray());
 
         /// <summary>What a return gives back, or null when that is only something left in the register.</summary>
         Ex Answer(Ex e, bool real)

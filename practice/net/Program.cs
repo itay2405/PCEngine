@@ -8,13 +8,13 @@ namespace Arena
     public abstract class Body { public int Health = 100; public float Speed = 4.5f; public string Name; public Mood Mood = Mood.Calm; public abstract int Armor(); }
     public class Player : Body
     {
-        public double Gold = 250; public bool Shielded; public Enemy Target; public List<int> Bag = new List<int> { 3, 5 }; public static Player Current; public static int Deaths = 2;
+        public double Gold = 250; public bool Shielded; public Enemy Target; public List<int> Bag = new List<int> { 3, 5 }; public Dictionary<Mood, double> Stats = new Dictionary<Mood, double> { [Mood.Calm] = 1.5, [Mood.Angry] = 3 }; public Spot[] Way = { new Spot { X = 1, Room = 7 }, new Spot { Y = 2.5f, Room = 8 } }; public Enemy[] Pack = { null, new Enemy { Name = "Bat" } }; public static Player Current; public static int Deaths = 2;
         public override int Armor() => 3;
         [MethodImpl(MethodImplOptions.NoInlining)] public int Hurt(int amount, float weak) { if (Shielded) return 0; int real = (int)(amount * weak) - Armor(); if (real < 1) real = 1; Health -= real; if (Health <= 0) { Health = 0; Die("hurt"); } return real; }
         // never run before "ready", so .NET still has its first, quick version of these
         [MethodImpl(MethodImplOptions.NoInlining)] public int Rest(int hours, float deep) { int got = hours * 2 + (int)deep; got += hours * Bag.Count; return got; }
         [MethodImpl(MethodImplOptions.NoInlining)] public int Nap(int hours, float deep) { int got = hours * 3 + (int)deep; got += hours * Bag.Count; return got; }
-        [MethodImpl(MethodImplOptions.NoInlining)] public void Die(string why) { Deaths++; Mood = Mood.Asleep; Target = null; }
+        [MethodImpl(MethodImplOptions.NoInlining)] public void Die(string why) { Deaths++; Mood = Mood.Asleep; Target = null; } [MethodImpl(MethodImplOptions.NoInlining)] public void AddGold(int amount, Player to) { to.Gold += amount; } [MethodImpl(MethodImplOptions.NoInlining)] public void SetGodMode(bool on) { Shielded = on; }
     }
     public class Enemy : Body { public override int Armor() => 9; }
     public struct Spot { public float X, Y; public int Room; }

@@ -26,14 +26,16 @@ namespace PCEngine
         {
             readonly AiTools t; public readonly long At; public Obj(AiTools t, long at) { this.t = t; At = at; }
             string Class => t.S.Shapes?.ObjectName(At) ?? "object";
+            Held List() { try { return t.S.Shapes?.Engine?.Holds(At, null); } catch (BadAddress) { return null; } } Moon.DynValue At_(string key) { var (at, f) = t.Walk(At, null, new[] { key }); return t.Got(at, f.Kind, f); }
             public Moon.DynValue Index(Moon.Script l, Moon.DynValue key, bool direct)
             {
-                if (key.Type == Moon.DataType.Number) return t.Got(At + (long)key.Number, Kind.Int32, null); var name = key.CastToString(); if (name == "at") return Moon.DynValue.NewNumber(At); if (name == "class") return Moon.DynValue.NewString(t.On(() => Class));
+                if (key.Type == Moon.DataType.Number) return Safe(() => List() != null ? At_("[" + (long)key.Number + "]") : t.Got(At + (long)key.Number, Kind.Int32, null)); var name = key.CastToString(); if (name == "at") return Moon.DynValue.NewNumber(At); if (name == "class") return Moon.DynValue.NewString(t.On(() => Class));
                 try { return Safe(() => { var (at, f) = t.FieldOf(At, name); return t.Got(at, f.Kind, f); }); }
+                catch (Moon.ScriptRuntimeException) when (List() is { Key: not null } d && d.Find(name) >= 0) { return Safe(() => At_("[" + name + "]")); }
                 catch (Moon.ScriptRuntimeException) when (t.Fun(At, name) != null) { return Moon.DynValue.NewCallback((c, a) => Safe(() => { int skip = a.Count > 0 && a[0].UserData?.Object is Obj ? 1 : 0; var with = Enumerable.Range(skip, a.Count - skip).Select(i => Plain(a[i])).ToArray(); var m = t.Fun(At, name, with.Length); if (m.Bare) throw new NotSupportedException("C++ doesn't say what a function takes, so it can't be called."); if (m.Takes.Count != with.Length) throw new ArgumentException($"{m.Sign} takes {m.Takes.Count} values."); return Answer(t.E.Invoke(m, At, with)); })); }
             }
-            public bool SetIndex(Moon.Script l, Moon.DynValue key, Moon.DynValue v, bool direct) { Safe(() => { if (key.Type == Moon.DataType.Number) { t.Put(At + (long)key.Number, Kind.Int32, null, v); return Moon.DynValue.Nil; } var (at, f) = t.FieldOf(At, key.CastToString()); t.Put(at, f.Kind, f, v); return Moon.DynValue.Nil; }); return true; }
-            public Moon.DynValue MetaIndex(Moon.Script l, string name) => name == "__tostring" ? Moon.DynValue.NewCallback((c, a) => Moon.DynValue.NewString(ToString())) : null;
+            public bool SetIndex(Moon.Script l, Moon.DynValue key, Moon.DynValue v, bool direct) { Safe(() => { var name = key.CastToString(); var list = List(); if (key.Type == Moon.DataType.Number && list == null) { t.Put(At + (long)key.Number, Kind.Int32, null, v); return Moon.DynValue.Nil; } var (at, f) = list != null && list.Find(name) >= 0 ? t.Walk(At, null, new[] { "[" + name + "]" }) : t.FieldOf(At, name); t.Put(at, f.Kind, f, v); return Moon.DynValue.Nil; }); return true; }
+            public Moon.DynValue MetaIndex(Moon.Script l, string name) => name == "__tostring" ? Moon.DynValue.NewCallback((c, a) => Moon.DynValue.NewString(ToString())) : name == "__len" && List() is { } all ? Moon.DynValue.NewCallback((c, a) => Moon.DynValue.NewNumber(all.Count)) : null;
             public override string ToString() => t.On(() => Class) + " " + Hex(At); public override bool Equals(object o) => o is Obj x && x.At == At; public override int GetHashCode() => At.GetHashCode();
         }
 
@@ -59,7 +61,7 @@ namespace PCEngine
         }
 
         /// <summary>Runs a Lua script until it ends or is stopped. Null when all went well, otherwise what is wrong and where.</summary>
-        public string Lua(string text, Action<string> print, CancellationToken stop)
+        public string Lua(string text, Action<string> print, CancellationToken stop, Action ready = null)
         {
             var l = new Moon.Script(Moon.CoreModules.Preset_SoftSandbox) { Options = { DebugPrint = print } }; Moon.DynValue nil = Moon.DynValue.Nil; var token = stop;
             void Fn(string name, Func<Moon.CallbackArguments, Moon.DynValue> f) => l.Globals[name] = Moon.DynValue.NewCallback((c, a) => { token.ThrowIfCancellationRequested(); return Safe(() => f(a)); });
@@ -84,10 +86,10 @@ namespace PCEngine
             // it hands control back every so often, so that one that never ends can still be stopped
             string Go(Moon.DynValue f) { try { var co = l.CreateCoroutine(f).Coroutine; co.AutoYieldCounter = 20000; while (co.State != Moon.CoroutineState.Dead) { token.ThrowIfCancellationRequested(); co.Resume(); } return null; } catch (Moon.InterpreterException e) { return Where(e); } catch (OperationCanceledException) { return null; } catch (Exception e) when (Known(e) || e is NullReferenceException or ObjectDisposedException) { return S.Game == null ? "The game was closed." : e.Message; } }
             Moon.DynValue main; try { l.DoString("function every(ms, f) while alive() do f() sleep(ms) end end"); main = l.LoadString(text, null, "script"); } catch (Moon.InterpreterException e) { return Where(e); }
-            var wrong = Go(main); if (wrong == null && jobs.Any) wrong = Stay(jobs, stop); jobs.End(); if (l.Globals.Get("off") is { Type: Moon.DataType.Function } off && G_(out _)) { using var last = new CancellationTokenSource(2000); token = last.Token; wrong ??= Go(off); } return wrong;
+            var wrong = Go(main); if (wrong == null && jobs.Any) wrong = Stay(jobs, stop, ready); jobs.End(); if (l.Globals.Get("off") is { Type: Moon.DataType.Function } off && G_(out _)) { using var last = new CancellationTokenSource(2000); token = last.Token; wrong ??= Go(off); } return wrong;
         }
         /// <summary>A script that made cheats stays on until it is switched off: its cheats are what it does.</summary>
-        string Stay(Jobs jobs, CancellationToken stop) { try { do jobs.Tick(); while (!stop.WaitHandle.WaitOne(50) && G_(out _)); return null; } catch (Exception e) when (Known(e)) { return S.Game == null || stop.IsCancellationRequested ? null : e.Message; } }
+        string Stay(Jobs jobs, CancellationToken stop, Action ready) { try { jobs.Tick(); ready?.Invoke(); do jobs.Tick(); while (!stop.WaitHandle.WaitOne(50) && G_(out _)); return null; } catch (Exception e) when (Known(e)) { return S.Game == null || stop.IsCancellationRequested ? null : e.Message; } }
         bool G_(out Proc p) { p = S.Game; return p?.Alive == true; }
         static string Where(Moon.InterpreterException e) { var s = e.DecoratedMessage ?? e.Message; var m = Regex.Match(s, @"^\w+:\((\d+)[^)]*\):\s*(.*)$", RegexOptions.Singleline); return m.Success ? $"Line {m.Groups[1].Value}: {m.Groups[2].Value}" : s; }
         /// <summary>What is wrong with a script before it runs; null when nothing is.</summary>

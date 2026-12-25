@@ -26,9 +26,13 @@ namespace PCEngine
 
         public static string Text(Instruction i, Func<long, string> name = null)
         {
+            var f = Writer(name); var s = new StringOutput(); f.Format(i, s); return s.ToStringAndReset();
+        }
+        /// <summary>Writes instructions the way PCEngine shows them.</summary>
+        public static IntelFormatter Writer(Func<long, string> name = null)
+        {
             var f = name == null ? new IntelFormatter() : new IntelFormatter(new Resolver { Name = name });
-            f.Options.HexSuffix = ""; f.Options.HexPrefix = "0x"; f.Options.SpaceAfterOperandSeparator = true; f.Options.SmallHexNumbersInDecimal = true; f.Options.MemorySizeOptions = MemorySizeOptions.Minimal; f.Options.UppercaseHex = true; f.Options.RipRelativeAddresses = false; f.Options.BranchLeadingZeros = false;
-            var s = new StringOutput(); f.Format(i, s); return s.ToStringAndReset();
+            f.Options.HexSuffix = ""; f.Options.HexPrefix = "0x"; f.Options.SpaceAfterOperandSeparator = true; f.Options.SmallHexNumbersInDecimal = true; f.Options.MemorySizeOptions = MemorySizeOptions.Minimal; f.Options.UppercaseHex = true; f.Options.RipRelativeAddresses = false; f.Options.BranchLeadingZeros = false; return f;
         }
 
         /// <summary>Where an instruction jumps, calls or points, when that is written in the instruction itself. 0 otherwise.</summary>

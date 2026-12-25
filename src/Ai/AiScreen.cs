@@ -73,7 +73,7 @@ namespace PCEngine
                 var l = Read(root); string In(Bit b) => Up<PageBase>(b.By) is { } p ? w.IdOf(p) + ": " : "";
                 // a control nobody gave the theme's colours is white, whatever the theme
                 foreach (var c in All<Border>(root).Where(c => c.IsVisible && c.ActualWidth > 40 && c.ActualHeight > 12 && c.Background is SolidColorBrush { Color: { A: 255, R: 255, G: 255, B: 255 } } && Up<PageBase>(c) != null && Skin.Of("Surface") != Colors.White && Skin.Of("Bg") != Colors.White)) o.Add($"{w.IdOf(Up<PageBase>(c))}: a white box that ignores the theme, {c.ActualWidth:0}x{c.ActualHeight:0}");
-                foreach (var b in l.Where(b => b.Cut && !(b.Seen.Width >= 40 && Up<LiveBox>(b.By) != null) && Up<TextEditor>(b.By) == null && b.By is not Canvas2)) o.Add($"{In(b)}cut off: \"{b.T.Trim()}\", {b.At.Width - b.Seen.Width:0} px missing, {Box(b.Seen)}");
+                foreach (var b in l.Where(b => b.Cut && !(b.Seen.Width >= 40 * Math.Min(1, Skin.Scale.ScaleX) && Up<LiveBox>(b.By) != null) && Up<TextEditor>(b.By) == null && b.By is not Canvas2)) o.Add($"{In(b)}cut off: \"{b.T.Trim()}\", {b.At.Width - b.Seen.Width:0} px missing, {Box(b.Seen)}");
                 foreach (var b in l.Where(b => b.T.Contains('\u2026') && Up<TextBlock>(b.By) is { TextTrimming: not TextTrimming.None } t && !t.Text.Contains('\u2026') && !Explained(t) && Up<ListBoxItem>(t) == null)) o.Add($"{In(b)}shortened with no tooltip: \"{((TextBlock)Up<TextBlock>(b.By)).Text}\"");
                 // text over text: only runs of one surface can collide; what lies in front of something else covers it on purpose
                 var s = l.OrderBy(b => b.Seen.Top).ToList(); for (int i = 0; i < s.Count; i++) for (int j = i + 1; j < s.Count && s[j].Seen.Top < s[i].Seen.Bottom - 4; j++) { var x = Rect.Intersect(s[i].Seen, s[j].Seen); if (!x.IsEmpty && x.Width > 3 && x.Height > 5 && Front(root, s[i], x) && Front(root, s[j], x)) o.Add($"{In(s[i])}\"{s[i].T.Trim()}\" and \"{s[j].T.Trim()}\" overlap at {x.X:0},{x.Y:0}"); }
@@ -84,7 +84,7 @@ namespace PCEngine
         }
         static bool Front(Visual root, Bit b, Rect at) { var hit = VisualTreeHelper.HitTest(root, new Point(at.X + at.Width / 2, at.Y + at.Height / 2))?.VisualHit; return hit == null || hit == b.By || Is(hit, b.By) || Is(b.By, hit); } static bool Is(DependencyObject up, DependencyObject d) { for (; d != null; d = VisualTreeHelper.GetParent(d)) if (d == up) return true; return false; }
         static IEnumerable<T> All<T>(Visual v) where T : Visual { if (v is T t) yield return t; foreach (var k in Kids(v)) foreach (var x in All<T>(k)) yield return x; }
-        static string Label(FrameworkElement e) { var t = string.Join(" ", Read(e).OrderBy(b => b.At.Left).Select(b => new string(b.T.Where(c => !Icon(c)).ToArray()).Trim()).Where(x => x != "")); return t != "" ? t : Tip(e) ?? e.Name; }
+        static string Label(FrameworkElement e) { var o = new StringBuilder(); double end = double.NaN; foreach (var b in Read(e).OrderBy(b => b.At.Left)) { var x = new string(b.T.Where(c => !Icon(c)).ToArray()).Trim(); if (x == "") continue; if (o.Length > 0 && b.At.Left - end > 2) o.Append(' '); /* one word can be drawn in pieces: a menu's underlined letter */ o.Append(x); end = b.At.Right; } var t = o.ToString(); return t != "" ? t : Tip(e) ?? e.Name; }
 
         static T Find<T>(MainWindow w, string panel, string target, Func<T, IEnumerable<string>> names) where T : FrameworkElement
         {

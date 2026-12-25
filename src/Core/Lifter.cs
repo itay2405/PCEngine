@@ -24,7 +24,7 @@ namespace PCEngine
         public Func<long, List<(int size, bool real)>> Sign = _ => null; /// <summary>The function a cell in memory leads to, for code that calls through cells.</summary>
         public Func<long, long> Through = _ => 0; /// <summary>32-bit .NET: the first two whole values come in ECX and EDX, the rest on the stack from left to right.</summary>
         public bool Fast; public Flow Flow; public List<Part> Parts = new(); public readonly long Start; public bool Fails; int temps = 1000;
-        readonly InstructionInfoFactory infos = new(); /* one for each function: it isn't safe to share between threads */ const int FLAGS = 16, FPU = 20, XMM = 32, SLOT = 100000;
+        readonly InstructionInfoFactory infos = new(); /* one for each function: it isn't safe to share between threads */ const int FLAGS = 16, FPU = 20, XMM = 32; internal const int SLOT = 1 << 28;
         /// <summary>The entry values that count as parameters, and the stack slots that had to stay memory.</summary>
         public readonly Dictionary<int, Va> Entry = new(); public Module Main;
         public enum Gives { Nothing, Whole, Real, Unknown } public Gives Answer = Gives.Unknown; public Gives? Told; /// <summary>Which registers bring values in, when that is known: 1 for the first place, 2 for the second, and so on; decimal numbers from 16 on.</summary>
@@ -41,7 +41,7 @@ namespace PCEngine
 
         // ---- where the stack is ----
 
-        Dictionary<int, long> frame = new(); readonly Dictionary<int, Dictionary<int, long>> enter = new(); readonly HashSet<long> escaped = new(); readonly Dictionary<long, int> direct = new(); readonly Dictionary<long, (int pops, int args)> calls = new(); readonly HashSet<long> saves = new(); const long Far = 1L << 24;
+        Dictionary<int, long> frame = new(); readonly Dictionary<int, Dictionary<int, long>> enter = new(); readonly HashSet<long> escaped = new(); readonly Dictionary<long, int> direct = new(); readonly Dictionary<long, (int pops, int args)> calls = new(); readonly HashSet<long> saves = new(); internal const long Far = 1L << 24; /* a stack that was rounded down continues this far below, so it never meets what lies above */
         const int RSP = 4, RBP = 5; static readonly HashSet<int> kept64 = new() { 3, 5, 6, 7, 12, 13, 14, 15 }, kept32 = new() { 3, 5, 6, 7 }; HashSet<int> Kept => x64 ? kept64 : kept32;
         static readonly int[] argRegs = { 1, 2, 8, 9 };
 
@@ -99,11 +99,23 @@ namespace PCEngine
             if (lone.Contains(c)) return false; if (saves.Contains(c)) return true; outs ??= escaped.OrderBy(x => x).ToArray(); savesAt ??= saves.OrderBy(x => x).ToArray(); int k = Array.BinarySearch(outs, c); if (k >= 0) return false; k = ~k - 1; if (k < 0) return true; long e = outs[k];
             if (e < 0 && c >= 0) return true; int s = Array.BinarySearch(savesAt, e); s = s < 0 ? ~s : s; return s < savesAt.Length && savesAt[s] < c; // something kept for later lies between: the object ended before it
         }
-        Va SlotVar(long c) => Raw(SLOT + (int)Math.Clamp(c, -90000, int.MaxValue / 2), direct.GetValueOrDefault(c, ptr) is var n && n > 8 ? 16 : n > 4 ? 8 : n > 2 ? 4 : n);
+        Va SlotVar(long c) => Raw(SLOT + (int)Math.Clamp(c, -Far * 8, Far), direct.GetValueOrDefault(c, ptr) is var n && n > 8 ? 16 : n > 4 ? 8 : n > 2 ? 4 : n);
 
         // ---- calls: what is given and who cleans up ----
 
         long Real(in Instruction i) { long t = i.Op0Kind == OpKind.Memory ? x64 && i.IsIPRelativeMemoryOperand ? (long)i.IPRelativeMemoryAddress : !x64 && i.MemoryBase == Register.None && i.MemoryIndex == Register.None ? (long)i.MemoryDisplacement64 : 0 : i.IsCallNear || i.IsJmpShortOrNear || i.IsJccShortOrNear ? (long)i.NearBranchTarget : 0; if (i.Op0Kind != OpKind.Memory || t == 0) return t; return p.TryRead(t, ptr, out var b) ? x64 ? BitConverter.ToInt64(b) : BitConverter.ToUInt32(b) : 0; }
+        /// <summary>What the called function takes: for one of Windows' own as its headers say, otherwise by reading it.</summary>
+        Shape1 Callee(in Instruction i, int deep = 0) { if (deep == 0 && i.Op0Kind == OpKind.Register && Held(i) is { } held) return held; var told = i.Op0Kind == OpKind.Memory && i.MemoryIndex == Register.None && (x64 ? i.IsIPRelativeMemoryOperand : i.MemoryBase == Register.None) ? Header(x64 ? (long)i.IPRelativeMemoryAddress : (long)i.MemoryDisplacement64) : null; if (x64 && told != null) return told; var s = told != null && p.File_ != null ? null : Of(Real(i), deep); return s?.Known == true ? s : told ?? s; }
+        /// <summary>For "call esi": the function of Windows that a register was given just before, or holds in the whole function when nothing else is ever put there.</summary>
+        Shape1 Held(in Instruction call)
+        {
+            bool Into(in Instruction i) => i.OpCount > 0 && i.Op0Kind == OpKind.Register && i.Mnemonic is not (Mnemonic.Push or Mnemonic.Call or Mnemonic.Cmp or Mnemonic.Test) && Kept.Contains(Num(i.Op0Register)); long Cell(in Instruction i) => i.Mnemonic == Mnemonic.Mov && i.Op1Kind == OpKind.Memory && i.MemoryIndex == Register.None ? x64 ? i.IsIPRelativeMemoryOperand ? (long)i.IPRelativeMemoryAddress : 0 : i.MemoryBase == Register.None ? (long)i.MemoryDisplacement64 : 0 : 0; int reg = Num(call.Op0Register); long at = (long)call.IP;
+            if (Flow.Blocks.LastOrDefault(b => b.At <= at && b.Lines.Any(l => (long)l.IP == at)) is { } here) for (int k = here.Lines.FindIndex(l => (long)l.IP == at) - 1; k >= 0; k--) if (Into(here.Lines[k]) && Num(here.Lines[k].Op0Register) == reg) return Cell(here.Lines[k]) is var c0 && c0 != 0 ? Header(c0) : null;
+            if (holds == null) { holds = new(); foreach (var b in Flow.Blocks) foreach (var i in b.Lines) { if (!Into(i) || i.Mnemonic == Mnemonic.Pop) continue; int r = Num(i.Op0Register); long cell = Cell(i); holds[r] = holds.TryGetValue(r, out var was) && was != cell ? 0 : cell; } }
+            return holds.TryGetValue(reg, out var c) && c != 0 ? Header(c) : null;
+        }
+        Dictionary<int, long> holds;
+        Shape1 Header(long cell) => a != null && a.Imports.TryGetValue((int)(cell - a.Base), out var n) ? PCEngine.Takes.Shape(n, x64) : null;
         public Shape1 Of(long t, int deep = 0)
         {
             if (t == 0) return new(); if (shapes.TryGetValue(t, out var s)) return s; s = new Shape1(); if (deep > 3) return s; shapes[t] = s;
@@ -120,7 +132,7 @@ namespace PCEngine
                     if (i.Mnemonic == Mnemonic.Leave) { d = bp + ptr; continue; } if (i.Mnemonic is Mnemonic.Syscall or Mnemonic.Sysenter) { s.Known = false; s.Whole = s.Real = 0; shapes[t] = s; return s; }
                     if (i.IsCallNear || i.IsCallNearIndirect || i.IsJmpShortOrNear && f.Blocks.All(q => q.At != (long)i.NearBranchTarget) || i.IsJmpNearIndirect && !next[b].Any())
                     {
-                        foreach (var u in infos.GetInfo(i).GetUsedRegisters()) if (u.Access == OpAccess.Read && Num(u.Register) != RSP) Use(Num(u.Register)); var c = Of(Real(i), deep + 1); if (x64) for (int k = 0; k < 4; k++) { if ((c.Whole >> k & 1) != 0) Use(argRegs[k]); if ((c.Real >> k & 1) != 0) Use(XMM + k); } else { if ((c.Whole & 1) != 0) Use(1); if ((c.Whole & 2) != 0) Use(2); d += c.Pops; } if (i.IsJmpShortOrNear || i.IsJmpNearIndirect) { s.Pops = Math.Max(s.Pops, c.Pops); s.Fpu |= c.Fpu; s.Stack = Math.Max(s.Stack, c.Stack); }
+                        foreach (var u in infos.GetInfo(i).GetUsedRegisters()) if (u.Access == OpAccess.Read && Num(u.Register) != RSP) Use(Num(u.Register)); var c = Callee(i, deep + 1); if (x64) for (int k = 0; k < 4; k++) { if ((c.Whole >> k & 1) != 0) Use(argRegs[k]); if ((c.Real >> k & 1) != 0) Use(XMM + k); } else { if ((c.Whole & 1) != 0) Use(1); if ((c.Whole & 2) != 0) Use(2); d += c.Pops; } if (i.IsJmpShortOrNear || i.IsJmpNearIndirect) { s.Pops = Math.Max(s.Pops, c.Pops); s.Fpu |= c.Fpu; s.Stack = Math.Max(s.Stack, c.Stack); }
                         foreach (var k in new[] { 0, 1, 2, 8, 9, 10, 11 }) Kill(k); for (int k = 0; k < 6; k++) Kill(XMM + k); fp = c.Fpu ? 1 : 0; continue;
                     }
                     if (i.Mnemonic == Mnemonic.Ret) { if (i.OpCount > 0) s.Pops = Math.Max(s.Pops, i.Immediate16); if (fp > 0) s.Fpu = true; } var fi = i.GetFpuStackIncrementInfo(); if (fi.WritesTop) fp = Math.Max(0, fp - fi.Increment);
@@ -141,7 +153,7 @@ namespace PCEngine
                 {
                     var i = b.Lines[k]; if (i.Mnemonic == Mnemonic.Push) { if (!(first && i.Op0Kind == OpKind.Register && Kept.Contains(Num(i.Op0Register)))) pushed += 4; continue; } if (i.Mnemonic == Mnemonic.Pop) { pushed = Math.Max(0, pushed - 4); continue; } if (i.Mnemonic != Mnemonic.Call) { if (i.Mnemonic == Mnemonic.Add && Num(i.Op0Register) == RSP) pushed = Math.Max(0, pushed - (int)i.Imm()); continue; } first = false;
                     int after = 0; for (int j = k + 1; j < Math.Min(b.Lines.Count, k + 8); j++) { var q = b.Lines[j]; if (q.Mnemonic is Mnemonic.Push or Mnemonic.Call or Mnemonic.Ret) break; if (q.Mnemonic == Mnemonic.Add && Num(q.Op0Register) == RSP && q.Op1Kind.IsImm()) { after = (int)q.Imm(); break; } if (q.Mnemonic == Mnemonic.Pop && q.Op0Register == Register.ECX && j == k + 1) { after = 4; break; } }
-                    var s = Of(Real(i)); int pops = s.Known ? s.Pops : after > 0 ? 0 : pushed, args = s.Known && s.Pops > 0 ? s.Pops / 4 : s.Known && s.Stack > 0 ? Math.Min(s.Stack, Math.Max(pushed, after) / 4) : s.Known ? 0 : (after > 0 ? after : pushed) / 4; calls[(long)i.IP] = (pops, args); pushed = Math.Max(0, pushed - pops);
+                    var s = Callee(i); int pops = s.Known ? s.Pops : after > 0 ? 0 : pushed, args = s.Known && s.Pops > 0 ? s.Pops / 4 : s.Known && s.Stack > 0 ? Math.Min(s.Stack, Math.Max(pushed, after) / 4) : s.Known ? 0 : (after > 0 ? after : pushed) / 4; calls[(long)i.IP] = (pops, args); pushed = Math.Max(0, pushed - pops);
                 }
             }
         }
@@ -180,8 +192,8 @@ namespace PCEngine
 
         void Call(in Instruction i, bool tail)
         {
-            long t = Real(i); Ex to; if (i.Op0Kind == OpKind.Register) { to = Reg(i.Op0Register); int key = Num(i.Op0Register); if (x64 && part.L.FindLast(q => q.V?.Key == key) is { } set && set.E.IsNum) { to = set.E; t = (long)(ulong)to.N; } } else if (i.Op0Kind == OpKind.Memory) { var at = Where(i); to = Mem(at, ptr); if (at.IsNum && Through((long)(ulong)at.N) is var goal and not 0) { t = goal; to = Ex.Num(goal, ptr); } } else to = Ex.Num(t, ptr);
-            var s = Of(t); var args = new List<Ex> { to }; long sp = frame.GetValueOrDefault(RSP); if (tail) sp += ptr;
+            long t = Real(i); Shape1 known = null; Ex to; if (i.Op0Kind == OpKind.Register) { to = Reg(i.Op0Register); int key = Num(i.Op0Register); if (x64 && part.L.FindLast(q => q.V?.Key == key) is { } set && (set.E.IsNum || set.E.Is(O.Load) && set.E.A[0].IsNum)) { to = set.E; if (to.IsNum) t = (long)(ulong)to.N; else known = Header((long)(ulong)to.A[0].N); } } else if (i.Op0Kind == OpKind.Memory) { var at = Where(i); to = Mem(at, ptr); if (at.IsNum && Through((long)(ulong)at.N) is var goal and not 0) { t = goal; to = Ex.Num(goal, ptr); } } else to = Ex.Num(t, ptr);
+            var s = known ?? (i.Op0Kind == OpKind.Register && Held(i) is { } held ? held : i.Op0Kind == OpKind.Memory && t == Real(i) ? Callee(i) : Of(t)); var args = new List<Ex> { to }; long sp = frame.GetValueOrDefault(RSP); if (tail) sp += ptr;
             if (x64 && to.IsNum && Sign(t) is { } told)
                 for (int k = 0; k < told.Count; k++) args.Add(k >= 4 ? Mem(Ex.Frame(sp + 0x20 + 8 * (k - 4), 8), told[k].size) : told[k].real ? Ex.Low(Ex.Of(X(XMM + k)), told[k].size) : Ex.Low(Reg(Regs[k]), told[k].size));
             else if (x64)
@@ -255,7 +267,7 @@ namespace PCEngine
         /// <summary>32-bit: whether a call leaves a number on the old number stack: by looking at it, or by what the code after it takes.</summary>
         bool Returns(Flow.Block b, long at)
         {
-            int k = b.Lines.FindIndex(i => (long)i.IP == at); var s = Of(Real(b.Lines[k])); if (s.Known) return s.Fpu; int d = fpu; for (int j = k + 1; j < b.Lines.Count; j++) { var i = b.Lines[j]; if (i.Mnemonic == Mnemonic.Call) break; var f = i.GetFpuStackIncrementInfo(); if (!f.WritesTop) { if (i.Mnemonic is Mnemonic.Fst or Mnemonic.Fadd or Mnemonic.Fmul && d == 0) return true; continue; } d -= f.Increment; if (d < 0) return true; } return false;
+            int k = b.Lines.FindIndex(i => (long)i.IP == at); var s = Callee(b.Lines[k]); if (s.Known) return s.Fpu; int d = fpu; for (int j = k + 1; j < b.Lines.Count; j++) { var i = b.Lines[j]; if (i.Mnemonic == Mnemonic.Call) break; var f = i.GetFpuStackIncrementInfo(); if (!f.WritesTop) { if (i.Mnemonic is Mnemonic.Fst or Mnemonic.Fadd or Mnemonic.Fmul && d == 0) return true; continue; } d -= f.Increment; if (d < 0) return true; } return false;
         }
 
         bool Floats(in Instruction i)

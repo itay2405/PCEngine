@@ -20,14 +20,14 @@ namespace PCEngine
         /// <summary>The damage a function takes; null when it takes none that can be found.</summary>
         public static Amount Of(IEngine e, bool x64, GameMethod m)
         {
-            if (e is not (UnityView or UnrealView or NetView) || m.Static || m.Abstract || m.Generic || m.Written || m.Wrapper || m.Bare || m.Takes.Count == 0 || !x64 && e is not UnityView) return null;
-            if (e is not UnrealView && m.Gives == Kind.Auto && m.Returns is not ("System.Void" or "void")) return null; // a record as the answer moves everything by one, and how depends on the runtime
+            if (e is not (UnityView or UnrealView or NetView or Paper) || m.Static || m.Abstract || m.Generic || m.Written || m.Wrapper || m.Bare || m.Takes.Count == 0 || !x64 && e is not UnityView) return null;
+            if (!e.Unreal && m.Gives == Kind.Auto && m.Returns is not ("System.Void" or "void")) return null; // a record as the answer moves everything by one, and how depends on the runtime
             var l = new List<(Amount a, int fit)>(); int stack = 8;
             for (int i = 0; i < m.Takes.Count; i++)
             {
                 var (name, type, kind) = m.Takes[i]; int slot = i + 1; string raw = null; if (m.Raw != null) { slot = m.Raw.FindIndex(r => r.name == name); if (slot < 1) continue; raw = m.Raw[slot].type; }
                 bool far = raw?.EndsWith("*") == true; if (Number(kind) && !far && type?.EndsWith("&") != true) l.Add((new(slot, stack, -1, kind, name), Math.Max(1, Fit(name))));
-                else if (kind == Kind.Pointer && e is not UnrealView || far && kind == Kind.Auto) try { if (type != null && e.Classes().FirstOrDefault(c => c.Name == type) is { } c && e.Get(c.Id)?.Fields is { } fs) foreach (var f in fs.Where(f => !f.Static && f.Offset >= 0 && f.Names == 0 && Number(f.Kind))) if (Fit(f.Name) is >= 97 and var fit) l.Add((new(slot, stack, (int)f.Offset, f.Kind, name + "." + f.Name), fit - 5)); } catch (BadAddress) { }
+                else if (kind == Kind.Pointer && !e.Unreal || far && kind == Kind.Auto) try { if (type != null && e.Classes().FirstOrDefault(c => c.Name == type) is { } c && e.Get(c.Id)?.Fields is { } fs) foreach (var f in fs.Where(f => !f.Static && f.Offset >= 0 && f.Names == 0 && Number(f.Kind))) if (Fit(f.Name) is >= 97 and var fit) l.Add((new(slot, stack, (int)f.Offset, f.Kind, name + "." + f.Name), fit - 5)); } catch (BadAddress) { }
                 if (!x64 && kind == Kind.Auto) break; /* how much room it takes on the stack isn't known */ stack += kind is Kind.Double or Kind.Int64 ? 8 : 4;
             }
             var best = l.OrderByDescending(x => x.fit).FirstOrDefault(); return best.a == null || best.fit <= 1 && l.Count > 1 ? null : best.a;

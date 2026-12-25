@@ -22,7 +22,7 @@ namespace PCEngine
         /// <summary>Makes the game's time run faster or slower. Returns what is in the way, or null.</summary>
         public string SetSpeed(double x)
         {
-            if (Game == null) return "Choose a game first."; if (!double.IsFinite(x) || x is < Slowest or > Fastest) return $"The speed goes from {Slowest} to {Fastest}.";
+            if (Game == null) return "Choose a game first."; if (Game.File_ != null) return Proc.NotRunning; if (!double.IsFinite(x) || x is < Slowest or > Fastest) return $"The speed goes from {Slowest} to {Fastest}.";
             try
             {
                 if (clock == null && x == 1) return null; if (clock == null)
@@ -65,7 +65,7 @@ namespace PCEngine
             pauseB = Keymap.Tip(Bits.Switch("\uE769", "Pause the game", false, on => Tell(S.Freeze(on))), "Pause the game", "freeze"); stepB = Keymap.Tip(Bits.Tool("\uE893", "Let it run for one frame", async () => Tell(await S.Moment())), "Let it run for one frame", "moment"); speedB = Bits.Word("1\u00D7", "Game speed", SpeedMenu); speedB.MinWidth = 40; System.Windows.Automation.AutomationProperties.SetName(speedB, "Game speed"); foreach (var b in new FrameworkElement[] { pauseB, stepB, speedB }) { b.Height = 26; Clock.Children.Add(b); } S.TimeChanged += ShowTime; S.Opened += ShowTime; ShowTime();
             slow.Tick += (s, e) => Slowly(); slow.Start(); S.Opened += () => { waiting = null; if (S.Game.Process is { } p) { string path = null; try { path = p.MainModule?.FileName; } catch (Exception x) when (x is Win32Exception or InvalidOperationException) { } if (path != null) { var l = Prefs.Now.Recent; l.RemoveAll(r => r.Equals(path, StringComparison.OrdinalIgnoreCase)); l.Insert(0, path); if (l.Count > 12) l.RemoveRange(12, l.Count - 12); Prefs.Now.Save(); } } }; S.Quit += n => waiting = Prefs.Now.Reattach ? n : null;
         }
-        void ShowTime() { bool on = S.Game != null; Clock.IsEnabled = on; Clock.Opacity = on ? 1 : .4; pauseB.IsChecked = S.Frozen; pauseB.Content = S.Frozen ? "\uE768" : "\uE769"; stepB.IsEnabled = S.Frozen; stepB.Opacity = S.Frozen ? 1 : .4; speedB.Content = Times(S.Speed); speedB.SetResourceReference(Control.ForegroundProperty, S.Speed == 1 ? "Muted" : "AccentText"); Status(); }
+        void ShowTime() { bool on = S.Game is { File_: null }; Clock.IsEnabled = on; Clock.Opacity = on ? 1 : .4; pauseB.IsChecked = S.Frozen; pauseB.Content = S.Frozen ? "\uE768" : "\uE769"; stepB.IsEnabled = S.Frozen; stepB.Opacity = S.Frozen ? 1 : .4; speedB.Content = Times(S.Speed); speedB.SetResourceReference(Control.ForegroundProperty, S.Speed == 1 ? "Muted" : "AccentText"); Status(); }
         void SpeedMenu()
         {
             var o = new List<Control>(); foreach (var x in new[] { .1, .25, .5, 1, 1.5, 2, 3, 5, 10 }) { var i = Ui.Item(Times(x) + (x == 1 ? "   normal" : ""), () => Tell(S.SetSpeed(x))); i.IsChecked = x == S.Speed; if (x == 1) i.InputGestureText = Keymap.Label("speed.normal"); o.Add(i); } o.Add(new Separator()); o.Add(Acts.Do("Faster", "@speed.up", () => Tell(S.Faster(true)))); o.Add(Acts.Do("Slower", "@speed.down", () => Tell(S.Faster(false))));

@@ -88,15 +88,26 @@ namespace PCEngine
         public static string Exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Programs\PCEngine\PCEngine.exe"); public static string Shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "PCEngine.lnk");
         /// <summary>The published single file, not a build folder.</summary>
         public static bool Packed => !Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory).Equals(Path.GetDirectoryName(Environment.ProcessPath), StringComparison.OrdinalIgnoreCase); public static bool Installed => Environment.ProcessPath.Equals(Exe, StringComparison.OrdinalIgnoreCase);
-        public static void Install() { Put(); Process.Start(new ProcessStartInfo(Exe) { UseShellExecute = true }); }
-        /// <summary>Copies this exe to its place, unless a newer one is there already.</summary>
+        public static string Desktop = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "PCEngine.lnk"), Key = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\PCEngine"; static Version Of(string f) { var i = FileVersionInfo.GetVersionInfo(f); return new Version(i.FileMajorPart, i.FileMinorPart, i.FileBuildPart); }
+        /// <summary>The version that is installed, null when none is.</summary>
+        public static Version There => File.Exists(Exe) ? Of(Exe) : null;
+        /// <summary>Copies this exe to its place, unless a newer one is there already: that one updated itself since the download.</summary>
         public static void Put()
         {
-            var mine = FileVersionInfo.GetVersionInfo(Environment.ProcessPath); bool newer = File.Exists(Exe) && FileVersionInfo.GetVersionInfo(Exe) is var t && new Version(t.FileMajorPart, t.FileMinorPart, t.FileBuildPart) > new Version(mine.FileMajorPart, mine.FileMinorPart, mine.FileBuildPart);
-            if (!newer) { Directory.CreateDirectory(Path.GetDirectoryName(Exe)); if (File.Exists(Exe)) File.Move(Exe, $"{Exe}.{DateTime.Now.Ticks}.old"); File.Copy(Environment.ProcessPath, Exe, true); dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")); var l = shell.CreateShortcut(Shortcut); l.TargetPath = Exe; l.Description = "Game memory laboratory"; l.Save(); } // an old download opened again starts the one that updated itself since
+            if (There is { } t && t > Of(Environment.ProcessPath)) return; Directory.CreateDirectory(Path.GetDirectoryName(Exe)); if (File.Exists(Exe)) File.Move(Exe, $"{Exe}.{DateTime.Now.Ticks}.old"); File.Copy(Environment.ProcessPath, Exe, true);
+        }
+        public static void Links(bool menu, bool desk) { Link(Shortcut, menu); Link(Desktop, desk); }
+        public static void Link(string at, bool on)
+        {
+            if (!on) { File.Delete(at); return; } dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")); var l = shell.CreateShortcut(at); l.TargetPath = Exe; l.WorkingDirectory = Path.GetDirectoryName(Exe); l.Description = "Game memory laboratory"; l.Save();
+        }
+        /// <summary>The line in Windows' list of installed apps, where people look to remove a program.</summary>
+        public static void Register()
+        {
+            using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(Key); k.SetValue("DisplayName", "PCEngine"); k.SetValue("DisplayVersion", There.ToString()); k.SetValue("Publisher", "itay2405"); k.SetValue("DisplayIcon", Exe); k.SetValue("InstallLocation", Path.GetDirectoryName(Exe)); k.SetValue("UninstallString", $"\"{Exe}\" --remove"); k.SetValue("URLInfoAbout", "https://github.com/itay2405/PCEngine"); k.SetValue("EstimatedSize", (int)(new FileInfo(Exe).Length / 1024)); k.SetValue("NoModify", 1); k.SetValue("NoRepair", 1);
         }
         /// <summary>Takes PCEngine off this PC once it has closed. Saved names, values and scripts stay.</summary>
-        public static void Remove() { File.Delete(Shortcut); if (Installed) Wipe(); }
+        public static void Remove() { File.Delete(Shortcut); File.Delete(Desktop); Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(Key, false); if (Installed) Wipe(); }
         /// <summary>Deletes the exe as soon as it isn't running any more, and its folder if nothing else is in it.</summary>
         public static void Wipe() { var d = Path.GetDirectoryName(Exe); Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"(for /l %i in (1,1,600) do @if exist \"{Exe}\" (ping -n 2 127.0.0.1 >nul & del \"{Exe}\")) 2>nul & del \"{Exe}.*.old\" 2>nul & rmdir /s /q \"{d}\\update\" 2>nul & rmdir \"{d}\"\"") { CreateNoWindow = true, UseShellExecute = false }); }
     }

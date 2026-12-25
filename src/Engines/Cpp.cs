@@ -10,7 +10,7 @@ namespace PCEngine
     /// what it is built on, and its table of functions. Field names are not in there, so those are the user's own, kept per class.
     /// Only reads memory.
     /// </summary>
-    public sealed class CppView : IEngine
+    public sealed partial class CppView : IEngine
     {
         class Info { public string Name, Module; public List<(string name, int at)> Bases = new(); }
         readonly Proc p; readonly Dictionary<long, Info> tables; readonly ConcurrentDictionary<long, ClassInfo> known = new(); readonly List<ClassInfo> all;
@@ -23,7 +23,8 @@ namespace PCEngine
         public static CppView For(Proc p)
         {
             var o = new Dictionary<long, Info>(); var win = Environment.GetFolderPath(Environment.SpecialFolder.Windows); int n = p.PtrSize;
-            foreach (var m in p.Modules()) { if (System.IO.File.Exists(System.IO.Path.Combine(win, p.Is64 ? "System32" : "SysWOW64", m.Name))) continue; try { Read(p, m, o); } catch (BadAddress e) { Log.Write($"classes of {m.Name}: {e.Message}"); } }
+            var paths = new Dictionary<long, string>(); if (p.File_ == null) try { foreach (System.Diagnostics.ProcessModule x in p.Process.Modules) paths[(long)x.BaseAddress] = x.FileName; } catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+            foreach (var m in p.Modules()) { if (paths.TryGetValue(m.Base, out var full) && full.StartsWith(win, StringComparison.OrdinalIgnoreCase) /* the graphics driver has thousands */ || System.IO.File.Exists(System.IO.Path.Combine(win, p.Is64 ? "System32" : "SysWOW64", m.Name))) continue; try { Read(p, m, o); } catch (BadAddress e) { Log.Write($"classes of {m.Name}: {e.Message}"); } }
             return o.Count == 0 ? null : new CppView(p, o);
         }
 

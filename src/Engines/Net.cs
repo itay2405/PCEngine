@@ -33,12 +33,15 @@ namespace PCEngine
             {
                 try
                 {
-                    helper.StandardInput.WriteLine(q); helper.StandardInput.Flush(); var n = helper.StandardOutput.ReadLine(); if (n == null) { Log.Write($".NET reader ended at \"{q}\": {(helper.WaitForExit(500) ? helper.ExitCode.ToString("X") : "still there")}"); if (p.Alive) Start(); throw new BadAddress(0); } if (n.StartsWith("!")) { Log.Write(".NET reader, " + q + ": " + n); throw new BadAddress(0); }
-                    var o = new List<string[]>(); for (int i = int.Parse(n); i > 0; i--) o.Add((helper.StandardOutput.ReadLine() ?? throw new BadAddress(0)).Split('\t')); return o;
+                    helper.StandardInput.WriteLine(q); helper.StandardInput.Flush(); var n = helper.StandardOutput.ReadLine(); if (n == null) { Log.Write($".NET reader ended at \"{q}\": {(helper.WaitForExit(500) ? helper.ExitCode.ToString("X") : "still there")}"); if (p.Alive) Again(); throw new BadAddress(0); } if (n.StartsWith("!")) { Log.Write(".NET reader, " + q + ": " + n); throw new BadAddress(0); }
+                    if (q.StartsWith("methods ")) told.Add(q); var o = new List<string[]>(); for (int i = int.Parse(n); i > 0; i--) o.Add((helper.StandardOutput.ReadLine() ?? throw new BadAddress(0)).Split('\t')); return o;
                 }
                 catch (Exception e) when (e is IOException or InvalidOperationException) { throw new BadAddress(0); }
             }
         }
+        readonly HashSet<string> told = new();
+        /// <summary>A new reader in place of one that ended. It knows a function that never ran only once it has listed its class, so it lists again what the old one had.</summary>
+        void Again() { if (Start()?.StartsWith("ok\t") != true) return; foreach (var q in told) { helper.StandardInput.WriteLine(q); helper.StandardInput.Flush(); if (helper.StandardOutput.ReadLine() is not { } n) return; if (int.TryParse(n, out int i)) while (i-- > 0) helper.StandardOutput.ReadLine(); } }
         static long L(string s) => s.StartsWith('-') ? long.Parse(s) : (long)ulong.Parse(s);
         static Kind K(string k) => k switch { "1" => Kind.Byte, "2" => Kind.Int16, "4" => Kind.Int32, "8" => Kind.Int64, "f" => Kind.Float, "d" => Kind.Double, "o" or "p" => Kind.Pointer, _ => Kind.Auto };
         /// <summary>Microsoft's and the frameworks' own code, as opposed to the game's.</summary>

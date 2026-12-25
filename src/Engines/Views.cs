@@ -29,7 +29,7 @@ namespace PCEngine
         /// <summary>Everything that can be read about a game, the most telling first: scripts inside a C++ game say more than its C++ names, but both are worth having.</summary>
         public static List<IEngine> All(Proc p, out string why)
         {
-            var o = new List<IEngine>(); if (For(p, out why) is { } e) o.Add(e); try { if (LuaView.For(p) is { } l) { o.Insert(o.Count == 0 || o[0] is CppView ? 0 : 1, l); why = null; } } catch (Exception x) when (x is BadAddress or TimeoutException or System.ComponentModel.Win32Exception or NotSupportedException) { Log.Write("lua: " + x); }
+            var o = new List<IEngine>(); why = null; if (p.File_ != null) { if (CppView.For(p) is { } c) o.Add(c); else why = "No classes in this file."; return o; } if (For(p, out why) is { } e) o.Add(e); try { if (LuaView.For(p) is { } l) { o.Insert(o.Count == 0 || o[0] is CppView ? 0 : 1, l); why = null; } } catch (Exception x) when (x is BadAddress or TimeoutException or System.ComponentModel.Win32Exception or NotSupportedException) { Log.Write("lua: " + x); }
             try { if (JsView.For(p) is { } j) { o.Insert(0, j); why = null; } } catch (Exception x) when (x is BadAddress or TimeoutException or System.ComponentModel.Win32Exception or NotSupportedException) { Log.Write("js: " + x); if (o.Count == 0) why = x.Message; } return o;
         }
 
@@ -146,7 +146,7 @@ namespace PCEngine
     public sealed partial class UnrealView : IEngine
     {
         readonly Proc p; public readonly Unreal U; readonly ConcurrentDictionary<long, ClassInfo> known = new(); readonly object gate = new(); List<ClassInfo> all;
-        public string Title => U.Legacy ? "Unreal Engine 4" : "Unreal Engine 4/5";
+        public bool Unreal => true; public string Title => U.Legacy ? "Unreal Engine 4" : "Unreal Engine 4/5";
         public UnrealView(Proc p, Unreal u) { this.p = p; U = u; }
 
         public List<ClassInfo> Classes()
@@ -167,19 +167,22 @@ namespace PCEngine
 
         void Add(List<Field> o, long k, string prefix, int at, int deep, string owner)
         {
-            foreach (var f in U.Fields(k))
+            foreach (var f in U.Fields(k)) One(o, f, prefix, at, deep, owner);
+        }
+        void One(List<Field> o, long f, string prefix, int at, int deep, string owner)
+        {
             {
                 var name = U.FieldName(f); var type = U.FieldType(f) ?? "?"; int off = at + p.I32(f + U.PropOffsetOff);
                 if (type == "StructProperty" && deep < 2) // a structure stored inside: its own fields say more than its name
                 {
                     long inner = p.ReadPtr(f + U.PropInnerOff); int n = o.Count;
                     if (inner != 0) for (long q = inner; q != 0; q = U.SuperOf(q)) Add(o, q, prefix + name + ".", off, deep + 1, owner);
-                    if (o.Count > n) continue;
+                    if (o.Count > n) return;
                 }
                 if (type == "BoolProperty") { off += p.U8(f + U.PropInnerOff + 1); int mask = p.U8(f + U.PropInnerOff + 2); if (mask != 0 && mask != 0xFF) type = "bool, bit " + System.Numerics.BitOperations.TrailingZeroCount(mask); }
                 var kind = type switch { "FloatProperty" => Kind.Float, "DoubleProperty" => Kind.Double, "IntProperty" or "UInt32Property" or "NameProperty" => Kind.Int32, "Int64Property" or "UInt64Property" => Kind.Int64, "Int16Property" or "UInt16Property" => Kind.Int16,
                     "ByteProperty" or "Int8Property" or "EnumProperty" => Kind.Byte, "ObjectProperty" or "ClassProperty" or "ObjectPtrProperty" => Kind.Pointer, _ => type.StartsWith("bool") || type == "BoolProperty" ? Kind.Byte : Kind.Auto };
-                if (type is "ObjectProperty" or "ObjectPtrProperty" && p.TryRead(f + U.PropInnerOff, 8, out var led) && U.NameOf(BitConverter.ToInt64(led)) is { } leads) type = leads; long list = type == "NameProperty" ? NameList : EnumOf(f, type); if (list > 0) type = U.NameOf(list); o.Add(new Field { Name = prefix + name, Names = list, Type = type.Replace("Property", ""), Offset = off, Kind = kind, Owner = owner });
+                if (type is "ObjectProperty" or "ObjectPtrProperty" && p.TryRead(f + U.PropInnerOff, 8, out var led) && U.NameOf(BitConverter.ToInt64(led)) is { } leads) type = leads; long list = type == "NameProperty" ? NameList : EnumOf(f, type); if (list > 0) type = U.NameOf(list); o.Add(new Field { Name = prefix + name, Names = list, Type = type.Replace("Property", ""), Offset = off, Kind = kind, Owner = owner, Prop = type is "ArrayProperty" or "MapProperty" ? f : 0 });
             }
         }
 
@@ -197,7 +200,7 @@ namespace PCEngine
         public long? Valued(long names, string word) { lock (gate) { if (names == NameList) return U.NameIndex(word) is var i and >= 0 ? i : null; if (names <= 0) return null; foreach (var (v, s) in ListOf(names)) if (s.Equals(word, StringComparison.OrdinalIgnoreCase)) return v; return null; } }
         /// <summary>The names a function's values are chosen from, null for a value that isn't from a list.</summary>
         public Dictionary<long, string> Choices(GameMethod m, int i) { lock (gate) { var v = U.Values(m.Id).Where(v => (v.flags & 0x400) == 0).ElementAtOrDefault(i); return v.f != 0 && EnumOf(v.f, v.type) is var e and > 0 ? ListOf(e) : null; } }
-        static readonly System.Text.RegularExpressions.Regex Engine = new(@"^(CoreUObject|Engine|EngineSettings|NavigationSystem|Niagara\w*|MovieScene\w*|LevelSequence\w*|Geometry\w*|UMG|Slate\w*|Physics\w*|PhysX\w*|Chaos\w*|AIModule|GameplayTasks|GameplayAbilities|GameplayTags|Landscape|Foliage|Media\w*|Audio\w*|Synthesis|Online\w*|InputCore|EnhancedInput|PBIK|IKRig|ControlRig|RigVM|AnimGraphRuntime|AnimationCore|AnimationSharing|ApexDestruction|PropertyPath|PropertyAccess|Interchange\w*|Datasmith\w*|CinematicCamera|Paper2D|Water|CableComponent|ProceduralMeshComponent|WmfMedia\w*|AkAudio|Wwise\w*|DLSS\w*|Streamline\w*|FSR\w*|VariantManager\w*|TemplateSequence|TimeManagement|LiveLink\w*|Overlay|EyeTracker|HeadMountedDisplay|AugmentedReality|MRMesh|MagicLeap\w*|Oculus\w*|SteamVR\w*|Serialization|JsonUtilities|PacketHandler|NetCore|IrisCore|Clothing\w*|Renderer|TypedElement\w*|Hair\w*|Mesh\w*|StaticMeshDescription|DeveloperSettings|SignificanceManager|AssetRegistry|ImageWrapper|TcpMessaging|UdpMessaging|SessionServices|MoviePlayer|Sequencer\w*|ActorSequence|ActorLayerUtilities|FieldSystem\w*|ProxyLOD\w*|StateTree\w*|Mass\w*|WorldPartition\w*|SubtitlesWidgets|WebBrowser\w*)$");
+        internal static readonly System.Text.RegularExpressions.Regex Engine = new(@"^(CoreUObject|Engine|EngineSettings|NavigationSystem|Niagara\w*|MovieScene\w*|LevelSequence\w*|Geometry\w*|UMG|Slate\w*|Physics\w*|PhysX\w*|Chaos\w*|AIModule|GameplayTasks|GameplayAbilities|GameplayTags|Landscape|Foliage|Media\w*|Audio\w*|Synthesis|Online\w*|InputCore|EnhancedInput|PBIK|IKRig|ControlRig|RigVM|AnimGraphRuntime|AnimationCore|AnimationSharing|ApexDestruction|PropertyPath|PropertyAccess|Interchange\w*|Datasmith\w*|CinematicCamera|Paper2D|Water|CableComponent|ProceduralMeshComponent|WmfMedia\w*|AkAudio|Wwise\w*|DLSS\w*|Streamline\w*|FSR\w*|VariantManager\w*|TemplateSequence|TimeManagement|LiveLink\w*|Overlay|EyeTracker|HeadMountedDisplay|AugmentedReality|MRMesh|MagicLeap\w*|Oculus\w*|SteamVR\w*|Serialization|JsonUtilities|PacketHandler|NetCore|IrisCore|Clothing\w*|Renderer|TypedElement\w*|Hair\w*|Mesh\w*|StaticMeshDescription|DeveloperSettings|SignificanceManager|AssetRegistry|ImageWrapper|TcpMessaging|UdpMessaging|SessionServices|MoviePlayer|Sequencer\w*|ActorSequence|ActorLayerUtilities|FieldSystem\w*|ProxyLOD\w*|StateTree\w*|Mass\w*|WorldPartition\w*|SubtitlesWidgets|WebBrowser\w*)$");
         /// <summary>Parts every Unreal game has.</summary>
         public bool Foreign(string module) => module != null && Engine.IsMatch(module);
 

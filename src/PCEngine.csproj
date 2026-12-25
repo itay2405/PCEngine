@@ -15,7 +15,7 @@
     <SelfContained>false</SelfContained>
     <AssemblyName>PCEngine</AssemblyName>
     <RootNamespace>PCEngine</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.2.0</Version>
     <Description>Game memory laboratory</Description>
     <ApplicationIcon>..\assets\icon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -32,6 +32,8 @@
     <PackageReference Include="Dirkster.AvalonDock.Themes.VS2013" Version="5.1.0" />
     <PackageReference Include="Dirkster.AvalonDock.Serializer.Xml" Version="5.1.0" />
     <Resource Include="Fonts\*.ttf" />
+    <EmbeddedResource Include="Library\library*.bin" LogicalName="%(Filename)" />
+    <EmbeddedResource Include="Library\takes.gz" LogicalName="takes" />
     <EmbeddedResource Include="..\THIRD-PARTY-NOTICES.txt" LogicalName="notices" />
     <Content Include="..\build\practice\Practice*.exe" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\build\net\**\*.*" Exclude="..\build\net\**\*.pdb" Link="net\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

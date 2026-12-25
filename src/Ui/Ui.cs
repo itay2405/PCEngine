@@ -13,8 +13,11 @@ namespace PCEngine
     {
         public static Brush Brush(string key) => Skin.Brush(key);
         public static Brush Of(Look l) => Brush(l switch { Look.Number or Look.Flag => "DNumber", Look.Real => "DReal", Look.Text => "DText", Look.Pointer or Look.Object => "DPointer", Look.Code => "DCode", Look.Class => "Text", _ => "DEmpty" });
-        public static readonly Typeface Face = new(new FontFamily(new Uri("pack://application:,,,/"), "./Fonts/#Inter"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-        public static readonly Typeface Bold = new(new FontFamily(new Uri("pack://application:,,,/"), "./Fonts/#Inter"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+        /// <summary>The font that comes with PCEngine.</summary>
+        public static readonly FontFamily Own = new(new Uri("pack://application:,,,/PCEngine;component/Fonts/"), "./#Inter, Segoe UI"); static FontFamily font = Own;
+        /// <summary>The font of everything that isn't code.</summary>
+        public static FontFamily Font { get => font; set { font = value; Face = Of(FontWeights.Normal); Bold = Of(FontWeights.SemiBold); } } static Typeface Of(FontWeight w) => new(font, FontStyles.Normal, w, FontStretches.Normal);
+        public static Typeface Face { get; private set; } = Of(FontWeights.Normal); public static Typeface Bold { get; private set; } = Of(FontWeights.SemiBold);
         public static readonly Typeface Mono = new("Cascadia Mono, Consolas");
         public static FormattedText Words(Visual v, string s, double size, Brush b, Typeface f = null, double max = 0)
         {

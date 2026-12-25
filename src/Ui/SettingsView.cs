@@ -15,7 +15,7 @@ namespace PCEngine
     public sealed class SettingsView : Grid
     {
         static MainWindow W => MainWindow.Now; static Prefs P => Prefs.Now; readonly ListBox sections = new() { Width = 170, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Margin = new Thickness(0, 4, 0, 0) }; readonly ScrollViewer page = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(24, 18, 24, 18) }; (Command c, int which, TextBlock says)? catching; string find = "";
-        public static readonly string[] Names = { "Look", "Keys", "Games", "Updates", "AI", "About" };
+        public static readonly string[] Names = { "Look", "Fonts", "Code", "Keys", "Games", "Updates", "AI", "About" };
         public SettingsView()
         {
             SetResourceReference(BackgroundProperty, "Shade"); MouseDown += (s, e) => { if (e.OriginalSource == this) W.CloseSettings(); }; System.Windows.Automation.AutomationProperties.SetName(sections, "Settings"); foreach (var n in Names) sections.Items.Add(new ListBoxItem { Content = n, Padding = new Thickness(12, 7, 12, 7) }); sections.SelectionChanged += (s, e) => Fill();
@@ -35,7 +35,7 @@ namespace PCEngine
 
         void Fill()
         {
-            catching = null; var p = new StackPanel { Margin = new Thickness(0, 0, 0, 8) }; switch (Now) { case "Look": Look(p); break; case "Keys": Keys(p); break; case "Games": Games(p); break; case "Updates": Updates(p); break; case "AI": Ai(p); break; default: About(p); break; } var top = page.VerticalOffset; bool same = (page.Tag as string) == Now; page.Tag = Now; page.Content = p; page.ScrollToVerticalOffset(same ? top : 0);
+            catching = null; var p = new StackPanel { Margin = new Thickness(0, 0, 0, 8) }; switch (Now) { case "Look": Look(p); break; case "Fonts": FontsPage(p); break; case "Code": CodePage(p); break; case "Keys": Keys(p); break; case "Games": Games(p); break; case "Updates": Updates(p); break; case "AI": Ai(p); break; default: About(p); break; } var top = page.VerticalOffset; bool same = (page.Tag as string) == Now; page.Tag = Now; page.Content = p; page.ScrollToVerticalOffset(same ? top : 0);
         }
 
         // ---- look ----
@@ -57,8 +57,34 @@ namespace PCEngine
                 spot.Click += (s, e) => PickColour(spot, box, Put); var row = new DockPanel { Margin = new Thickness(8, 4, 12, 4) }; DockPanel.SetDock(box, Dock.Right); DockPanel.SetDock(spot, Dock.Left); row.Children.Add(box); row.Children.Add(spot); var n = Text(name, "Text", 12); n.Margin = new Thickness(9, 0, 0, 0); row.Children.Add(n); grid.Children.Add(row);
             }
             var share = new WrapPanel { Margin = new Thickness(14, 8, 14, 10) }; share.Children.Add(Do("Copy theme", () => { Clipboard.SetText(JsonSerializer.Serialize(new { theme = P.Theme, colours = P.Colours })); W.Say("Theme copied. Others can paste it here."); })); var paste = Do("Paste theme", Paste); paste.Margin = new Thickness(8, 0, 8, 0); share.Children.Add(paste); share.Children.Add(Do("Undo my colours", () => { P.Colours.Clear(); Repaint(); Fill(); })); p.Children.Add(Group(grid, share));
-            p.Children.Add(Head("Size and font")); var mono = Fonts.SystemFontFamilies.Where(Fixed).Select(f => f.Source).OrderBy(f => f).ToList(); var code = new Slider { Minimum = 9, Maximum = 22, Value = P.CodeSize, Width = 170, TickFrequency = .5, IsSnapToTickEnabled = true, ToolTip = P.CodeSize + " px" }; code.ValueChanged += (s, e) => { P.CodeSize = code.Value; code.ToolTip = code.Value + " px"; Repaint(); };
-            p.Children.Add(Group(Row("Code font", "For code, addresses and values", Pick(mono, mono.Contains(P.Font) ? P.Font : mono.Contains("Cascadia Mono") ? "Cascadia Mono" : "Consolas", 200, f => { P.Font = f; Repaint(); })), Row("Code size", null, code), Row("Everything else", "Size of the panels", Pick(new[] { "80 %", "90 %", "100 %", "110 %", "125 %", "150 %" }, Math.Round(P.Scale * 100) + " %", 100, t => { P.Scale = double.Parse(t[..^2]) / 100; Repaint(); })), Row("More room between rows", "Easier to hit, but less fits on screen", Switch(P.Roomy, on => { P.Roomy = on; Repaint(); }))));
+        }
+
+        // ---- fonts and sizes ----
+
+        /// <summary>A few lines as the code view draws them, so a font can be judged without closing the settings.</summary>
+        sealed class Sample : Canvas2
+        {
+            static readonly (string t, string tone)[][] lines = { new[] { ("+20B0  ", "Faint"), ("movss    ", "Text"), ("xmm1", "DReal"), (", [", "Muted"), ("rcx", "DReal"), ("+", "Muted"), ("0xC", "DNumber"), ("]", "Muted") }, new[] { ("+20C1  ", "Faint"), ("call     ", "Bad"), ("HurtEntity", "DCode"), ("   \"1lI 0O {}\"", "DText") }, new[] { ("if", "DPointer"), (" (", "Muted"), ("health", "Text"), (" < ", "Muted"), ("0.0f", "DReal"), (")", "Muted") } };
+            public Sample() { Focusable = false; } protected override Size MeasureOverride(Size s) => new(0, Glyphs.Row * lines.Length + 16);
+            protected override void OnRender(DrawingContext d) { d.DrawRoundedRectangle(B("Bg"), null, new Rect(RenderSize), 6, 6); for (int i = 0; i < lines.Length; i++) { double x = 12; foreach (var (t, tone) in lines[i]) x = Glyphs.Draw(d, t, x, 8 + i * Glyphs.Row, B(tone), Dpi, false, ActualWidth - 8); } }
+        }
+        const string Usual = "Inter (comes with PCEngine)";
+        void FontsPage(StackPanel p)
+        {
+            var words = Fonts.SystemFontFamilies.Where(Readable).Select(f => f.Source).OrderBy(f => f).Prepend(Usual).ToList(); var sample = new Sample { Margin = new Thickness(14, 10, 14, 10) }; p.Children.Add(Head("Fonts")); var mono = Fonts.SystemFontFamilies.Where(Fixed).Select(f => f.Source).OrderBy(f => f).ToList(); var code = new Slider { Minimum = 9, Maximum = 22, Value = P.CodeSize, Width = 170, TickFrequency = .5, IsSnapToTickEnabled = true, ToolTip = P.CodeSize + " px" }; code.ValueChanged += (s, e) => { P.CodeSize = code.Value; code.ToolTip = code.Value + " px"; Repaint(); };
+            p.Children.Add(Group(Row("Code font", "For code, addresses and values. Only fonts whose letters are all as wide", Pick(mono, mono.Contains(P.Font) ? P.Font : mono.Contains("Cascadia Mono") ? "Cascadia Mono" : "Consolas", 230, f => { P.Font = f; Repaint(); sample.InvalidateMeasure(); })), Row("Code size", "Also Ctrl+= and Ctrl+-", code), sample, Row("Everything else", "Menus, lists and buttons", Pick(words, words.Contains(P.UiFont) ? P.UiFont : Usual, 230, f => { P.UiFont = f == Usual ? "" : f; Repaint(); })))); p.Children.Add(Head("Sizes")); p.Children.Add(Group( Row("Size of the whole window", "Everything but the code", Pick(new[] { "80 %", "90 %", "100 %", "110 %", "125 %", "150 %" }, Math.Round(P.Scale * 100) + " %", 100, t => { P.Scale = double.Parse(t[..^2]) / 100; Repaint(); })), Row("More room between rows", "Easier to hit, but less fits on screen", Switch(P.Roomy, on => { P.Roomy = on; Repaint(); sample.InvalidateMeasure(); })))); var back = Do("Back to how it came", () => { P.Font = P.UiFont = ""; P.CodeSize = 12.5; P.Scale = 1; P.Roomy = false; Repaint(); Fill(); }); back.HorizontalAlignment = HorizontalAlignment.Left; p.Children.Add(back);
+            code.ValueChanged += (s, e) => sample.InvalidateMeasure();
+        }
+        static bool Readable(FontFamily f) { try { return new Typeface(f, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal).TryGetGlyphTypeface(out var g) && !g.Symbol && "aZ0".All(c => g.CharacterToGlyphMap.ContainsKey(c)); } catch (Exception e) when (e is IOException or ArgumentException or NotSupportedException) { return false; } }
+
+        // ---- code ----
+
+        void CodePage(StackPanel p)
+        {
+            CheckBox S(bool on, Action<bool> a) => Switch(on, v => { a(v); Repaint(); });
+            p.Children.Add(Head("Which view")); p.Children.Add(Group(Row("Start with the graph", "Blocks and arrows. The list is one click or key away", S(P.GraphFirst, v => P.GraphFirst = v)), Row("Small map beside a graph", "Shows the whole function when only a part fits", S(P.Overview, v => P.Overview = v)), Row("Strip of the whole program", "Where named code, unnamed code and data are. Click to go there", S(P.Band, v => P.Band = v))));
+            p.Children.Add(Head("The list")); p.Children.Add(Group(Row("Jump arrows", "Lines from every jump to where it lands", S(P.Arrows, v => P.Arrows = v)), Row("Names where jumps land", "With where they come from", S(P.Labels, v => P.Labels = v)), Row("Addresses", null, S(P.Addresses, v => P.Addresses = v)), Row("Bytes", "What each instruction is made of", S(P.Bytes, v => P.Bytes = v))));
+            p.Children.Add(Head("Pseudocode")); p.Children.Add(Group(Row("Say what a number is for", "sub(dwSize: 4096): the names Windows gives its functions' parameters", S(P.Hints, v => { P.Hints = v; MainWindow.Now.Panel<PseudoPanel>("pseudo").Again(); })))); p.Children.Add(Head("Everywhere")); p.Children.Add(Group(Row("Preview what the mouse rests on", "The first lines of a function, a text or a value, without going there", S(P.Peek, v => P.Peek = v))));
         }
         /// <summary>Hue, strength and brightness, seen at once in the whole window.</summary>
         static void PickColour(FrameworkElement by, TextBox box, Action put)
@@ -119,6 +145,7 @@ namespace PCEngine
         }
         void About(StackPanel p)
         {
+            if (Setup.Installed) { UIElement Short(string name, string at) => Row(name, null, Switch(File.Exists(at), on => { try { Setup.Link(at, on); } catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { W.Say("The shortcut couldn't be changed: " + e.Message); } })); p.Children.Add(Head("Shortcuts")); p.Children.Add(Group(Short("On the desktop", Setup.Desktop), Short("In the Start menu", Setup.Shortcut))); }
             p.Children.Add(Head("About")); p.Children.Add(Group(Row("PCEngine " + Updater.Mine, "A laboratory for how games use memory", new TextBlock()), Row("Something wrong?", "The log says what happened", Do("Open log", () => { if (File.Exists(Log.File_)) Process.Start(new ProcessStartInfo(Log.File_) { UseShellExecute = true }); else W.Say("Nothing was written yet."); })), Row("Made with the work of others", "Iced, AvalonDock, AvalonEdit, MoonSharp, ClrMD, Inter", Do("Licences", Licences)))); p.Children.Add(Text("For single-player games, games meant for this, and your own software. Online games and anti-cheats can ban you for using it.", "Warn", 12)); var t = Text("Theme colours after Nord, Dracula, Gruvbox, Solarized, Catppuccin and One Dark.", "Muted", 11.5); t.Margin = new Thickness(0, 12, 0, 0); p.Children.Add(t);
         }
     }

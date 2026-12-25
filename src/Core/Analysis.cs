@@ -13,7 +13,7 @@ namespace PCEngine
     public enum RefKind : byte { Call, Jump, Read, Write, Address, Data }
 
     /// <summary>Everything that can be read out of one module without running it: functions, who refers to what, strings, imports and exports. Offsets are from the module's start.</summary>
-    public sealed class Analysis
+    public sealed partial class Analysis
     {
         public readonly Module Module; public readonly bool Is64; public readonly long Base; readonly byte[] img; readonly int ptr; /// <summary>The module as it was when it was read. Not to be written to.</summary>
         public byte[] Image => img;
@@ -27,21 +27,25 @@ namespace PCEngine
         public List<Str> Strings = new();
         /// <summary>Import slots (offset to "dll!name") and exports (offset to name).</summary>
         public readonly Dictionary<int, string> Imports = new(), Exports = new();
+        /// <summary>Names from a .pdb file next to the program (offset to name).</summary>
+        public readonly Dictionary<int, string> Debug = new();
+        /// <summary>Names of the compiler's own library functions, and the starts of all that are certainly from it.</summary>
+        public Dictionary<int, string> Library = new(); HashSet<int> common = new(); public int CommonCount => common.Count; public bool IsLibrary(long at) => common.Contains((int)(at - Base)) && Holds(at);
         public TimeSpan Took; public int RefCount => to.Length;
 
         Analysis(Module m, byte[] image, bool is64) { Module = m; Base = m.Base; img = image; Is64 = is64; ptr = is64 ? 8 : 4; }
 
-        public static Analysis Run(Proc p, Module m, IProgress<string> progress = null, CancellationToken stop = default) => Run(m, p.Copy(m), p.Is64, progress, stop);
-        public static Analysis Run(Module m, byte[] image, bool is64, IProgress<string> progress = null, CancellationToken stop = default)
+        public static Analysis Run(Proc p, Module m, IProgress<string> progress = null, CancellationToken stop = default) => Run(m, p.Copy(m), p.Is64, progress, stop, Pdb.Read(p.PathOf(m), m));
+        public static Analysis Run(Module m, byte[] image, bool is64, IProgress<string> progress = null, CancellationToken stop = default, List<(int at, string name, bool code)> known = null)
         {
             var clock = System.Diagnostics.Stopwatch.StartNew(); var a = new Analysis(m, image, is64);
-            progress?.Report("Reading sections"); a.Headers(); stop.ThrowIfCancellationRequested();
+            progress?.Report("Reading sections"); a.Headers(); if (known != null) foreach (var (at, name, code) in known) { a.Debug.TryAdd(at, name); if (code && a.IsCode(at)) a.seeds.Add(at); } stop.ThrowIfCancellationRequested();
             progress?.Report("Reading code"); a.Sweep(stop); stop.ThrowIfCancellationRequested();
-            progress?.Report("Reading strings"); a.Texts(stop); a.Took = clock.Elapsed; return a;
+            progress?.Report("Reading strings"); a.Texts(stop); progress?.Report("Recognising library code"); (a.Library, a.common) = PCEngine.Library.In(a, stop); a.Took = clock.Elapsed; return a;
         }
 
         int I32(int at) => at >= 0 && at + 4 <= img.Length ? BitConverter.ToInt32(img, at) : 0; int U16(int at) => at >= 0 && at + 2 <= img.Length ? BitConverter.ToUInt16(img, at) : 0;
-        long Ptr(int at) => Is64 ? at + 8 <= img.Length ? BitConverter.ToInt64(img, at) : 0 : (uint)I32(at);
+        long Ptr(int at) => Is64 ? at >= 0 && at + 8 <= img.Length ? BitConverter.ToInt64(img, at) : 0 : (uint)I32(at);
         string Ascii(int at) { int e = at; while (e >= 0 && e < img.Length && img[e] != 0 && e - at < 512) e++; return at > 0 && e > at ? Encoding.UTF8.GetString(img, at, e - at) : ""; }
 
         // ---- headers ----
@@ -95,14 +99,14 @@ namespace PCEngine
                 else for (int at = s.at + piece; at < end; at += piece) { int c = at; while (c + 1 < end && !(img[c - 1] == 0xCC && img[c - 2] == 0xCC && img[c] != 0xCC)) c++; if (c + 1 < end && c > cuts[^1]) { cuts.Add(c); at = c; } else break; }
                 cuts.Add(end); for (int i = 1; i < cuts.Count; i++) if (cuts[i] > cuts[i - 1]) pieces.Add((cuts[i - 1], cuts[i]));
             }
-            var bag = new ConcurrentBag<List<(int to, int from, byte kind)>>(); int size = img.Length; long lo = Base, hi = Base + size;
-            Parallel.ForEach(pieces, new ParallelOptions { CancellationToken = stop, MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 2) }, pc =>
+            var bag = new ConcurrentBag<List<(int to, int from, byte kind)>>(); int size = img.Length; long lo = Base, hi = Base + size; var sure = seeds.ToArray(); // data between functions puts a reader out of step; at each of these it is right again
+            List<(int to, int from, byte kind)> Pass(int a, int b)
             {
-                var (a, b) = pc; var o = new List<(int, int, byte)>((b - a) / 24 + 16); var info = new InstructionInfoFactory(); var reader = new ByteArrayCodeReader(img, a, b - a); var d = Decoder.Create(Is64 ? 64 : 32, reader); d.IP = (ulong)(Base + a);
+                var o = new List<(int, int, byte)>((b - a) / 24 + 16); var info = new InstructionInfoFactory(); var reader = new ByteArrayCodeReader(img, a, b - a); var d = Decoder.Create(Is64 ? 64 : 32, reader); d.IP = (ulong)(Base + a); int step = Array.BinarySearch(sure, a + 1); if (step < 0) step = ~step;
                 while (reader.CanReadByte)
                 {
                     int at = (int)((long)d.IP - Base); if (img[at] == 0xCC) { reader.Position++; d.IP++; continue; } // padding
-                    d.Decode(out var i); if (i.IsInvalid) { reader.Position = at - a + 1; d.IP = (ulong)(Base + at + 1); continue; }
+                    d.Decode(out var i); while (step < sure.Length && sure[step] <= at) step++; if (step < sure.Length && sure[step] < at + i.Length && sure[step] < b) { reader.Position = sure[step] - a; d.IP = (ulong)(Base + sure[step]); continue; } if (i.IsInvalid) { reader.Position = at - a + 1; d.IP = (ulong)(Base + at + 1); continue; }
                     if (i.IsCallNear || i.IsJmpShortOrNear || i.IsJccShortOrNear) { long t = (long)i.NearBranchTarget; if (t >= lo && t < hi) o.Add(((int)(t - lo), at, (byte)(i.IsCallNear ? RefKind.Call : RefKind.Jump))); continue; }
                     for (int k = 0; k < i.OpCount; k++)
                     {
@@ -114,8 +118,9 @@ namespace PCEngine
                         o.Add(((int)(t - lo), at, (byte)rk));
                     }
                 }
-                bag.Add(o);
-            });
+                return o;
+            }
+            Parallel.ForEach(pieces, new ParallelOptions { CancellationToken = stop, MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 2) }, pc => bag.Add(Pass(pc.Item1, pc.Item2)));
             // pointers stored in data: tables of functions, lists of names
             var data = new List<(int, int, byte)>(); foreach (var s in Sections.Where(s => !s.code && s.name is not (".pdata" or ".rsrc" or ".reloc"))) for (int at = (s.at + ptr - 1) & -ptr; at + ptr <= s.at + s.size; at += ptr) { long v = Ptr(at); if (v >= lo + 0x1000 && v < hi) data.Add(((int)(v - lo), at, (byte)RefKind.Data)); }
             bag.Add(data); stop.ThrowIfCancellationRequested();
@@ -140,6 +145,9 @@ namespace PCEngine
                 Ends[i] = Math.Max(e, Starts[i] + 1);
             }
             far = parts.Where(x => !near.Contains(x.start)).OrderBy(x => x.start).ToArray();
+            // a function only found now, right behind data: its first lines were read out of step
+            var missed = new List<(int to, int from, byte kind)>(); for (int i = 0; i < Starts.Length; i++) if (Starts[i] is var s0 && s0 > 0 && img[s0 - 1] is not (0xCC or 0x90 or 0xC3) && !seeds.Contains(s0)) missed.AddRange(Pass(s0, Ends[i]).Where(r => Array.BinarySearch(key, (long)r.to << 32 | (uint)r.from) < 0));
+            if (missed.Count > 0) { key = key.Concat(missed.Select(r => (long)r.to << 32 | (uint)r.from)).ToArray(); kind = kind.Concat(missed.Select(r => r.kind)).ToArray(); Array.Sort(key, kind); to = key.Select(k => (int)(k >> 32)).ToArray(); from = key.Select(k => (int)k).ToArray(); }
         }
 
         // ---- strings ----
@@ -172,13 +180,15 @@ namespace PCEngine
         /// <summary>Who refers to this address.</summary>
         public List<(long from, RefKind kind)> RefsTo(long at) { var o = new List<(long, RefKind)>(); if (at < Base || at >= Base + img.Length) return o; var (f, n) = Range((int)(at - Base)); for (int i = f; i < f + n; i++) o.Add((Base + (uint)from[i], (RefKind)kind[i])); return o; }
         public int CountTo(long at) => at < Base || at >= Base + img.Length ? 0 : Range((int)(at - Base)).n;
+        /// <summary>Every stretch of code that belongs to a function, moved parts too, in order and without overlaps.</summary>
+        public List<(int start, int end)> Parts() { var o = new List<(int start, int end)>(); foreach (var (s, e) in Starts.Select((s, i) => (s, Ends[i])).Concat(far.Select(x => (x.start, x.end))).OrderBy(x => x.Item1)) { int from = o.Count > 0 ? Math.Max(s, o[^1].end) : s; if (e > from) o.Add((from, e)); } return o; }
         /// <summary>The function around an address, or (0, 0).</summary>
         public (long start, long end) Function(long at)
         {
             if (at < Base || at >= Base + img.Length) return (0, 0); int i = Array.BinarySearch(Starts, (int)(at - Base)); if (i < 0) i = ~i - 1; if (Far((int)(at - Base)) is var q && q >= 0) return (Base + far[q].start, Base + far[q].end); return i < 0 || at - Base >= Ends[i] ? (0, 0) : (Base + Starts[i], Base + Ends[i]);
         }
         /// <summary>The name the program itself gives an address: an export, or an import slot.</summary>
-        public string Name(long at) { if (at < Base || at >= Base + img.Length) return null; int r = (int)(at - Base); return Exports.TryGetValue(r, out var n) || Imports.TryGetValue(r, out n) ? n : null; }
+        public string Name(long at) { if (at < Base || at >= Base + img.Length) return null; int r = (int)(at - Base); return Exports.TryGetValue(r, out var n) || Imports.TryGetValue(r, out n) || Debug.TryGetValue(r, out n) || Library.TryGetValue(r, out n) ? n : null; }
         public bool Holds(long at) => at >= Base && at < Base + img.Length;
         public Str StringAt(long at) { int r = (int)(at - Base), l = 0, h = Strings.Count - 1; while (l <= h) { int m = (l + h) / 2; if (Strings[m].At < r) l = m + 1; else if (Strings[m].At > r) h = m - 1; else return Strings[m]; } return null; }
     }

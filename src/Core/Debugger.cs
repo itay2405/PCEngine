@@ -62,6 +62,7 @@ namespace PCEngine
 
         public Debugger(Proc p)
         {
+            if (p.File_ != null) throw new InvalidOperationException(Proc.NotRunning);
             this.p = p; loop = new Thread(Loop) { IsBackground = true, Name = "debugger" }; loop.Start(); ready.Wait();
             if (failed != null) throw failed;
         }

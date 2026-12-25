@@ -8,7 +8,7 @@
 
 ## Get it
 
-Download **PCEngine.exe** from [Releases](../../releases/latest) and run it. It installs for your user only, without admin rights. Windows may warn that the file is unrecognised, since it isn't code-signed: choose *More info → Run anyway*. Needs 64-bit Windows 10 or 11; opens 32-bit and 64-bit games.
+Download **PCEngine.exe** from [Releases](../../releases/latest) and run it. It asks whether you want a desktop shortcut and installs for your user only, without admin rights. To remove it, use Windows' *Installed apps*. Windows may warn that the file is unrecognised, since it isn't code-signed: choose *More info → Run anyway*. Needs 64-bit Windows 10 or 11; opens 32-bit and 64-bit games.
 
 ## Cheats in one click
 
@@ -18,16 +18,21 @@ PCEngine reads the names a game's makers gave their classes, fields and function
     hold("PlayerStatsManager", "Health", "HealthMax")
     gain("Player", "Gold", 5)
 
-Games without names work too: find a value by searching, and the same cheats are made of it. Everything goes back when you switch it off, close PCEngine, or even if it crashed: the next start repairs the game.
+Stats kept in lists and dictionaries are reached by name as well: `times("PlayerStats", "stats[MaxHealth]", 2)`. Some cheats act once (`act("Player.AddGold", 1000)`).
+
+Games written in C++ keep no names of their numbers. There PCEngine looks at what the numbers do: one that never passes the one beside it, in every living character, is likely health or stamina, and a fixed place in the game's file tells which character is you. These are guesses, best first, and each says so. Any other value is found by searching, and the same cheats are made of it. Everything goes back when you switch it off, close PCEngine, or even if it crashed: the next start repairs the game.
 
 ## What's inside
 
 - **Engines by name.** Unity (IL2CPP and Mono), Unreal, Godot, .NET, RE Engine, Lua, JavaScript (Electron, NW.js) and C++ class names: classes, living objects, fields, and functions you can call.
 - **Search** for values, changes, ranges, groups and text, with starts for health, positions, timers and bars. Pointer paths survive a restart, names and values are found again after a game update.
-- **Code.** Disassembly explained in words, pseudocode, flow graph, references both ways, strings, signatures, an assembler, and Cheat Engine scripts and tables.
+- **Code.** Graph and list views, pseudocode with named arguments (`VirtualAlloc(0, size, MEM_COMMIT, PAGE_READWRITE)`), references both ways, a call graph and the shortest way of calls between two functions, imports, strings, signatures, an assembler, and Cheat Engine scripts and tables.
+- **Only the game's code.** Functions of Microsoft's compiler are recognised, named and dimmed, so `strstr` and `malloc` don't look like something the game wrote. Names from a `.pdb` next to the program are used too.
+- **Search the code** by how a line reads (`movss *; addss *, [*+0x54]`), by a number in it, or by bytes.
+- **Files.** Open an exe or dll without running it, change it, and save the changed copy under another name.
 - **Debugger.** Breakpoints with conditions and logging, stepping, registers, stack, trace. Pause the game, slow it down, or run one frame.
 - **For games.** What ran (find code by what happens on screen), camera finder, timeline of values, and a live map of the memory.
-- **Your desk.** Every panel docks, splits, floats and follows one shared cursor. Layouts, a command palette, every key can be changed, 11 themes and your own colours.
+- **Your desk.** Every panel docks, splits, floats and follows one shared cursor. Layouts, a command palette, every key can be changed, 11 themes, your own colours and fonts.
 - **Learn.** Short missions in a small practice game, and explanations where you work.
 - **For AIs.** PCEngine is an MCP server, so Claude, Codex and others can use it directly: [docs/AI.md](docs/AI.md).
 

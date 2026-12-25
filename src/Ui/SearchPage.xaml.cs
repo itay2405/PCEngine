@@ -131,7 +131,7 @@ namespace PCEngine
         void HitOpen(object s, MouseButtonEventArgs e) { if (!InBox(e.OriginalSource) && Under<HitItem>(e.OriginalSource) is { } h) W.Inspect(h.Hit.At); }
         void HitKey(object s, KeyEventArgs e) { if (InBox(e.OriginalSource) || Hits.SelectedItem is not HitItem h) return; if (e.Key == Key.Enter) W.Inspect(h.Hit.At); else if (e.Key == Key.Apps) Menu(h); }
         void HitMenu(object s, MouseButtonEventArgs e) { if (Under<HitItem>(e.OriginalSource) is { } h) { if (!Hits.SelectedItems.Contains(h)) Hits.SelectedItem = h; Menu(h); } }
-        public void Keep() { foreach (var h in Hits.SelectedItems.Cast<HitItem>().ToList()) { var k = S.Keep(h.Hit.At, h.Hit.Kind, h.Hit.Before.Length); if (h.Code != null) k.Code = h.Code; } }
+        public void Keep() { foreach (var h in Hits.SelectedItems.Cast<HitItem>().ToList()) { var k = S.Keep(h.Hit.At, h.Hit.Kind, h.Hit.Before.Length); if (h.Code != null) { k.Code = h.Code; k.Tick(S.Game); } } }
         void Menu(HitItem h) => Ui.Menu(Hits, new Control[] { Ui.Item(Hits.SelectedItems.Count > 1 ? $"Keep these {Hits.SelectedItems.Count}" : "Keep", Keep), Ui.Item("Inspect", () => W.Inspect(h.Hit.At)), new Separator(), Ui.Item("What writes this?", () => W.Watch(h.Hit.At, h.Hit.Before.Length, Watch.Write)), Ui.Item("What reads or writes this?", () => W.Watch(h.Hit.At, h.Hit.Before.Length, Watch.Access)), new Separator(), Ui.Item("Copy address", () => Clipboard.SetText(h.Hit.At.ToString("X"))) });
     }
 }

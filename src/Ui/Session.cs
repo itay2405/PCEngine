@@ -43,7 +43,7 @@ namespace PCEngine
         public string Value { get => value; set { if (!s.Write(this, Choices.FirstOrDefault(c => c[1].Equals(value.Trim(), StringComparison.OrdinalIgnoreCase))?[0] ?? value)) Tell(nameof(Value)); } }
         public bool Held { get => held; set { if (value && (s.Game == null || !s.Game.TryRead(At, Length, out hold))) value = false; Set(ref held, value); } }
         public void Wrote(byte[] b) { if (held) hold = b; }
-        public void MoveTo(Address a) { if (a.Module != Address.Module || a.Offset != Address.Offset) Anchor = null; stale = false; Address = a; Place = a.ToString(); Tell(nameof(Hint)); Tell(nameof(Stable)); s.Save(); }
+        public void MoveTo(Address a) { if (a.Module != Address.Module || a.Offset != Address.Offset) Anchor = null; stale = false; Address = a; Place = a.ToString(); Tell(nameof(Hint)); Tell(nameof(Stable)); s.Save(); if (s.Game != null) Tick(s.Game); }
 
         public void Tick(Proc p)
         {
@@ -90,14 +90,20 @@ namespace PCEngine
 
         public void Open(System.Diagnostics.Process process)
         {
-            var p = Proc.Open(process); Close(); if (Journal.Heal(p) is var healed and > 0) Say($"Put back {healed} change{(healed == 1 ? "" : "s")} an earlier PCEngine had left in this game."); Game = p; Scanner = new Scanner(p); Own = LoadNames(); Shapes = new Shapes(p, null, Own); StartNames(); p.Lookup = n => Symbols?.Value(n); EngineNote = "Reading the engine\u2026"; Load(); FindMoved(); LoadScripts(); Opened?.Invoke(); ReadEngine(p, false);
+            var p = Proc.Open(process); Begin(p);
+        }
+        /// <summary>A program or library from disk. It isn't run; names given to it are there again in the running game.</summary>
+        public void OpenFile(string path) { var p = new Proc(new Still(path)); Begin(p); if (p.File_.Managed) Say("This is a .NET file. Its real code is made while the game runs, so open the running game for that."); }
+        void Begin(Proc p)
+        {
+            Close(); if (p.File_ == null && (Journal.Heal(p) is var healed && healed > 0)) Say($"Put back {healed} change{(healed == 1 ? "" : "s")} an earlier PCEngine had left in this game."); Game = p; Scanner = new Scanner(p); Own = LoadNames(); Shapes = new Shapes(p, null, Own); StartNames(); p.Lookup = n => Symbols?.Value(n); EngineNote = "Reading the engine\u2026"; Load(); FindMoved(); LoadScripts(); Opened?.Invoke(); ReadEngine(p, false);
         }
         /// <summary>A game that has only just started may not have loaded its engine yet, so for its first two minutes a plain C++ answer is asked again whenever more files were loaded.</summary>
         void ReadEngine(Proc p, bool again)
         {
             int files = p.Modules().Count; Task.Run(() => { var l = Engines.All(p, out var why); return (l, why); }).ContinueWith(t => ui.BeginInvoke(() =>
             {
-                if (Game != p) return; bool plain = t.IsFaulted || t.Result.l.All(e => e is CppView); if (plain) LookAgain(p, files); if (plain && again) return; EngineNote = t.IsFaulted ? "The engine couldn't be read." : t.Result.l.FirstOrDefault()?.Title ?? t.Result.why; if (t.IsFaulted) Log.Write(t.Exception.ToString());
+                if (Game != p) return; bool plain = t.IsFaulted || t.Result.l.All(e => e is CppView); if (plain && p.File_ == null) LookAgain(p, files); if (plain && again) return; EngineNote = t.IsFaulted ? "The engine couldn't be read." : t.Result.l.FirstOrDefault()?.Title ?? t.Result.why; if (t.IsFaulted) Log.Write(t.Exception.ToString());
                 else if (t.Result.l.Count > 0) { Views = t.Result.l; Use(Views[0]); return; } ReadCalls(); EngineReady?.Invoke();
             }));
         }
@@ -161,6 +167,7 @@ namespace PCEngine
         public static string Answers(Proc g, GameMethod m, string value, out List<byte> o)
         {
             o = new(); if (value == null) return null; bool x64 = g.Is64, yes = m.Returns == "System.Boolean"; var kind = yes ? Kind.Byte : m.Gives; if (yes) value = Values.Yes(value) switch { true => "1", false => "0", _ => "?" }; if (kind is not (Kind.Byte or Kind.Int16 or Kind.Int32 or Kind.Int64 or Kind.Float or Kind.Double)) return $"{m.Name} doesn't answer a number or yes/no."; var b = Values.Parse(kind, value, g.PtrSize); if (b == null) return yes ? "Type yes or no." : $"That isn't a {m.Result.Split(' ')[^1]}.";
+            if (yes) { o.AddRange(new byte[] { 0xB0, b[0] }); return null; } if (b.All(x => x == 0) && (x64 || kind is not (Kind.Float or Kind.Double or Kind.Int64))) { o.AddRange(kind is Kind.Float or Kind.Double ? new byte[] { 0x0F, 0x57, 0xC0 } : new byte[] { 0x31, 0xC0 }); return null; }
             if (kind == Kind.Double && x64) { o.AddRange(new byte[] { 0x48, 0xB8 }); o.AddRange(b); o.AddRange(new byte[] { 0x66, 0x48, 0x0F, 0x6E, 0xC0 }); } else if (kind is Kind.Double or Kind.Int64 && !x64) return "Not in 32-bit games."; else if (kind == Kind.Int64) { o.AddRange(new byte[] { 0x48, 0xB8 }); o.AddRange(b); }
             else { var four = new byte[4]; b.CopyTo(four, 0); if (kind == Kind.Float && !x64) { o.Add(0x68); o.AddRange(four); o.AddRange(new byte[] { 0xD9, 0x04, 0x24, 0x83, 0xC4, 0x04 }); } else { o.Add(0xB8); o.AddRange(four); if (kind == Kind.Float) o.AddRange(new byte[] { 0x66, 0x0F, 0x6E, 0xC0 }); } } return null;
         }
@@ -171,7 +178,7 @@ namespace PCEngine
             // 32-bit functions often take their own values off the stack, and the new end has to do the same
             var end = g.Is64 ? default : Code.Decode(g, at, 20000, (int)Math.Max(0, Code.Function(g, at).end - at)).FirstOrDefault(i => i.Mnemonic == Iced.Intel.Mnemonic.Ret); if (!g.Is64 && end.Length == 0) return "This function has no end of its own that could be copied, so it can't be cut short safely. Change it where it's called.";
             if (end.Length > 1) o.AddRange(new byte[] { 0xC2, (byte)end.Immediate16, (byte)(end.Immediate16 >> 8) }); else o.Add(0xC3);
-            if (Calls.TryGetValue(at, out var n) && n.StartsWith("Shared")) return $"{n[6..n.IndexOf('_')]} functions share this code, so changing it would change them all."; var f = Code.Function(g, at); if (f.end - at < o.Count) return $"This function is only {f.end - at} bytes, too small for that. Change it where it's called.";
+            if (Calls.TryGetValue(at, out var n) && n.StartsWith("Shared")) return $"{n[6..n.IndexOf('_')]} functions share this code, so changing it would change them all."; var f = Code.Function(g, at); long room = f.end - at; if (room < o.Count && g.TryRead(f.end, 16, out var rest)) room += rest.TakeWhile(x => x == 0xCC).Count(); /* nothing runs between two functions */ if (room < o.Count) return $"This function is only {f.end - at} bytes, too small for that. Change it where it's called.";
             try { Replace(at, o.ToArray(), m.Owner + "." + m.Name + (value == null ? " does nothing" : " always answers " + value)); Changes[^1].Method = m; return null; } catch (Exception e) when (e is BadAddress or InvalidOperationException) { return e.Message; }
         }
 
@@ -180,7 +187,7 @@ namespace PCEngine
         public event Action Grouped; internal void Regroup() { if (loading || reading) return; Save(); SaveScripts(); Grouped?.Invoke(); }
         /// <summary>Whether a key is down (or was tapped since the last look) while the game is in front. Tests put their own here.</summary>
         public Func<int, bool> Down; public bool Pressing(int k) => Down?.Invoke(k) ?? (Game != null && InFront(k)); AiTools tools; /// <summary>What scripts work with; the same things an AI has.</summary>
-        public AiTools Tools => tools ??= new(this); bool InFront(int k) { int st = N.GetAsyncKeyState(k); N.GetWindowThreadProcessId(N.GetForegroundWindow(), out var pid); return pid == Game.Process.Id && (st & (Shortcut.IsModifier(k) ? 0x8000 : 0x8001)) != 0; }
+        public AiTools Tools => tools ??= new(this); bool InFront(int k) { int st = N.GetAsyncKeyState(k); N.GetWindowThreadProcessId(N.GetForegroundWindow(), out var pid); return pid == Game.Process?.Id && (st & (Shortcut.IsModifier(k) ? 0x8000 : 0x8001)) != 0; }
         void Pressed()
         {
             var down = Down ?? InFront; HotKeys(down); if (Game == null) return; void Look(List<Shortcut> keys, Action<Shortcut> act) { foreach (var k in keys) { bool now = k.Keys.Count > 0; foreach (var q in k.Keys) now &= down(q); if (now && !k.Was) act(k); k.Was = now; } }

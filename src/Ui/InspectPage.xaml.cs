@@ -114,7 +114,9 @@ namespace PCEngine
         void Read(Block b)
         {
             if (b.Owner is { } o) { if (o.Slot.Target == 0) return; if (o.Slot.Target != b.At) { b.At = o.Slot.Target; foreach (var r in b.Rows) r.Child = null; Fill(b); Flat(); } b.Others = o.Block.Others.Select(a => a == 0 ? 0 : o.Slot.Inside ? a + o.Slot.Offset : S.Game.TryRead(a + o.Slot.Offset, S.Game.PtrSize, out var q) ? q.Length == 8 ? BitConverter.ToInt64(q, 0) : BitConverter.ToUInt32(q, 0) : 0).ToArray(); }
-            if (b.Rows.Count == 0) return; int size = b.Rows[^1].Slot.Offset + b.Rows[^1].Slot.Size; var now = S.Shapes.Read(b.At, size).ToDictionary(x => x.Offset); // a slot whose reading changes size keeps its old shape until reopened
+            if (b.Rows.Count == 0) return; int size = b.Rows[^1].Slot.Offset + b.Rows[^1].Slot.Size; var now = S.Shapes.Read(b.At, size).ToDictionary(x => x.Offset); // a slot whose reading changes size keeps its old shape until reopened,
+            // except that numbers become a pointer when one is put there
+            var born = now.Values.Where(n => n.Target != 0 && b.Rows.Any(r => r.Slot.Offset == n.Offset && r.Slot.Size < n.Size && !r.Slot.Yours)).ToList(); foreach (var n in born) { int i = b.Rows.FindIndex(r => r.Slot.Offset == n.Offset); b.Rows.RemoveAll(r => r.Slot.Offset >= n.Offset && r.Slot.Offset < n.Offset + n.Size); b.Rows.Insert(i, new SlotItem(S, b, n)); } if (born.Count > 0) Flat();
             var raw = b.Others.Select(a => { var t = new byte[size]; int n = a == 0 ? 0 : S.Game.ReadSome(a, t, size); return n == 0 ? null : t.AsSpan(0, n).ToArray(); }).ToArray();
             foreach (var r in b.Rows.ToList())
             {
