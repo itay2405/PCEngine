@@ -2,6 +2,9 @@
 
 ## Next
 
+- **A real course.** *Learn* has lessons now instead of a list of missions: what a thing is in plain words, pictures that move, a task in a running game that PCEngine ticks off by itself, three hints up to the answer, what happened and when it fails, and questions. Lessons can be searched, marked, skipped, and take your notes. Parts 1 and 2 are complete, others have begun. What you had done stays done.
+- **The workshop**: a second practice program with a room for each idea, from four bytes to a save file that notices changes. Every room judges itself.
+- **A layout for learning** (Ctrl+5): the lesson, with everything it needs beside it.
 - **Check it: a cheat says whether it works.** In *Cheats*, point at a cheat and press *Check it*: PCEngine switches it on, watches whether the game comes by, switches it off and looks whether everything went back. A sign beside the cheat keeps the answer: Works, In use, Set, Waiting for the game, Only a copy. While a cheat is on, the sign follows what it does. For AIs: `cheats do=prove`.
 - **Switching off puts more back.** A number the game never changes itself, like a price or an enemy's health in its data, stayed changed when a cheat that held or limited it was switched off. It goes back now.
 - Multipliers are no longer offered for functions they can't sit in.

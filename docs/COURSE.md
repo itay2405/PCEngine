@@ -53,8 +53,8 @@ For anybody. Practice game and AssaultCube. *Afterwards you can make a cheat for
 - [x] Find it again after a restart: ways
 - [x] *Make a cheat* from the number to a switch
 - [x] A real game: health and ammunition in AssaultCube
-- [ ] Is it really the number? Copies for the screen, and how to tell
-- [ ] What can go wrong: crashes, saves, online games. Making a copy of your save
+- [x] Is it really the number? Copies for the screen, and how to tell
+- [x] What can go wrong: crashes, saves, online games. Making a copy of your save
 
 ## Part 2: How a game keeps things
 
@@ -62,15 +62,15 @@ For anybody. Practice game and AssaultCube. *Afterwards you can make a cheat for
 
 - [x] Whole numbers, commas, bytes; hex
 - [x] Objects: numbers that belong together
-- [ ] Yes and no: switches and single bits
-- [ ] Numbers in disguise: fixed point, ×1000, percent, seconds left or a point in time
-- [ ] Text: one or two bytes a letter, how its length is kept
-- [ ] Pointers, drawn: from a fixed place to you
+- [x] Yes and no: switches and single bits
+- [x] Numbers in disguise: fixed point, ×1000, percent, seconds left or a point in time
+- [x] Text: one or two bytes a letter, how its length is kept
+- [x] Pointers, drawn: from a fixed place to you
 - [x] Lists of players
-- [ ] Lists that grow, dictionaries, and why their places move
+- [x] Lists that grow, dictionaries, and why their places move
 - [ ] Hidden numbers: scrambled, doubled, checked. Letting the game itself write them
-- [ ] The memory of a program: files, heap, stack, what may be written
-- [ ] Numbers in files: settings and saves, finding yours by comparing two, and the checksum that refuses an edited one
+- [x] The memory of a program: files, heap, stack, what may be written
+- [x] Numbers in files: settings and saves, finding yours by comparing two, and the checksum that refuses an edited one
 
 ## Part 3: Games that tell you their names
 
@@ -99,7 +99,7 @@ One chapter for each engine, in a free game where there is one. *Afterwards you 
 - [ ] The stack, with a picture that moves
 - [ ] Stop, step, look: the debugger on a running game
 - [ ] From assembler to pseudocode, and where pseudocode lies
-- [ ] Finding a function by a text, by what it calls, by what happens in the game
+- [x] Finding a function by a text, by what it calls, by what happens in the game
 
 ## Part 5: Changing code
 

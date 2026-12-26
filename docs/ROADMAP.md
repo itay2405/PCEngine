@@ -49,18 +49,18 @@ Needs M1: without proof, "it works" would be a guess.
 
 ### M4: The course
 
-The plan is in [COURSE.md](COURSE.md). 24 lessons exist, the plan has 106 topics. It has to be good enough to be sold: [the bar](COURSE.md#the-bar) says what a finished lesson needs.
+The plan is in [COURSE.md](COURSE.md). 37 lessons exist, the plan has 106 topics. It has to be good enough to be sold: [the bar](COURSE.md#the-bar) says what a finished lesson needs.
 
 | | Task | Size | Where |
 |---|---|:-:|---|
-| T-16 | The page: parts and order, what a lesson needs, hints in three steps, questions, search, notes, skip | M | `LearnPage.xaml.cs` |
-| T-17 | Parts 1 and 2 complete | M | |
+| T-16 | ✅ The page: parts and order, what a lesson needs, hints in three steps, questions, search, notes, skip | M | `LearnPage.xaml.cs` |
+| T-17 | ✅ Parts 1 and 2 complete | M | |
 | T-13 | Part 3: Unity, Unreal, Godot, Lua, in real games | L | |
 | T-18 | Parts 4 and 5: reading and changing code | L | |
 | T-15 | Marks over the game for things in the world, in any game whose camera is found: names and boxes, also behind walls | M | `Cameras.cs` |
 | T-11 | Part 6 with AssaultCube: marks, an aim helper against bots, an own trainer | L | `Arena.cs` |
 | T-63 | The guard: a small anti-cheat of our own inside the practice game, in layers that can be switched on one by one: doubled numbers, checksums over its code, debugger flags, time, foreign files. With its source as a lesson | M | `practice`, new |
-| T-64 | Pictures that move: bytes, a chain of pointers, the stack, a list that grows, the camera. Drawn by the program, in every theme | M | new, `LearnPage.xaml.cs` |
+| T-64 | ✅ Pictures that move: bytes, a chain of pointers, the stack, a list that grows, the camera. Drawn by the program, in every theme | M | new, `LearnPage.xaml.cs` |
 | T-65 | Part 7: taking a program apart | L | |
 | T-66 | Part 8: cheats that last, scripts, the way to PMod | M | |
 | T-67 | Part 9: writing your own tools, with a finished project for each lesson that builds | L | `labs` |

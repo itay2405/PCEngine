@@ -1,0 +1,12 @@
+1 | First evening | Afterwards you can make a cheat for a number you see.
+2 | How a game keeps things | Afterwards you can look at bytes and say what they are.
+3 | Games that tell you their names | Afterwards you find Player.Health without searching.
+4 | Reading code | Afterwards you know what the instructions around a number do.
+5 | Changing code | Afterwards you write cheats that treat you and your enemies differently.
+6 | The world | Afterwards you find your way through three dimensions. Only alone or against bots.
+7 | Taking a program apart | Afterwards you understand a function nobody explained to you.
+8 | Cheats that last | Afterwards you give your cheat to somebody else.
+9 | Without PCEngine | Afterwards nothing in PCEngine is magic: you built each piece yourself.
+10 | The other side | Afterwards you know how games defend themselves, by beating a guard that was made for it, and then making it better.
+11 | Your own research | Afterwards you find out what nobody has written down.
+12 | Other worlds | Afterwards a strange kind of game doesn't stop you.

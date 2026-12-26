@@ -190,6 +190,14 @@ namespace PCEngine
                             FileTest(x64);
                         }
                         catch (Exception e) { Check("file ran", false, e.ToString()); }
+            if (only is null or "course")
+                foreach (var x64 in new[] { true, false })
+                    if (bits == null || bits == "64" == x64)
+                        try
+                        {
+                            CourseTest(x64);
+                        }
+                        catch (Exception e) { Check("course ran", false, e.ToString()); }
             foreach (var exe in new[] { "Practice64.exe", "Practice32.exe" })
                 foreach (var (name, test) in new (string, Action<Proc, Practice>)[] { ("scan", Scan), ("unknown", Unknown), ("text", Text), ("clever", Clever), ("asm", Asm), ("script", ScriptTest), ("analysis", AnalysisTest), ("clock", ClockTest), ("hunt", HuntTest), ("finds", FindsTest), ("camera", CameraTest), ("steer", SteerTest) }.Concat(More()))
                 {

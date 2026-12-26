@@ -53,16 +53,25 @@ namespace PCEngine
         };
 
         /// <summary>A step as text, with the words that lead somewhere as links.</summary>
-        public static TextBlock Text(string step, Action<string> go)
+        public static TextBlock Text(string step, Action<string> go, double size = 12)
         {
-            var t = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12 };
+            var t = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = size };
             int at = 0;
             void Plain(string x)
             {
                 var parts = x.Split('*');
                 for (int i = 0; i < parts.Length; i++)
-                    t.Inlines.Add(new Run(parts[i]) { FontWeight = i % 2 == 1 ? FontWeights.SemiBold : FontWeights.Normal });
-            } /* *what stands on a button or in a menu* */
+                {
+                    var code = parts[i].Split('`');
+                    for (int k = 0; k < code.Length; k++)
+                    {
+                        var r = new Run(code[k]) { FontWeight = i % 2 == 1 ? FontWeights.SemiBold : FontWeights.Normal };
+                        if (k % 2 == 1)
+                            r.FontFamily = (System.Windows.Media.FontFamily)Application.Current.FindResource("MonoFont");
+                        t.Inlines.Add(r);
+                    }
+                }
+            } /* *what stands on a button or in a menu*, `what is code` */
             foreach (System.Text.RegularExpressions.Match m in Regex.Matches(step, @"\[([^|\]]+)\|([^\]]+)\]"))
             {
                 Plain(step[at..m.Index]);

@@ -26,7 +26,7 @@ jobs:
         run: bash tools/build.sh
       - name: Tests
         shell: bash
-        run: JOBS=2 bash tools/test.sh words text shapes layouts table paths flow code scan unknown clever laid steer re unreal
+        run: JOBS=2 bash tools/test.sh words text shapes layouts table paths flow code scan unknown clever laid steer re unreal course
       # These take apart the Windows files and the compiler's output of the computer they run on. Here they still find cases
       # PCEngine reads wrongly (T-43 in docs/ROADMAP.md), so they are shown but don't stop a pull request. Move them up once that is done
       - name: Tests on this Windows' own files (T-43)

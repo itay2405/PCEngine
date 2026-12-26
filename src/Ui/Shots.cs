@@ -535,6 +535,19 @@ namespace PCEngine
                 using var f = File.Create(Path.Combine(dir, name + ".png"));
                 p.Save(f);
             }
+            void Draw_(FrameworkElement f, string name)
+            {
+                var b = new RenderTargetBitmap((int)f.ActualWidth + 26, (int)f.ActualHeight + 40, 96, 96, PixelFormats.Pbgra32);
+                var v = new DrawingVisual();
+                using (var d = v.RenderOpen())
+                    d.DrawRectangle(Ui.Brush("Bg"), null, new Rect(0, 0, b.Width, b.Height));
+                b.Render(v);
+                b.Render(f);
+                var p = new PngBitmapEncoder();
+                p.Frames.Add(BitmapFrame.Create(b));
+                using var o = File.Create(Path.Combine(dir, name + ".png"));
+                p.Save(o);
+            }
             async Task<bool> Until(Func<bool> f, int ms = 5000)
             {
                 for (int i = 0; i < ms / 30 && !f(); i++)
@@ -572,6 +585,24 @@ namespace PCEngine
                     w.UpdateLayout();
                     var bad = Screen.Check(w);
                     Check(what + " fits", bad.Count == 0, string.Join("; ", bad.Take(6)));
+                }
+                if (Only == "looks-f")
+                { // the course: its list, and every lesson from top to bottom with all its hints
+                    w.SetLayout("Learn");
+                    w.Open("learn");
+                    var book = w.Panel<LearnPage>("learn");
+                    await Task.Delay(300);
+                    Shoot(w, "f-list");
+                    foreach (var l in Course.All)
+                    {
+                        book.Whole(l);
+                        await Task.Delay(40);
+                        book.Body.UpdateLayout();
+                        Draw_(book.Body, $"f-{l.Part}-{l.Place:00}-{l.Id}");
+                    }
+                    book.Whole(Course.All.First());
+                    Shoot(w, "f-lesson");
+                    return;
                 }
                 if (Only == "looks-c")
                 {
@@ -1712,7 +1743,9 @@ namespace PCEngine
                         lost.Add(to);
                 }
                 Check("every link of the guides and lessons leads somewhere", lost.Count == 0, string.Join(", ", lost));
-                Check("web links are safe ones", learn.Links.Where(x => x.StartsWith("web:")).All(x => x.StartsWith("web:https://")) && !learn.Twice.Any(), string.Join(", ", learn.Twice));
+                Check("web links are safe ones", learn.Links.Where(x => x.StartsWith("web:")).All(x => x.StartsWith("web:https://")));
+                var slips = Course.Slips(x => x == "games" || MainWindow.Has(x)).Concat(learn.Untested.Select(x => x + " has no check")).ToList();
+                Check("the lessons are whole", slips.Count == 0, string.Join("; ", slips.Take(12)));
                 S.Drop(spot);
                 foreach (var x in S.Scripts.Where(x => x.Text.Contains("\"Position\"")).ToList())
                     S.DropCheat(x.Text.Trim());

@@ -120,9 +120,11 @@ namespace PCEngine
         /// <summary>The panels the user can see right now.</summary>
         public IEnumerable<string> OnScreen() => made.Where(m => m.Value.IsVisible).Select(m => m.Key).ToList();
 
+        internal static bool Has(string panel) => Kinds.Any(k => k.Id == panel);
+
         // ---- layouts ----
 
-        public static readonly string[] LayoutNames = { "Find", "Dissect", "Debug", "Script" }; public string Mode
+        public static readonly string[] LayoutNames = { "Find", "Dissect", "Debug", "Script", "Learn" }; public string Mode
         {
             get; private set;
         } /* games whose rules are scripts are read in Source: their Dissect is another one */
@@ -175,6 +177,7 @@ namespace PCEngine
             "Dissect" => Split(false, 1, 1, Tools(X(320), 1, "functions", "classes", "names", "imports"), Split(true, 1, 1, Split(false, 1, 1, Middle(1, 1, "code", "source", "map"), Tools(X(350), 1, "pseudo")), Split(false, 1, Y(230), Tools(1.25, 1, "refs", "calls", "strings", "lookup", "access", "hunt"), Tools(1, 1, "inspect", "hex", "notes")))),
             "Debug" => Split(false, 1, 1, Split(true, 1, 1, Middle(1, 1, "code"), Tools(1, Y(260), "hex", "stops", "trace", "threads", "log", "inspect")), Split(true, X(390), 1, Tools(1, 1.7, "registers"), Tools(1, 1, "callers", "stack", "pseudo", "access", "values"))),
             "Script" => Split(false, 1, 1, Split(true, 1, 1, Middle(1, 1, "script")), Split(true, X(620), 1, Tools(1, 1.6, "code"), Tools(1, 1, "refs", "values", "hex"))),
+            "Learn" => Split(false, 1, 1, Middle(1, 1, "learn"), Split(true, X(600), 1, Tools(1, 1, "search", "make", "cheats", "classes", "code"), Tools(1, 1, "values", "inspect", "hex", "access", "time"))),
             _ => Split(false, 1, 1, Tools(X(340), 1, "search", "cheats"), Split(true, 1, 1, Middle(1, 1, "make", "classes", "code", "map"), Tools(1, Y(250), "inspect", "hex", "access", "time", "hunt")), Split(true, X(290), 1, Tools(1, 1, "values")))
         };
         static ResourceDictionary chrome; /* made late: the AI host uses this class without an app */ internal static ResourceDictionary Chrome => chrome ??= new() { Source = new Uri("pack://application:,,,/PCEngine;component/Ui/Chrome.xaml") }; long railAt;
@@ -207,6 +210,7 @@ namespace PCEngine
                     "Find" => "Search for values and look around them",
                     "Dissect" => "Read the game's code",
                     "Debug" => "Stop the game and step through it",
+                    "Learn" => "The course, with everything its lessons need beside it",
                     _ => "Write changes to the game's code"
                 }, "layout." + n);
                 b.Click += (s, e) => SetLayout(n);

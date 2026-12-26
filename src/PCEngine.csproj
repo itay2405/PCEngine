@@ -36,7 +36,9 @@
     <EmbeddedResource Include="Library\takes.gz" LogicalName="takes" />
     <EmbeddedResource Include="Library\known.txt" LogicalName="known" />
     <EmbeddedResource Include="..\THIRD-PARTY-NOTICES.txt" LogicalName="notices" />
-    <Content Include="..\build\practice\Practice*.exe" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="..\course\parts.txt" LogicalName="course/parts.txt" />
+    <EmbeddedResource Include="..\course\*\*.md" LogicalName="course/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="..\build\practice\Practice*.exe;..\build\practice\Workshop*.exe" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\build\net\**\*.*" Exclude="..\build\net\**\*.pdb" Link="net\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

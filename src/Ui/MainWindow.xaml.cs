@@ -213,18 +213,18 @@ namespace PCEngine
                 return new WindowsPrincipal(i).IsInRole(WindowsBuiltInRole.Administrator);
             }
         }
-        public void OpenPractice()
+        public void OpenPractice(string which = "Practice64.exe")
         {
-            if (practice is { HasExited: false })
+            if (practice is { HasExited: false } && practice.StartInfo.FileName.EndsWith(which))
             {
                 if (S.Game?.Process?.Id != practice.Id)
                     OpenGame(practice);
                 return;
             }
-            var exe = Path.Combine(AppContext.BaseDirectory, "Practice64.exe");
+            var exe = Path.Combine(AppContext.BaseDirectory, which);
             if (!File.Exists(exe))
             {
-                Say("The practice game is missing. It belongs next to PCEngine.exe.");
+                Say(which + " is missing. It belongs next to PCEngine.exe.");
                 return;
             }
             try
@@ -235,7 +235,7 @@ namespace PCEngine
             catch (Win32Exception e) { Say("The practice game didn't start: " + e.Message); return; }
             if (OpenGame(practice))
             {
-                SetLayout("Find");
+                SetLayout("Learn");
                 Open("learn");
             }
         }

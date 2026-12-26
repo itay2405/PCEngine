@@ -10,6 +10,7 @@ for %%A in (64 32) do (
   setlocal
   call "%VC%\vcvars%%A.bat" >nul
   cl /nologo /O2 /EHsc /GR /MT /W3 "%~dp0practice.cpp" /Fe:Practice%%A.exe /Fo:p%%A.obj /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib || exit /b 1
+  cl /nologo /O2 /EHsc /GR /MT /W3 "%~dp0workshop.cpp" /Fe:Workshop%%A.exe /Fo:w%%A.obj /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib || exit /b 1
   if not exist next mkdir next
   cl /nologo /O2 /EHsc /GR /MT /W3 /DNEXT "%~dp0practice.cpp" /Fe:next\Practice%%A.exe /Fo:n%%A.obj /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib || exit /b 1
   if not exist later mkdir later
