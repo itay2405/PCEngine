@@ -9,11 +9,13 @@
 #include <vector>
 
 struct Room { char id[24]; int done; };
+/// an address for the tests, turned round: as it is, it would be a short way to every answer for whoever looks for pointers
+struct Spot { size_t turned; void operator=(const void* p) { turned = ~(size_t)p; } unsigned long long Real() const { return turned ? (size_t)~turned : 0; } };
 extern "C" {
     __declspec(dllexport) Room g_rooms[40];
     __declspec(dllexport) int g_count = 0;
     __declspec(dllexport) int g_room = 0;            // the one that is shown; PCEngine writes here when a lesson is opened
-    __declspec(dllexport) void* g_spots[16];         // where the things of this room are: for the tests, and for whoever finds it
+    __declspec(dllexport) Spot g_spots[16];          // where the things of this room are, for the tests
 }
 static const COLORREF White = RGB(244, 240, 241), Grey = RGB(140, 127, 132), Silver = RGB(188, 178, 182), Gold = RGB(201, 168, 106), Teal = RGB(110, 200, 180), Red = RGB(214, 60, 84);
 
@@ -200,7 +202,7 @@ static LRESULT CALLBACK Proc_(HWND h, UINT m, WPARAM w, LPARAM l) {
 }
 /// k71 presses G, r3 goes to a room, an empty line only looks: it always answers with the room, whether it is solved, and where its things are
 static int Quiet() {
-    char line[64]; for (;;) { Tick(); printf("%d %s %d", in, plans[in].id, g_rooms[in].done); for (int i = 0; i < 6; i++) printf(" %llx", (unsigned long long)(size_t)g_spots[i]); printf("\n"); fflush(stdout);
+    char line[64]; for (;;) { Tick(); printf("%d %s %d", in, plans[in].id, g_rooms[in].done); for (int i = 0; i < 6; i++) printf(" %llx", g_spots[i].Real()); printf("\n"); fflush(stdout);
         if (!fgets(line, sizeof line, stdin)) return 0; int n = atoi(line + 1); if (line[0] == 'k') Key(n); if (line[0] == 'r') { g_room = n; } }
 }
 int WINAPI WinMain(HINSTANCE i, HINSTANCE, LPSTR cmd, int show) {

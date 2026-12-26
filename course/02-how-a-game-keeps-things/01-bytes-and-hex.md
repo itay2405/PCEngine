@@ -29,7 +29,7 @@ You never have to work this out in your head. But you should recognise it: `64` 
 
 ## Do
 
-1. This room shows the four bytes of a lock, and the number that it wants. Find the lock's number in [Search](pce:search), and right-click it, *Go to* the memory. [Memory](pce:hex) shows the same bytes as the room.
+1. This room shows the four bytes of a lock, and the number that it wants. Find the lock's number in [Search](pce:search), right-click it and choose *Show in Memory*. [Memory](pce:hex) now shows the same bytes as the room.
 2. Work out the bytes of the number that is wanted: the third counts 65,536 times, the second 256 times, the first once.
 3. Type them over the old ones in *Memory*.
 

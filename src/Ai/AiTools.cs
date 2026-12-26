@@ -557,6 +557,8 @@ namespace PCEngine
                 v = S.Shapes.Typed(f.Names, v, Values.Size(k));
             byte[] was = null;
             int len = k is Kind.Text or Kind.Bytes ? Math.Max(1, Values.Parse(k, v)?.Length ?? 0) : Values.Size(k, G.PtrSize);
+            if (k == Kind.Text && G.TryRead(at, 4, out var start) && Values.Wide(start))
+                len = v.Trim().Length * 2;
             G.TryRead(at, len, out was);
             Tell(() => S.Write(at, k, v, len, out _));
             return $"{Hex(at)}: {(was == null ? "?" : f != null ? S.Shapes.Show(f, was) : Values.Show(k, was))} -> {(f != null ? Show(at, f) : Values.Show(k, G.Read(at, len)))}";
@@ -1289,7 +1291,7 @@ namespace PCEngine
             new("signature", true, "A byte pattern that finds this code again after an update. When the code alone exists more than once, what stands before it is taken in too, and | marks where the asked place begins: 48 8B 01 | F3 0F 11 begins 3 bytes into what is found. PCEngine's own search and scripts understand the |; for other tools leave it out and add those bytes.", new[] { M("at", CodePlace) }, (t, a) => t.Signature(a)),
             new("name", false, "Gives an address a name or a comment, remembered for this game and used everywhere.", new[] { M("at", CodePlace), T("name", "The name; empty removes it"), T("comment", "The comment") }, (t, a) => t.NameIt(a)),
             new("memory", true, "The game's modules, or what kind of memory an address is in. do=mark, then do=new: what the game asked for and gave back in between. do=usage: heap size over time.", new[] { T("do", "Instead of modules", false, "string", "mark", "new", "usage"), T("find", "Part of a module's name"), T("at", AnyPlace) }, (t, a) => t.Memory(a)),
-            new("window", false, "PCEngine's own window as text: what each panel shows and where, and anything cut off, overlapping or off the edge. Also uses it: open a panel or layout, go to an address, press a button, type, pick a row.", new[] { T("do", "Default look", false, "string", "look", "check", "open", "go", "press", "type", "pick", "key", "settings", "size"), T("panel", "Only this panel (look), or the one to open"), T("target", "Text or tooltip of what to press, type into or pick; the address for go; 1280x800 for size"), T("text", "For type") }, (t, a) => t.Window(a)),
+            new("window", false, "PCEngine's own window as text: what each panel shows and where, and anything cut off, overlapping or off the edge. Also uses it: open a panel or layout, go to an address, press a button, type, pick a row, read or use the menu of a right click.", new[] { T("do", "Default look", false, "string", "look", "check", "open", "go", "press", "type", "pick", "menu", "key", "settings", "size"), T("panel", "Only this panel (look), or the one to open"), T("target", "Text or tooltip of what to press, type into or pick; the address for go; 1280x800 for size"), T("text", "For type; open for pick; the choice for menu") }, (t, a) => t.Window(a)),
         };
     }
 }

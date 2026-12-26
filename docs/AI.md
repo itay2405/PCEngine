@@ -114,6 +114,7 @@ In Unreal games `call` takes a record by the names that matter: `with=Damage=50`
 - `known_code`: random generators, hashes, ciphers and leftover cheat texts in the game's files.
 - `memory do=mark`, then `do=new`: what the game asked for in between.
 - `time`: speed, pause, one frame. `notes`: the user's page about the game. `values do=undo`: takes back the last write.
+- `window do=menu panel=values target=Ammo`: what a right click offers; with `text="What writes this?"` it is chosen. Without `target` it is the menu of what the panel shows, such as the marked line in `code`.
 - `window do=key target=F5`, `do=settings target=Look`: the window's keys and settings.
 
 ## Many steps in one call: Lua

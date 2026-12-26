@@ -318,6 +318,37 @@ namespace PCEngine
             }
             return $"Picked {Label(i)}{(open ? " and opened it" : "")}.";
         }
+        /// <summary>The menu a right click on a row gives (or on what a panel shows, without a row): its choices, or one of them chosen.</summary>
+        public static string Menu(MainWindow w, string panel, string target, string choice)
+        {
+            var on = target != null
+                ? new List<FrameworkElement> { Find<ListBoxItem>(w, panel, target, x => new[] { Label(x) }) }
+                : Roots(w).SelectMany(r => All<FrameworkElement>(r)).Where(e => e.IsVisible && e.Focusable && Up<PageBase>(e) is { } p && w.IdOf(p) == panel).ToList();
+            Ui.Made = null;
+            Ui.OnlyMade = true;
+            try
+            {
+                foreach (var e in on)
+                    if (Ui.Made == null)
+                        e.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Right) { RoutedEvent = Mouse.MouseUpEvent });
+            }
+            finally
+            {
+                Ui.OnlyMade = false;
+            }
+            var all = Ui.Made?.Items.OfType<MenuItem>().SelectMany(m => m.Items.Count == 0 ? new[] { (name: $"{m.Header}", m) } : m.Items.OfType<MenuItem>().Select(k => (name: $"{m.Header} > {k.Header}", m: k))).ToList()
+                ?? throw new ArgumentException(target == null ? "Say panel, and target when it is a row." : "A right click there does nothing.");
+            if (choice == null)
+                return string.Join("\n", all.Select(x => x.name + (x.m.IsEnabled ? "" : "  (not now)")));
+            var hit = all.FirstOrDefault(x => x.name.Equals(choice, StringComparison.OrdinalIgnoreCase));
+            hit = hit.m != null ? hit : all.FirstOrDefault(x => x.name.StartsWith(choice, StringComparison.OrdinalIgnoreCase));
+            if (hit.m == null)
+                throw new ArgumentException($"There is: {string.Join(", ", all.Select(x => x.name))}");
+            if (!hit.m.IsEnabled)
+                throw new ArgumentException($"{hit.name} can't be chosen now.");
+            hit.m.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            return $"Chose {hit.name}.";
+        }
     }
 
     public partial class MainWindow
@@ -386,6 +417,8 @@ namespace PCEngine
                     return Then(On(() => Screen.Type(w, panel, a.Str("target"), a.Str("text") ?? "")));
                 case "pick":
                     return Then(On(() => Screen.Pick(w, panel, a.Must("target"), a.Str("text") == "open")));
+                case "menu":
+                    return Then(On(() => Screen.Menu(w, panel, a.Str("target") is { Length: > 0 } row ? row : null, a.Str("text"))));
                 case "key":
                     {
                         var k = a.Must("target");
@@ -413,7 +446,7 @@ namespace PCEngine
                         return Then($"The window is {On(() => $"{w.ActualWidth:0}x{w.ActualHeight:0}")} now.");
                     }
                 default:
-                    throw new ArgumentException("do: look, check, open, go, press, type, pick, key, settings or size.");
+                    throw new ArgumentException("do: look, check, open, go, press, type, pick, menu, key, settings or size.");
             }
         }
     }

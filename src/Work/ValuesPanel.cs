@@ -250,7 +250,7 @@ namespace PCEngine
             if (x is Kept k0)
             {
                 bool on = k0.At != 0;
-                o.AddRange(new Control[] { Acts.Do("Open as an object", "Enter", () => W.OpenKept(k0), on), Acts.Do("What writes this?", "", () => W.Watch(k0.At, k0.Length, Watch.Write), on), Acts.Do("What reads or writes this?", "", () => W.Watch(k0.At, k0.Length, Watch.Access), on), Acts.Do("Find pointer paths", "", () => W.FindPaths(k0), on), new Separator() });
+                o.AddRange(new Control[] { Acts.Do("Open as an object", "Enter", () => W.OpenKept(k0), on), Acts.Memory(k0.At), Acts.Do("What writes this?", "", () => W.Watch(k0.At, k0.Length, Watch.Write), on), Acts.Do("What reads or writes this?", "", () => W.Watch(k0.At, k0.Length, Watch.Access), on), Acts.Do("Find pointer paths", "", () => W.FindPaths(k0), on), new Separator() });
                 var hold = new MenuItem { Header = "Hold it" };
                 foreach (var (t, m) in new[] { ("Exactly here", 0), ("But let it rise", 1), ("But let it fall", 2) })
                 {

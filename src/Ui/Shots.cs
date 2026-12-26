@@ -1616,6 +1616,16 @@ namespace PCEngine
                 Check("ammo found with its damage at once", se.Hits.Items.Cast<HitItem>().Any(h => h.Hit.At == ammo), se.Count.Text);
                 Pic("20-together");
                 se.NewClick(null, null);
+                long name = S.Game.Alloc(64);
+                S.Game.Write(name, System.Text.Encoding.Unicode.GetBytes("Quillon"));
+                se.A.Text = "Quillon";
+                await se.Run();
+                var word = se.Hits.Items.Cast<HitItem>().FirstOrDefault(h => h.Hit.At == name);
+                Check("a word is looked for as text by itself", word?.Value == "Quillon", se.Count.Text + " " + word?.Value);
+                S.Write(name, Kind.Text, "Moss", 14, out _);
+                Check("and stays the kind of text it was", S.Game.Read(name, 14).SequenceEqual(System.Text.Encoding.Unicode.GetBytes("Moss\0\0\0")));
+                se.NewClick(null, null);
+                Check("a new search is for numbers again", se.KindBox.SelectedIndex == 0);
 
                 // headings, shortcut keys, a table from Cheat Engine
                 var vp = w.Panel<ValuesPanel>("values");
@@ -1685,10 +1695,10 @@ namespace PCEngine
                 w.Open("inspect");
                 Pic("11-paths");
                 await Do("n");
-                a.MoveTo(Address.Parse(now[5]));
-                pp.CheckClick(null, null);
-                Check("paths that no longer lead there go", pp.List.Items.Count > 0 && pp.List.Items.Cast<Address>().All(x => x.Resolve(S.Game) == H(5)), pp.Note.Text);
-                var best = (Address)pp.List.Items[0];
+                S.Game.Write(H(5), 4711);
+                Check("what the paths show is asked for, and checked", pp.Keep("") != null && pp.Keep("4712") != null && pp.Keep("4711") == null, pp.Note.Text);
+                Check("paths that no longer lead there go", pp.List.Items.Count > 0 && pp.List.Items.Cast<PathItem>().All(x => x.A.Resolve(S.Game) == H(5)), pp.Note.Text);
+                var best = ((PathItem)pp.List.Items[0]).A;
                 var second = H(5);
                 a.MoveTo(best);
                 await Do("n");

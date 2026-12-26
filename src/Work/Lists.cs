@@ -179,6 +179,8 @@ namespace PCEngine
             m.Items.Add(Ui.Item("A file\u2026", () => { var d = new Microsoft.Win32.SaveFileDialog { FileName = S.Game.Name + " bytes.bin", Filter = "Bytes|*.bin|Every file|*.*" }; if (d.ShowDialog(W) != true) return; try { System.IO.File.WriteAllBytes(d.FileName, get()); W.Say("Saved."); } catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { W.Say("It couldn't be saved: " + e.Message); } }));
             return m;
         }
+        /// <summary>Shows the bytes that stand there.</summary>
+        public static MenuItem Memory(long at) => Do("Show in Memory", "", () => { W.Open("hex"); S.Go(at); }, at != 0);
         public static List<Control> Address(long at, bool code)
         {
             var o = new List<Control> { Do("Go here", "Enter", () => S.Go(at)), Do("Show references", "@refs", () => { W.Open("refs"); S.Go(at); }), Do(S.Named(at) == null ? "Name\u2026" : "Rename\u2026", "@name", () => W.AskName(at)), Do("Comment\u2026", "@comment", () => W.AskComment(at)), Do(S.Marked(at) ? "Remove the bookmark" : "Bookmark", "@bookmark", () => S.Mark(at)), new Separator() };
@@ -190,6 +192,7 @@ namespace PCEngine
                 o.Add(Do("What reads or writes this?", "", () => W.Watch(at, 4, PCEngine.Watch.Access)));
                 o.Add(Do("Keep this value", "", () => S.Keep(at, Kind.Int32)));
             }
+            o.Add(Memory(at));
             o.Add(new Separator());
             o.Add(Do("Copy address", "", () => Clipboard.SetText(at.ToString("X"))));
             if (S.ModuleAt(at) != null)

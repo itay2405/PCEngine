@@ -32,7 +32,7 @@ Rifle
 ## Hints
 
 1. A search for paths looks through all pointers of the game. In this small one it takes a second, in a big one minutes.
-2. Shorter paths are better: fewer steps that could change. That is why the first is the best guess.
+2. Shorter paths are better: fewer steps that could change. That is why the first is the best guess. If it leads somewhere wrong after N, take one beside which the right number stands.
 3. Right-click *Ammo* in *Values*, *Find pointer paths*. In *Pointer paths*, double-click the first line, so that the kept value uses it. Press N in the game.
 
 ## What happened

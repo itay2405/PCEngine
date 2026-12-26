@@ -47,8 +47,8 @@ In [Values](pce:values) such a path is written with arrows: `Workshop64.exe+5348
 ## Hints
 
 1. A lonely number like 73 is found often. Search it, press M, and look which places are now 0: the game clears the old coin.
-2. *Find pointer paths* needs the coin that is valid now. Press M afterwards, and in [Pointer paths](pce:paths) keep the ones that still lead to the number that is shown.
-3. Search the number, keep the place, right-click it, *Find pointer paths*, use the shortest path that begins with *Workshop64.exe*. Type 1000 in *Values* and close the lock. Then M, M, M, with a second between them.
+2. *Find pointer paths* needs the coin that is valid now. Beside each path in [Pointer paths](pce:paths) stands what it leads to. Press M, and look which ones show the new number: those are real, the others were luck.
+3. Search the number, right-click it, *Keep this value*. Right-click that in *Values*, *Find pointer paths*. Press M, then *Keep the ones that still work* and type what the coin is worth now. Double-click the first that is left. Type 1000 in *Values* and close the lock. Then M, M, M, with a second between them.
 
 ## What happened
 

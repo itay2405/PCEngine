@@ -63,7 +63,7 @@ namespace PCEngine
             Tell(nameof(Hint));
             s.Save();
         }
-        string Show(byte[] b)
+        internal string Show(byte[] b)
         {
             if (code != null)
                 return code.Show(BitConverter.ToInt32(b));
@@ -526,9 +526,12 @@ namespace PCEngine
             }
             if (kind is Kind.Text or Kind.Bytes)
             {
+                bool wide = kind == Kind.Text && Game.TryRead(at, length, out var there) && Values.Wide(there);
+                if (wide)
+                    b = System.Text.Encoding.Unicode.GetBytes(text.Trim());
                 if (b.Length > length)
                 {
-                    Say($"Only {length} bytes fit here.");
+                    Say(kind == Kind.Text ? $"Only {(wide ? length / 2 : length)} letters fit here." : $"Only {length} bytes fit here.");
                     return false;
                 }
                 if (kind == Kind.Text)

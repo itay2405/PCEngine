@@ -41,13 +41,17 @@ namespace PCEngine
             m.Click += (s, e) => a();
             return m;
         }
+        /// <summary>Whoever only wants to read a menu sets this: it is made and kept here, but not opened.</summary>
+        internal static bool OnlyMade;
+        internal static ContextMenu Made;
         /// <summary>Opens a menu for a row the user right-clicked or asked for with the keyboard.</summary>
         public static void Menu(FrameworkElement at, IEnumerable<Control> items)
         {
             var m = new ContextMenu { PlacementTarget = at };
             foreach (var i in items)
                 m.Items.Add(i);
-            m.IsOpen = true;
+            Made = m;
+            m.IsOpen = !OnlyMade;
         }
     }
 

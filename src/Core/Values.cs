@@ -35,6 +35,20 @@ namespace PCEngine
 
         /// <summary>For narrow columns.</summary>
         public static string Short(Kind k) => Name(k).Replace("-byte number", k == Kind.Byte ? " byte" : " bytes");
+        /// <summary>Whether a text takes two bytes a letter: then every second byte is small (0 for English), and in the other way of writing none is.</summary>
+        // shortcut: Chinese, Japanese and Korean letters look like the other way, until a value remembers how it was found
+        public static bool Wide(ReadOnlySpan<byte> b)
+        {
+            bool any = false;
+            for (int i = 0; i + 1 < b.Length; i += 2)
+            {
+                if (b[i + 1] >= 0x20)
+                    return false;
+                any |= b[i] != 0;
+            }
+            return any && b.Length >= 2 && b.Length % 2 == 0;
+        }
+
         public static string Show(Kind k, ReadOnlySpan<byte> b) => k switch
         {
             Kind.Byte => b[0].ToString(C),
@@ -44,7 +58,7 @@ namespace PCEngine
             Kind.Float => Real(BitConverter.ToSingle(b)),
             Kind.Double => Real(BitConverter.ToDouble(b)),
             Kind.Pointer => (b.Length == 8 ? BitConverter.ToInt64(b) : BitConverter.ToUInt32(b)).ToString("X"),
-            Kind.Text => Encoding.UTF8.GetString(b).TrimEnd('\0'),
+            Kind.Text => (Wide(b) ? Encoding.Unicode : Encoding.UTF8).GetString(b).TrimEnd('\0'),
             _ => string.Join(" ", b.ToArray().Select(x => x.ToString("X2")))
         };
 

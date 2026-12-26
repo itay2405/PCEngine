@@ -32,7 +32,7 @@ This question, *what writes this?*, is the door between numbers and code. Everyt
 
 1. The water goes down all the time. An unknown search with *Went down* finds it quickly, and Space fills it up again: *Went up*.
 2. In *Access* there may be more than one: some only correct the number when it is above 100 or below 0. The one that counts up all the time is the leak.
-3. Click the instruction with the highest count, *Go to* its code, and press Delete on the line that writes the water: it is then replaced by "do nothing". Press Space once to fill the tank.
+3. Double-click the instruction with the highest count: *Code* shows it. Press Delete on the line that writes the water: it is then replaced by "do nothing". Press Space once to fill the tank.
 
 ## What happened
 

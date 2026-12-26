@@ -28,7 +28,7 @@ Your health: 100 100! 100! 100! 100 100!
 
 1. Click into the game before you press an arrow, or the arrow goes to PCEngine.
 2. *Didn't change* throws out clocks and counters, which are most of what is left after two rounds.
-3. New search, *Position or height*, *Start*. Right arrow twice, *Went up*. Left arrow twice, *Went down*. Wait, *Didn't change*. Repeat until fewer than ten are left, then keep the one near 120 that goes along.
+3. New search, *Position or height*, *Search*. Right arrow twice, choose *Went up*, *Narrow*. Left arrow twice, *Went down*, *Narrow*. Wait, *Didn't change*, *Narrow*. Repeat until fewer than ten are left, then keep the one near 120 that goes along.
 
 ## What happened
 

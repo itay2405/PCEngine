@@ -250,6 +250,8 @@ namespace PCEngine
 
         public async Task Run()
         {
+            if (Kind == Kind.Auto && Sc.Started != true && Match == Match.Exact && A.Text.Any(char.IsLetter) && !A.Text.Trim().StartsWith("0x", StringComparison.OrdinalIgnoreCase) && !double.TryParse(A.Text, System.Globalization.CultureInfo.InvariantCulture, out _))
+                KindBox.SelectedIndex = Enumerable.Range(0, KindBox.Items.Count).First(i => ((Choice<Kind>)KindBox.Items[i]).V == Kind.Text); // a word can only be meant as text
             var sc = Sc;
             var game = S.Game;
             var (k, m, a, b) = (Kind, Match, A.Text, B.Text);
@@ -360,6 +362,8 @@ namespace PCEngine
             Sc.Reset();
             hits.Clear();
             Lead.Text = "";
+            if (Kind == Kind.Text)
+                KindBox.SelectedIndex = 0; // the next number would be looked for as text; a word finds its way by itself
             Fill(Match.Exact);
             Refresh();
             A.Focus();
@@ -477,6 +481,6 @@ namespace PCEngine
             }
             return k;
         }
-        void Menu(HitItem h) => Ui.Menu(Hits, new Control[] { Ui.Item("Make a cheat of it", () => W.MakeOf(KeepOne(h))), Ui.Item(Hits.SelectedItems.Count > 1 ? $"Keep these {Hits.SelectedItems.Count}" : "Keep", Keep), Ui.Item("Inspect", () => W.Inspect(h.Hit.At)), new Separator(), Ui.Item("What writes this?", () => W.Watch(h.Hit.At, h.Hit.Before.Length, Watch.Write)), Ui.Item("What reads or writes this?", () => W.Watch(h.Hit.At, h.Hit.Before.Length, Watch.Access)), new Separator(), Ui.Item("Copy address", () => Clipboard.SetText(h.Hit.At.ToString("X"))) });
+        void Menu(HitItem h) => Ui.Menu(Hits, new Control[] { Ui.Item("Make a cheat of it", () => W.MakeOf(KeepOne(h))), Ui.Item(Hits.SelectedItems.Count > 1 ? $"Keep these {Hits.SelectedItems.Count}" : "Keep this value", Keep), Ui.Item("Open as an object", () => W.Inspect(h.Hit.At)), Acts.Memory(h.Hit.At), new Separator(), Ui.Item("What writes this?", () => W.Watch(h.Hit.At, h.Hit.Before.Length, Watch.Write)), Ui.Item("What reads or writes this?", () => W.Watch(h.Hit.At, h.Hit.Before.Length, Watch.Access)), new Separator(), Ui.Item("Copy address", () => Clipboard.SetText(h.Hit.At.ToString("X"))) });
     }
 }

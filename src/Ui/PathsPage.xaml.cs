@@ -11,6 +11,17 @@ using System.Windows.Input;
 
 namespace PCEngine
 {
+    /// <summary>One path, and what it leads to at the moment.</summary>
+    public class PathItem : Row
+    {
+        string now = ""; public Address A;
+        public string Now
+        {
+            get => now; set => Set(ref now, value);
+        }
+        public override string ToString() => A.ToString();
+    }
+
     public partial class PathsPage : PageBase
     {
         Kept k; List<Address> paths = new(); CancellationTokenSource stop;
@@ -42,12 +53,29 @@ namespace PCEngine
             catch (Exception e) when (e is IOException or JsonException) { Log.Write("paths: " + e.Message); }
             Fill();
             FindB.IsEnabled = true;
-            Note.Text = paths.Count > 0 ? $"{paths.Count:N0} paths from before. If the game restarted since, press Keep only the ones that still work." : "Takes a few seconds in a big game.";
+            Note.Text = paths.Count > 0 ? $"{paths.Count:N0} paths from before. If the game restarted since, press Keep the ones that still work, and type what it shows." : "Takes a few seconds in a big game.";
+            if (paths.Count == 0 && stop == null)
+                FindClick(null, null); // whoever comes here wants them
         }
         void Fill()
         {
-            List.ItemsSource = paths.Take(500).ToList();
+            List.ItemsSource = paths.Take(500).Select(a => new PathItem { A = a }).ToList();
             CheckB.IsEnabled = paths.Count > 0;
+            Look();
+        }
+        /// <summary>What a path leads to now, as the value itself would be shown; null when it leads nowhere.</summary>
+        string Now(Address a) => a.Resolve(S.Game) is var at && at != 0 && S.Game.TryRead(at, k.Length, out var b) ? k.Show(b) : null;
+        void Look()
+        {
+            if (k != null && S.Game != null && List.ItemsSource is List<PathItem> l)
+                foreach (var i in l)
+                    i.Now = Now(i.A) ?? "nowhere";
+        }
+        int beat;
+        public override void Beat()
+        {
+            if (++beat % 10 == 0 && stop == null)
+                Look();
         }
         void Save()
         {
@@ -85,34 +113,34 @@ namespace PCEngine
                 paths = l;
                 Fill();
                 Save();
-                Note.Text = l.Count == 0 ? "No path found. The value may sit deeper, or be reached in a way that isn't a plain pointer." : $"{l.Count:N0} paths, the most likely first. Some only work by luck. To tell which: restart the game, find {k.Name} again under the same name, come back here and press Keep only the ones that still work.";
+                Note.Text = l.Count == 0 ? "No path found. The value may sit deeper, or be reached in a way that isn't a plain pointer." : $"{l.Count:N0} paths, the most likely first. Some only work by luck. To tell which: load another level or restart the game, press Keep the ones that still work, and type what {k.Name} is then.";
             }
             catch (OperationCanceledException) { Note.Text = "Stopped."; }
             finally { stop = null; FindB.Content = "Find paths"; }
         }
-        public void CheckClick(object s, RoutedEventArgs e)
+        void CheckClick(object s, RoutedEventArgs e) => W.Ask($"{k.Name} in the game now", "", CheckB, new Rect(CheckB.RenderSize), Keep);
+        /// <summary>Keeps the paths that lead to what the game shows now. That is quicker than to find the value again, and after a restart just as telling. Says what is wrong, or null.</summary>
+        public string Keep(string shown)
         {
-            if (k == null || k.At == 0)
-            {
-                S.Say("This value is gone. Find it again first.");
-                return;
-            }
+            shown = shown.Trim();
+            bool number = double.TryParse(shown, System.Globalization.CultureInfo.InvariantCulture, out var want);
+            if (shown == "" || !number && k.Kind is not (Kind.Text or Kind.Bytes))
+                return "Type what the game shows now.";
+            var (lo, hi) = number ? Values.Around(shown) : default;
             int n = paths.Count;
-            var l = Paths.Keep(S.Game, paths, k.At);
+            var l = paths.Where(a => Now(a) is { } now && (now == shown || number && double.TryParse(now, System.Globalization.CultureInfo.InvariantCulture, out var v) && v >= lo && v <= hi)).ToList();
             if (l.Count == 0)
-            {
-                S.Say("None of them lead to this value, so nothing was removed. Is it the right value?");
-                return;
-            }
+                return $"None of them shows {shown}, so nothing was removed.";
             paths = l;
             Fill();
             Save();
-            Note.Text = n == l.Count ? $"All {n:N0} still work. If the game hasn't restarted since you found them, restart it and try again." : $"{l.Count:N0} of {n:N0} still work. Use the first one, or restart once more to be sure.";
+            Note.Text = n == l.Count ? $"All {n:N0} show it. If nothing has moved since you found them, load another level or restart the game, and try again." : $"{l.Count:N0} of {n:N0} still work. Use the first one, or restart once more to be sure.";
+            return null;
         }
         void Picked(object s, SelectionChangedEventArgs e) => UseB.IsEnabled = List.SelectedItem != null;
         void UseClick(object s, RoutedEventArgs e)
         {
-            if (List.SelectedItem is Address a && k != null)
+            if (List.SelectedItem is PathItem { A: var a } && k != null)
             {
                 k.MoveTo(a);
                 S.Say($"{k.Name} now follows {a} and is remembered for this game.");

@@ -419,6 +419,8 @@ namespace PCEngine
             Check("text found", s.Count >= 1);
             s.First(Kind.Bytes, Match.Exact, "57 61 ?? 64 65 6E", null, null, CancellationToken.None);
             Check("bytes with gaps found", s.Count >= 1);
+            string Said(string t, System.Text.Encoding e) => Values.Show(Kind.Text, e.GetBytes(t + "\0"));
+            Check("texts are read both ways", new[] { "Guest", "A", "\u05E9\u05DC\u05D5\u05DD", "\u041F\u0440\u0438\u0432\u0435\u0442" }.All(t => Said(t, System.Text.Encoding.Unicode) == t && Said(t, System.Text.Encoding.UTF8) == t) && !Values.Wide(new byte[8]));
         }
     }
 }
