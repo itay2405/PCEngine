@@ -101,7 +101,7 @@ The 192 cheats PCEngine doesn't offer fall into few groups: **give me this thing
 
 ## F. Learning
 
-24 lessons, each checked while you play: 15 in the practice game, 9 in AssaultCube. That checking is worth keeping: no text can do it. What is missing: levels, an order one can see, explanations deeper than a paragraph, pictures, hints in steps, questions, a search, and any lesson about engines, which is where most games are. The new plan is [COURSE.md](COURSE.md).
+50 lessons with pictures, hints, questions and a task each, which PCEngine checks in the running program; parts 1, 2, 4 and 5 are complete. What is missing: engines, which is where most games are, most of the world in three dimensions, taking whole programs apart, and one's own tools. No person who is new to this has played it yet. The plan is [COURSE.md](COURSE.md).
 
 ## G. Compared with others
 

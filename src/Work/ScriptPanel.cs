@@ -376,9 +376,16 @@ namespace PCEngine
         }
         public void Add(string name, string text, bool lua = false)
         {
-            var x = new SavedScript(S, name, text) { Lua = lua };
-            S.Scripts.Add(x);
-            S.SaveScripts();
+            var x = S.Scripts.FirstOrDefault(s => s.Text == text && s.Name.StartsWith(name));
+            if (x == null) // asked for twice, it is the same one; two of one name can't be told apart
+            {
+                var free = name;
+                for (int i = 2; S.Scripts.Any(s => s.Name == free); i++)
+                    free = $"{name} {i}";
+                x = new SavedScript(S, free, text) { Lua = lua };
+                S.Scripts.Add(x);
+                S.SaveScripts();
+            }
             list.SelectedItem = x;
             int at = text.IndexOf("// your code here");
             if (at >= 0)

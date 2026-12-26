@@ -45,7 +45,7 @@ You get a switch, a key and a count of what it did. It also says whether the che
 - **It stands nowhere?** The page says so and looks for it *hidden*: scrambled, or counted in thousandths.
 - **It moves by itself?** Hold the game still while you type.
 - **Sixty copies of it?** Test them in halves.
-- **Nothing to begin with?** Press *Open the practice game* and learn in a small game that comes along. Fifteen short missions wait under *Learn*.
+- **Nothing to begin with?** Press *Open the practice game* and learn in a small game that comes along. The course under *Learn* begins there, from your first number to your own code: [what it teaches](docs/COURSE.md).
 
 ## What it can do
 

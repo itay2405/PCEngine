@@ -45,7 +45,7 @@ So there is a simple test. Change it, and look twice: does it stay? And does the
 
 ## Hints
 
-1. The three aren't of one kind. Two are whole numbers; the bar slides, so its number has digits after the comma. *Any number* finds both.
+1. The three aren't of one kind. Two are whole numbers; the bar slides, so its number has digits after the decimal point. *Any number* finds both.
 2. Keep all three and type 5000 into the first. If it jumps back within a second, it was a copy. Go on with the next.
 3. Search the coins with *Any number*, press G, search again. Keep what is left. Type 5000 over each one until one of them stays and *Coins* in the room says 5000.
 

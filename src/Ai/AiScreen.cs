@@ -376,7 +376,7 @@ namespace PCEngine
             string Then(string said)
             {
                 Settle();
-                return said + (On(() => w.Toast.Visibility == Visibility.Visible ? w.ToastText.Text : null) is { } t ? $"\nThe window says: {t}" : "");
+                return said + On(() => w.Asker.IsOpen ? $"\nThe window asks: {w.AskTitle.Text} [{w.AskText.Text}]. do=answer text=\u2026 answers." : "") + (On(() => w.Toast.Visibility == Visibility.Visible ? w.ToastText.Text : null) is { } t ? $"\nThe window says: {t}" : "");
             }
             switch (act)
             {
@@ -419,6 +419,18 @@ namespace PCEngine
                     return Then(On(() => Screen.Pick(w, panel, a.Must("target"), a.Str("text") == "open")));
                 case "menu":
                     return Then(On(() => Screen.Menu(w, panel, a.Str("target") is { Length: > 0 } row ? row : null, a.Str("text"))));
+                case "answer":
+                    {
+                        var said = On(() =>
+                        {
+                            if (!w.Asker.IsOpen)
+                                throw new ArgumentException("The window asks nothing now.");
+                            if (a.Str("text") is { } text)
+                                w.AskText.Text = text;
+                            return w.Answer() ? "Answered." : "It was refused: " + w.AskSays.Text;
+                        });
+                        return Then(said);
+                    }
                 case "key":
                     {
                         var k = a.Must("target");
@@ -446,7 +458,7 @@ namespace PCEngine
                         return Then($"The window is {On(() => $"{w.ActualWidth:0}x{w.ActualHeight:0}")} now.");
                     }
                 default:
-                    throw new ArgumentException("do: look, check, open, go, press, type, pick, menu, key, settings or size.");
+                    throw new ArgumentException("do: look, check, open, go, press, type, pick, menu, answer, key, settings or size.");
             }
         }
     }

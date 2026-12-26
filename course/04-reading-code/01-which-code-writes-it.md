@@ -1,7 +1,7 @@
 # Which code writes it?
 
 - **Goal:** You find the one instruction that changes a number.
-- **Needs:** numbers-with-a-comma, never-run-out
+- **Needs:** decimals, never-run-out
 - **Game:** workshop
 - **Room:** leak
 - **Minutes:** 10
@@ -24,7 +24,7 @@ This question, *what writes this?*, is the door between numbers and code. Everyt
 
 ## Do
 
-1. Find the water, and keep it. It has digits after the comma, and the room rounds it.
+1. Find the water, and keep it. It has digits after the decimal point, and the room rounds it.
 2. Right-click it in [Values](pce:values) and choose *What writes this?*. [Access](pce:access) lists who writes, and how often.
 3. Turn off the instruction that takes the water away. All four machines have to go on turning: only the leak shall stop.
 

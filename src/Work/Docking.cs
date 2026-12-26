@@ -98,7 +98,7 @@ namespace PCEngine
             new("script", "Scripts", "Automate with Lua, or change the game's code with assembler", () => new ScriptPanel(), "\uE70F", "Write and learn"),
             new("console", "Console", "Run lines in the game's own script language", () => new ConsolePanel(), "\uE756", "Write and learn"),
             new("notes", "Notes", "A page to write on, kept for each game", () => new NotesPanel(), "\uE70B", "Write and learn"),
-            new("learn", "Learn", "How do I\u2026? And missions with a practice game", () => new LearnPage(), "\uE7BE", "Write and learn"),
+            new("learn", "Learn", "How do I\u2026? And the course, from zero to hero", () => new LearnPage(), "\uE7BE", "Write and learn"),
         };
         readonly Dictionary<string, PageBase> made = new(); IEnumerable<PageBase> Live => made.Values;
         /// <summary>A panel by its id, made the first time it is asked for.</summary>

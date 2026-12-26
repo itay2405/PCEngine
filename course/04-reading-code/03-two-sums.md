@@ -1,7 +1,7 @@
 # Two sums
 
-- **Goal:** You read sums in code, with whole numbers and with numbers after a comma.
-- **Needs:** moving-things, numbers-with-a-comma
+- **Goal:** You read sums in code, with whole numbers and with decimal ones.
+- **Needs:** moving-things, decimals
 - **Game:** workshop
 - **Room:** sums
 - **Minutes:** 10
@@ -10,7 +10,7 @@
 
 The four kinds of sums look like what they are:
 
-| Whole numbers | With a comma | |
+| Whole numbers | Decimal numbers | |
 |---|---|---|
 | `add eax,5` | `addss xmm0,xmm1` | plus |
 | `sub eax,5` | `subss xmm0,xmm1` | minus |
@@ -18,7 +18,7 @@ The four kinds of sums look like what they are:
 | `idiv ecx` | `divss xmm0,xmm1` | divided by |
 | `inc eax`, `dec eax` | | one more, one less |
 
-Numbers with a comma have registers of their own, `xmm0` to `xmm15`. The letters at the end say what is in them: `ss` is one float, `sd` is one double. So `movss` is a `mov` for a float, and when you see it, you know what kind of number you have.
+Decimal numbers have registers of their own, `xmm0` to `xmm15`. The letters at the end say what is in them: `ss` is one float, `sd` is one double. So `movss` is a `mov` for a float, and when you see it, you know what kind of number you have.
 
 Whole numbers may be written into the instruction itself: `sub eax,0x28` is "minus 40". For floats there is no room for that. They stand somewhere in the program, and the instruction only says where.
 

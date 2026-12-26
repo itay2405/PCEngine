@@ -64,11 +64,11 @@ static void SizesDraw() { Line("Three jars. One is a single byte, one takes two 
     Dial(0, "One byte", F("%d", jars->small_), "to the brim", jars->small_ == 255); Dial(1, "Two bytes", F("%d", jars->middle), "to the brim", jars->middle == 32767); Dial(2, "Four bytes", F("%d", jars->large), "to the brim", jars->large == 2147483647); }
 static void SizesKey(int k) { if (k == VK_SPACE) { jars->small_++; jars->middle++; jars->large = (int)((unsigned)jars->large + 1); } }
 
-// ---- floats: numbers with a comma, in two sizes ----
+// ---- floats: decimal numbers, in two sizes ----
 struct Oven { int kind; float heat; double weight; }; static Oven* oven;
 static void FloatsIn() { oven = New<Oven>(); oven->heat = 36.6f; oven->weight = 71.35; g_spots[0] = &oven->heat; g_spots[1] = &oven->weight; }
 static bool FloatsOk() { return fabsf(oven->heat - 451.5f) < .01f && fabs(oven->weight - 0.25) < .0001; }
-static void FloatsDraw() { Line("Heat and weight have digits after the comma. One is kept in four bytes, the other in eight."); Line("Bring both to what is asked. The game rounds what it shows.");
+static void FloatsDraw() { Line("Heat and weight have digits after the decimal point. One is kept in four bytes, the other in eight."); Line("Bring both to what is asked. The game rounds what it shows.");
     Dial(0, "Heat", F("%.1f", oven->heat), "should be 451.5", fabsf(oven->heat - 451.5f) < .01f); Dial(1, "Weight", F("%.2f", oven->weight), "should be 0.25", fabs(oven->weight - .25) < .0001); }
 static void FloatsKey(int k) { if (k == VK_UP) { oven->heat += .37f; oven->weight += .11; } if (k == VK_DOWN) { oven->heat -= .37f; oven->weight -= .11; } }
 
@@ -182,12 +182,12 @@ static void MovesIn() { shelf = New<Shelf>(); shelf->kind = 7; shelf->which = 1 
 static void MovesDraw() { Line("The function Fetch looks into a shelf with eight jars and comes back with one number."); Line("Read Fetch in Code, look into the shelf in Object, and say which number it brings.");
     Dial(0, "The shelf is at", At(shelf), "look there with Object", false); Asked(1, "Fetch brings"); }
 
-// ---- sums: whole numbers and numbers with a comma ----
+// ---- sums: whole numbers and decimal numbers ----
 static int pieces; static float force;
 READ int Price(int n) { return n * 25 - 40; }
 READ float Strike(float f) { return f * 1.5f + 8.f; }
 static void SumsIn() { pieces = 30 + Rnd() % 60; force = (float)(20 + Rnd() % 40 * 2); wants = Price(pieces) + (int)Strike(force); right_ = false; tries = 0; g_spots[0] = &pieces; g_spots[1] = &force; }
-static void SumsDraw() { Line("Price is a sum with whole numbers, Strike one with numbers after a comma."); Line("Read both, work them out, and type the two results added together.");
+static void SumsDraw() { Line("Price is a sum with whole numbers, Strike one with decimal numbers."); Line("Read both, work them out, and type the two results added together.");
     Dial(0, "Price of this many", F("%d", pieces), "read Price", false); Dial(1, "Strike with this force", F("%.0f", force), "read Strike", false); Asked(2, "Both together"); }
 
 // ---- door: three questions, and a jump after each ----
@@ -252,7 +252,7 @@ static bool TollOk() { return paid; }
 static void TollDraw() { Line("Everybody who crosses the bridge pays 3 coins: the game calls Pay(till, 3)."); Line("Put your own code in, so that each crossing brings five times as much: 15. The number 3 comes from outside, so change it on its way.");
     Dial(0, "In the till", F("%d", till->coins), F("%d crossings", till->visits), false); Dial(1, "The last crossing", paid ? "brought 15" : "brought 3", "should bring 15", paid); }
 
-// ---- forge: more, less, and with a comma ----
+// ---- forge: more, less, and decimals ----
 struct Anvil { int kind; float iron; int waits; int coins; }; static Anvil* anvil; static float hit_; static int wait_, coin_;
 READ void Hammer(Anvil* a, float force) { a->iron -= force; if (a->iron < 0) a->iron = 100; }
 READ void Rest(Anvil* a, int ms) { a->waits += ms; }
@@ -298,7 +298,7 @@ static const Plan plans[] = {
     { "copies", "Three that look the same", "G earn    S spend", CopiesIn, CopiesDraw, CopiesOk, CopiesKey, CopiesTick },
     { "bytes", "Four bytes", "Space one more", BytesIn, BytesDraw, BytesOk, BytesKey },
     { "sizes", "To the brim", "Space one more in each", SizesIn, SizesDraw, SizesOk, SizesKey },
-    { "floats", "After the comma", "Up, Down change both a little", FloatsIn, FloatsDraw, FloatsOk, FloatsKey },
+    { "floats", "After the decimal point", "Up, Down change both a little", FloatsIn, FloatsDraw, FloatsOk, FloatsKey },
     { "bits", "Eight answers", "S swim    W whistle", BitsIn, BitsDraw, BitsOk, BitsKey },
     { "disguise", "In disguise", "G earn a quarter    F burn fuel    T five seconds more", DisguiseIn, DisguiseDraw, DisguiseOk, DisguiseKey, DisguiseTick },
     { "text", "The sign on the door", "", TextIn, TextDraw, TextOk },

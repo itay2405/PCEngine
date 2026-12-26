@@ -183,7 +183,7 @@ namespace PCEngine
         public static IEnumerable<Control> Whole(long at)
         {
             yield return Do("Call it\u2026", "", () => Call(at));
-            yield return Do("Always answer\u2026", "", () => W.Ask($"What should {S.Short(at)} always answer? yes, no, 5, or 5.0 with a comma", "yes", W.Toast, new Rect(), v => S.Always(at, v) is { } why ? why : Done(at, " always answers " + v.Trim() + " now.")));
+            yield return Do("Always answer\u2026", "", () => W.Ask($"What should {S.Short(at)} always answer? yes, no, 5, or 5.0 as a decimal number", "yes", W.Toast, new Rect(), v => S.Always(at, v) is { } why ? why : Done(at, " always answers " + v.Trim() + " now.")));
             yield return Do("Make it do nothing", "", () => { if (S.Always(at, null) is { } why) S.Say(why); else Done(at, " does nothing now."); });
         }
         static string Done(long at, string what)

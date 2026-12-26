@@ -18,11 +18,11 @@ What you need to be able to read it:
 - `a % 7` is what is left over when you divide by 7. 17 % 7 is 3.
 - `a & 15` keeps only the lowest four bits. That is the same as `a % 16`.
 - `return` ends the function and gives an answer.
-- `(float)a2` means: take `a2` as a number with a comma.
+- `(float)a2` means: take `a2` as a decimal number.
 
 It is a **translation**, not the original. The names are invented unless the game still has them. And three things can be wrong:
 
-- The kind of number. If only four bytes are moved, nobody knows whether it was a whole number, or a colour.
+- The kind of number. If only four bytes are moved, nobody knows whether it was a whole number, a decimal one or a colour.
 - Objects. `a1->int_C` is only "something at offset C", until you give it a name.
 - Tricks of the compiler. `(uint)(x - 700) < 100` looks strange, but it is one question instead of two: is x between 700 and 799? Below 700 the result would be negative, and as a number without a sign a negative one is huge.
 
@@ -54,6 +54,6 @@ What does `if (!(a1->flags & 4)) return;` mean?
 
 The pseudocode says `a1->int_C = 1120403456`. The value looks senseless. What could it be?
 
-- [x] A number with a comma, read as a whole one → Yes: those bytes are 100.0. [Numbers in disguise](lesson:numbers-with-a-comma) had the same.
+- [x] A decimal number, read as a whole one → Yes: those bytes are 100.0. [After the decimal point](lesson:decimals) had the same.
 - [ ] A mistake in the game → The game writes it on purpose, sixty times a second.
 - [ ] An address → For one in a 64-bit game it is rather small.

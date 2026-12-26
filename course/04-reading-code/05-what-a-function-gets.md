@@ -8,7 +8,7 @@
 
 ## Why
 
-A **function** is a piece of code with a job: hurt somebody, open a door, give an item. Others **call** it, and hand it what it needs: whom, how much, from where. At the end, `ret` goes back to where it was called, and the answer lies in `rax`, or in `xmm0` if it has a comma.
+A **function** is a piece of code with a job: hurt somebody, open a door, give an item. Others **call** it, and hand it what it needs: whom, how much, from where. At the end, `ret` goes back to where it was called, and the answer lies in `rax`, or in `xmm0` if it is a decimal number.
 
 In which box lies what? In 64-bit Windows everybody keeps to the same rule:
 
@@ -19,14 +19,14 @@ rdx | second |
 r8 | third | 
 r9 | fourth | 
 stack | all others | from rsp+28
-xmm0..3 | with a comma | instead, by their place
+xmm0..3 | decimals | instead, by their place
 What it gives back
 rax | the answer | 
-xmm0 | with a comma | 
+xmm0 | a decimal | 
 = Learn the first row by heart: rcx, rdx, r8, r9.
 ```
 
-If the third value has a comma, it lies in `xmm2`, and `r8` stays empty.
+If the third value is a decimal number, it lies in `xmm2`, and `r8` stays empty.
 
 In functions that belong to an object, `rcx` is that object: whoever is hurt, whoever gets something. So that is where you look first.
 
@@ -54,11 +54,11 @@ It is one of the most useful moves of all. Whoever calls `Give` with number 28 i
 
 ## Question
 
-`Heal(player, amount)` in a 64-bit game, and the amount has a comma. Where does it lie?
+`Heal(player, amount)` in a 64-bit game, and the amount is a decimal number. Where does it lie?
 
 - [ ] rdx → There it would lie as a whole number.
-- [x] xmm1 → Yes. It is the second, and has a comma.
-- [ ] xmm0 → That would be the first. The place counts, not how many with a comma there are.
+- [x] xmm1 → Yes. It is the second, and a decimal.
+- [ ] xmm0 → That would be the first. The place counts, not how many decimals there are.
 
 While the game stands still at a breakpoint, it doesn't react to the mouse. What is wrong?
 

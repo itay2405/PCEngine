@@ -1,6 +1,6 @@
-# After the comma
+# After the decimal point
 
-- **Goal:** You recognise numbers with digits after the comma, and search for them the right way.
+- **Goal:** You recognise numbers with digits after the decimal point, and search for them the right way.
 - **Needs:** bytes-and-hex
 - **Game:** workshop
 - **Room:** floats

@@ -28,12 +28,12 @@ That is all that *Always answer…* does. For a number it is `mov eax,number`, a
 ## Hints
 
 1. *Pseudocode* and *Functions* have the same choice in their menus.
-2. *Always answer…* takes `yes`, `no`, a whole number like 5, or one with a comma like 5.0.
+2. *Always answer…* takes `yes`, `no`, a whole number like 5, or a decimal one like 5.0.
 3. *Functions*, type MayEnter, right-click it, *Always answer…*, type yes, Enter.
 
 ## What happened
 
-Six bytes, and every guest comes in. *Changes* at the top of PCEngine lists what is different from the original, and puts it back with a click. And PCEngine adds one instruction that counts, so that you can see whether the function is ever asked.
+Three bytes, and every guest comes in. *Changes* at the top of PCEngine lists what is different from the original, and puts it back with a click. And PCEngine adds one instruction that counts, so that you can see whether the function is ever asked.
 
 It fails when the function does more than answer. A `BuyItem` that answers "did it work?" also takes the money and puts the thing in your bag. If you replace it by "yes", the game believes that you bought it, and you have nothing. So always read first.
 

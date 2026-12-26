@@ -557,7 +557,13 @@ namespace PCEngine
                 PutBack(old);
             var x = new Patch(Game, at, now);
             x.Apply();
-            Changes.Add(new Change { At = at, Length = now.Length, Name = name, Patch = x, Place = Shapes.Place(at) ?? at.ToString("X") });
+            var c = new Change { At = at, Length = now.Length, Name = name, Patch = x, Place = Shapes.Place(at) ?? at.ToString("X") };
+            Changes.Add(c);
+            undo.Push(new(at, null, null)
+            {
+                Code = c
+            });
+            redo.Clear();
         }
         public void PutBack(Change c)
         {
@@ -632,7 +638,7 @@ namespace PCEngine
             }
             return null;
         }
-        /// <summary>The same for a function nobody told anything about: what it answers follows from what is typed. 5 is a whole number, 5.0 has a comma, yes is yes.</summary>
+        /// <summary>The same for a function nobody told anything about: what it answers follows from what is typed. 5 is a whole number, 5.0 is a decimal number, yes is yes.</summary>
         public string Always(long at, string value)
         {
             value = value?.Trim();

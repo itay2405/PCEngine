@@ -1,7 +1,7 @@
 # In disguise
 
 - **Goal:** You find numbers that aren't kept the way they are shown.
-- **Needs:** numbers-with-a-comma, find-where-you-stand
+- **Needs:** decimals, find-where-you-stand
 - **Game:** workshop
 - **Room:** disguise
 - **Minutes:** 12
@@ -22,7 +22,7 @@ time | when it ends | 81342770
 = The same three things, as you see them and as they are kept.
 ```
 
-**Multiplied.** Money in cents, speed in thousandths. Whole numbers are exact, so many games avoid commas and count in smaller pieces. Look for ten, a hundred or a thousand times as much.
+**Multiplied.** Money in cents, speed in thousandths. Whole numbers are exact, so many games avoid decimals and count in smaller pieces. Look for ten, a hundred or a thousand times as much.
 
 **From 0 to 1.** Bars, volume, chances and percent are nearly always a float between 0 and 1. For 42 % look for something between 0.41 and 0.43.
 

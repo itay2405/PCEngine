@@ -199,8 +199,8 @@ namespace PCEngine
             C("speed.normal", play, "Game speed: normal", "Ctrl+Alt+Home", () => Tell(S.SetSpeed(1)), typing: true, game: true);
             C("bookmark", "Address", "Bookmark this address, or take it off", "Ctrl+B", () => S.Mark(S.Cursor));
             C("bookmark.next", "Address", "Go to the next bookmark", "Ctrl+Shift+B", () => S.NextMark());
-            C("undo", "Values", "Take back the last value written", "Ctrl+Z", () => Say(S.Undo()));
-            C("redo", "Values", "Write it again", "Ctrl+Y", () => Say(S.Undo(true)));
+            C("undo", "Values", "Take back the last change", "Ctrl+Z", () => { Say(S.Undo()); ShowChanges(); });
+            C("redo", "Values", "Make it again", "Ctrl+Y", () => { Say(S.Undo(true)); ShowChanges(); });
             C("keep.hit", "Values", "Keep the chosen result", "K", () => Panel<SearchPage>("search").Keep(), "search");
             C("keep.field", "Values", "Keep the chosen field", "K", () => Panel<InspectPage>("inspect").KeepClick(null, null), "inspect");
             C("group", "Values", "New heading", "Ctrl+G", () => Panel<ValuesPanel>("values").NewGroup(), "values");

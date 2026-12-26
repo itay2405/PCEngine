@@ -1,6 +1,6 @@
 # More and less
 
-- **Goal:** You double, halve and multiply, with whole numbers and with a comma.
+- **Goal:** You double, halve and multiply, whole numbers and decimal ones.
 - **Needs:** your-own-code-in-between, two-sums
 - **Game:** workshop
 - **Room:** forge
@@ -10,7 +10,7 @@
 
 With a hook you can make a number bigger or smaller on its way. These lines are nearly all you need:
 
-| You want | Whole number in edx | With a comma in xmm1 |
+| You want | Whole number in edx | Decimal number in xmm1 |
 |---|---|---|
 | twice as much | `add edx,edx` | `addss xmm1,xmm1` |
 | five times as much | `imul edx,edx,5` | `mulss xmm1,[five]` |
@@ -20,7 +20,7 @@ With a hook you can make a number bigger or smaller on its way. These lines are 
 
 Remember that numbers in a script are hex: `mov edx,64` is 100. If you want to write ordinary ones, put a `#` in front: `#100`.
 
-A comma number can't stand in the instruction itself. You put it behind your code, and give the place a name:
+A decimal number can't stand in the instruction itself. You put it behind your code, and give the place a name:
 
 ```asm
 mulss xmm1,[five]

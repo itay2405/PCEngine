@@ -2,8 +2,13 @@
 
 ## Next
 
-- **A real course.** *Learn* has lessons now instead of a list of missions: what a thing is in plain words, pictures that move, a task in a running game that PCEngine ticks off by itself, three hints up to the answer, what happened and when it fails, and questions. Lessons can be searched, marked, skipped, and take your notes. Parts 1 and 2 are complete, others have begun. What you had done stays done.
+- **A real course.** *Learn* has lessons now instead of a list of missions: what a thing is in plain words, pictures that move, a task in a running game that PCEngine ticks off by itself, three hints up to the answer, what happened and when it fails, and questions. Lessons can be searched, marked, skipped, and take your notes. Parts 1, 2, 4 and 5 are complete: the first cheats, how a game keeps things, reading code, changing code. Others have begun. What you had done stays done.
 - **The workshop**: a second practice program with a room for each idea, from four bytes to a save file that notices changes. Every room judges itself.
+- **Call any function**, also where the game has no names: right-click it, *Call it…*. PCEngine reads from its code what it takes and gives, and runs it on the thread of the game's window. *Always answer…* and *Make it do nothing* are there for every function, too.
+- **Ctrl+Z takes back changed code**, not only values.
+- **Pointer paths** start by themselves and show what each path leads to now.
+- A word typed into the search finds text without choosing *Text* first, and a two-byte text can be changed without spoiling it.
+- *Write a script that hooks this*, asked twice, opens the same script instead of a second one of the same name.
 - **A layout for learning** (Ctrl+5): the lesson, with everything it needs beside it.
 - **Check it: a cheat says whether it works.** In *Cheats*, point at a cheat and press *Check it*: PCEngine switches it on, watches whether the game comes by, switches it off and looks whether everything went back. A sign beside the cheat keeps the answer: Works, In use, Set, Waiting for the game, Only a copy. While a cheat is on, the sign follows what it does. For AIs: `cheats do=prove`.
 - **Switching off puts more back.** A number the game never changes itself, like a price or an enemy's health in its data, stayed changed when a cheat that held or limited it was switched off. It goes back now.

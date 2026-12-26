@@ -156,7 +156,11 @@ namespace PCEngine
 
         // ---- taking back what was written ----
 
-        sealed record Wrote(long At, byte[] Was, byte[] Now, Wrote Too = null); readonly Stack<Wrote> undo = new(), redo = new(); public bool CanUndo => undo.Count > 0; public bool CanRedo => redo.Count > 0;
+        sealed record Wrote(long At, byte[] Was, byte[] Now, Wrote Too = null)
+        {
+            public Change Code; // changed code, which has its own way back
+        }
+        readonly Stack<Wrote> undo = new(), redo = new(); public bool CanUndo => undo.Count > 0; public bool CanRedo => redo.Count > 0;
         /// <summary>Writes something the user chose, so that it can be taken back.</summary>
         public void Put(long at, byte[] b)
         {
@@ -188,9 +192,26 @@ namespace PCEngine
         public string Undo(bool again = false)
         {
             var from = again ? redo : undo;
+            // code that was put back by hand meanwhile, or changed again
+            while (from.TryPeek(out var old) && old.Code is { } gone && (again ? Changes.Any(c => c.At < gone.At + gone.Length && gone.At < c.At + c.Length) : !Changes.Contains(gone)))
+                from.Pop();
             if (Game == null || from.Count == 0)
                 return again ? "There is nothing to do again." : "There is nothing to take back.";
             var w = from.Pop();
+            if (w.Code is { } code)
+            {
+                if (!again)
+                    PutBack(code);
+                else
+                    try
+                    {
+                        code.Patch.Apply();
+                        Changes.Add(code);
+                    }
+                    catch (BadAddress e) { return e.Message; }
+                (again ? undo : redo).Push(w);
+                return again ? $"Changed again: {code.Name}." : $"The code is as it was before the change: {code.Name}.";
+            }
             var b = again ? w.Now : w.Was;
             try
             {

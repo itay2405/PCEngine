@@ -48,7 +48,7 @@ Rules: a lesson takes 5 to 15 minutes. The practice game is only for first steps
 
 For anybody. Practice game and AssaultCube. *Afterwards you can make a cheat for a number you see.*
 
-- [x] Find a number and change it; find one you can't see; numbers with a comma
+- [x] Find a number and change it; find one you can't see; decimal numbers
 - [x] Keep it: a kept value, never below
 - [x] Find it again after a restart: ways
 - [x] *Make a cheat* from the number to a switch
@@ -60,7 +60,7 @@ For anybody. Practice game and AssaultCube. *Afterwards you can make a cheat for
 
 *Afterwards you can look at bytes and say what they are.*
 
-- [x] Whole numbers, commas, bytes; hex
+- [x] Whole numbers, decimals, bytes; hex
 - [x] Objects: numbers that belong together
 - [x] Yes and no: switches and single bits
 - [x] Numbers in disguise: fixed point, ×1000, percent, seconds left or a point in time
@@ -92,13 +92,13 @@ One chapter for each engine, in a free game where there is one. *Afterwards you 
 *Afterwards you know what the instructions around a number do.*
 
 - [x] Which code writes it?
-- [ ] Registers and moving things: `mov`, `lea`
-- [ ] Counting: `add`, `sub`, `inc`; numbers with a comma: `movss`, `addss`, `mulss`
-- [ ] Deciding: `cmp`, `test`, jumps
-- [ ] Functions: call, return, where the arguments are, in 32 and 64 bit
-- [ ] The stack, with a picture that moves
-- [ ] Stop, step, look: the debugger on a running game
-- [ ] From assembler to pseudocode, and where pseudocode lies
+- [x] Registers and moving things: `mov`, `lea`
+- [x] Counting: `add`, `sub`, `inc`; decimal numbers: `movss`, `addss`, `mulss`
+- [x] Deciding: `cmp`, `test`, jumps
+- [x] Functions: call, return, where the arguments are, in 32 and 64 bit
+- [x] The stack, with a picture that moves
+- [x] Stop, step, look: the debugger on a running game
+- [x] From assembler to pseudocode, and where pseudocode lies
 - [x] Finding a function by a text, by what it calls, by what happens in the game
 
 ## Part 5: Changing code
@@ -106,13 +106,13 @@ One chapter for each engine, in a free game where there is one. *Afterwards you 
 *Afterwards you write cheats that treat you and your enemies differently.*
 
 - [x] Do nothing: skip a loss
-- [ ] Always answer yes
+- [x] Always answer yes
 - [x] You, not them
-- [ ] Your own code in between: room, jump, back
-- [ ] Twice the damage, half the wait, five times the gold
-- [ ] Calling the game's own functions, and why the right thread matters
-- [ ] Give me this thing: items by name
-- [ ] Putting everything back, also after a crash
+- [x] Your own code in between: room, jump, back
+- [x] Twice the damage, half the wait, five times the gold
+- [x] Calling the game's own functions, and why the right thread matters
+- [x] Give me this thing: items by name
+- [x] Putting everything back, also after a crash
 
 ## Part 6: The world
 
@@ -214,8 +214,8 @@ The same ideas where games are built differently. Each stands alone. *Afterwards
 
 | Subject | Part |
 |---|---|
-| Searching: exact, unknown, commas, texts; copies; tables of cheats | 1, 2 |
-| Hex and binary, whole numbers and commas, texts, structures, memory of a program | 2 |
+| Searching: exact, unknown, decimals, texts; copies; tables of cheats | 1, 2 |
+| Hex and binary, whole numbers and decimals, texts, structures, memory of a program | 2 |
 | Pointers, chains, pointer search, lists, dictionaries | 1, 2 |
 | Position, speed, view angles | 6 |
 | Assembler, calls and conventions, stack, floating point registers | 4 |

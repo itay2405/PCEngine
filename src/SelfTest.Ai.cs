@@ -272,6 +272,14 @@ namespace PCEngine
                         Is("and undone", Do("patch", "do=undo", "at=HurtEntity"), "1 put back");
                         Play("h5");
                         Check("and works again", now[2] != before, now[2]);
+                        Do("patch", "at=HurtEntity", "code=ret");
+                        Is("the last change is taken back, code as well", Do("values", "do=undo"), "code is as it was");
+                        Is("and is really gone", Do("patch", "do=undo", "at=HurtEntity"), "0 put back|[Nn]othing");
+                        Is("made again", Do("values", "do=redo"), "Changed again");
+                        Is("and put back by hand", Do("patch", "do=undo", "at=HurtEntity"), "1 put back");
+                        Is("is not taken back twice", Do("values", "do=undo"), "^(?!.*code is as it was)");
+                        Do("values", "do=redo"); // that was an older value
+                        Play("h0");
                         Wrong("bad assembler is told", ".", "patch", "at=HurtEntity", "code=jump over");
                         // a change of code kept as a cheat, and a game with facts of its own in a file
                         Is("a change made", Do("patch", "at=HurtEntity", "code=ret"), "ret");
