@@ -6,6 +6,28 @@ From somebody who never opened a memory editor to somebody who takes apart a gam
 
 From work, not from another course. PMod's 90 trainers were read, and everything one has to know to write each of them by hand was put in the order in which one thing needs the other. A topic no cheat needs isn't here. Explanations are written from scratch; facts come from the makers' own documents: Microsoft (Windows, .NET), Intel (instructions), Unity, Epic, Godot, Lua, and the source of open games.
 
+The plan was then held against what others teach, to see which subjects were missing. Nothing is copied: no text, no order, no pictures. Where a lesson owes an idea to one of these, it says so and links there.
+
+| Learned from | What it is | Terms |
+|---|---|---|
+| [Game Hacking Academy](https://gamehacking.academy) | a free book: from a first number to one's own debugger, in open games | CC BY-NC 4.0, its code Apache 2.0 |
+| [Reverse Engineering for Beginners](https://beginners.re), Dennis Yurichev | how compilers turn C into instructions, by hundreds of small examples | CC BY-SA 4.0 |
+| [x86 Disassembly](https://en.wikibooks.org/wiki/X86_Disassembly) | calling conventions, stack frames, structures | CC BY-SA |
+
+Good, and only linked to, because their terms or their form allow no more: OpenSecurityTraining2, Nick Cano's book *Game Hacking*, and videos on public channels.
+
+## The bar
+
+It has to be as good as a course people pay for, and it stands beside a professional tool. Whoever finishes it can open a game nobody has written about and make a cheat that lasts, and can say why it works. That means:
+
+- **Clear.** One new idea in a lesson. A word is explained before it is used. Somebody who has never programmed reads it once and can do the task.
+- **Complete.** Every subject one needs is taught here, not "look it up". The table at the end says where.
+- **Real.** After the first steps everything happens in real games, and the check looks at the game, not at the click.
+- **Seen.** Whatever moves or lies somewhere is drawn: bytes, pointers, the stack, a list, the camera.
+- **Honest.** A lesson says when a method fails and what to do then.
+
+A lesson is finished when: it has every part below · its check has a test, for the right way and for a wrong one · all three hints were followed word by word and lead to the end · somebody who didn't write it played it · its pictures work in every theme.
+
 ## What a lesson is
 
 | Part | |
@@ -48,6 +70,7 @@ For anybody. Practice game and AssaultCube. *Afterwards you can make a cheat for
 - [ ] Lists that grow, dictionaries, and why their places move
 - [ ] Hidden numbers: scrambled, doubled, checked. Letting the game itself write them
 - [ ] The memory of a program: files, heap, stack, what may be written
+- [ ] Numbers in files: settings and saves, finding yours by comparing two, and the checksum that refuses an edited one
 
 ## Part 3: Games that tell you their names
 
@@ -99,9 +122,13 @@ One chapter for each engine, in a free game where there is one. *Afterwards you 
 - [x] The camera: from the world to the screen
 - [ ] Go there: teleport, saved places, flying
 - [ ] Marks over the game: names, boxes, distance
-- [ ] The angle to a point: turning towards a bot
+- [ ] The angle to a point: turning towards a bot, smoothly, and only when nothing is in between
+- [ ] A radar: everybody around you on a small map
+- [ ] Recoil and spread: two different things
 - [ ] Physics: speed, gravity, jumping
 - [ ] Time: slower, paused, one picture at a time
+- [ ] Seen from above: fog, maps and what the other side owns, in a strategy game against the computer
+- [ ] How a picture is made: what the game hands to the graphics card, and why something can be drawn through a wall
 
 ## Part 7: Taking a program apart
 
@@ -112,6 +139,8 @@ One chapter for each engine, in a free game where there is one. *Afterwards you 
 - [ ] Working out a structure, field by field; comparing two objects
 - [ ] C++: classes, inheritance, tables of functions, the names that stay
 - [ ] Library code: knowing what not to read
+- [ ] C++'s own lists, texts and maps in memory, and how to recognise each
+- [ ] Files whose code looks like noise: what packing is, and why the running game shows more than its file
 - [ ] A calculation from beginning to end: damage in a real game
 - [ ] Compilers: why the code looks odd
 - [ ] Two versions of one game: what did the update do?
@@ -124,24 +153,88 @@ One chapter for each engine, in a free game where there is one. *Afterwards you 
 - [ ] Good and bad signatures; what survives an update
 - [ ] Lua: conditions, keys, several things at once
 - [ ] Trying it properly: before, during, after, with and without
+- [ ] Repairing a cheat an update broke
+- [ ] A script that plays: look, decide, act. A helper for a strategy or farming game, alone
 - [ ] Your own trainer
 - [ ] Handing it in to PMod
 
-## Part 9: The other side
+## Part 9: Without PCEngine
 
-How games defend themselves, seen from the defender. *Afterwards you know what an anti-cheat does, and why PCEngine keeps out of those games.* Nothing here is about getting around one.
+What PCEngine did for you all along, built by hand. For those who want to write tools of their own. *Afterwards nothing in PCEngine is magic.*
+
+- [ ] Just enough C# and C++: values, pointers, structures
+- [ ] A program that reads and writes a number in another one
+- [ ] A small scanner; a small finder of signatures
+- [ ] Code inside the game: a library that is loaded, and how it leaves again
+- [ ] Hooks: at a function's start, in a table of functions, in the import table, by a breakpoint. When to take which
+- [ ] Your own marks over a game
+- [ ] A small debugger: attach, stop, look, go on
+- [ ] Mod loaders for Unity and Unreal: when a mod is the better cheat
+- [ ] What a game says to its server, watched between two programs on your own computer
+
+## Part 10: The other side
+
+How games defend themselves, learned the way locks are learned: on locks made for it. The practice game has a **guard**, a small anti-cheat of our own in layers, with its source beside it. Each lesson shows one layer from the inside, lets you get past it, and then asks how the defender would answer. After that come programs others wrote to be broken. *Afterwards you know what a protection can and can't do.*
 
 - [ ] Why cheating online harms people, and what happens to those who do
 - [ ] A server that decides: why some numbers can't be changed at all
-- [ ] Checks inside a game: doubled numbers, checksums. Write one for the practice game, then see it notice you
-- [ ] What anti-cheats look at: open handles, foreign code, drivers
-- [ ] Programs that notice a debugger, in the practice program
+- [ ] The guard, first layer: doubled and scrambled numbers. Who writes the copy?
+- [ ] Second: checksums over its own code. Find what reads the code, and what it does with the answer
+- [ ] Third: it notices a debugger. The flags Windows keeps, and who asks for them
+- [ ] Fourth: time. Why stopping gives you away
+- [ ] Fifth: foreign code. What a list of loaded files shows, and what it doesn't
+- [ ] All layers at once, and one that watches the others
+- [ ] Now defend: change the guard's source so that your own cheat is noticed
+- [ ] Programs made to be broken: open crackmes, by yourself
+- [ ] What today's anti-cheats look at, and why PCEngine keeps out of the games that have one
 
-## Part 10: Your own research
+The guard and such programs are the only targets. There is nothing here against the protection of a real game, old or new: what works on an old version is often still in use somewhere, and other people play there.
+
+## Part 11: Your own research
 
 - [ ] Any game you have, with checks that know nothing about it
 - [ ] An engine nobody has written a reader for: finding out how it keeps its names
 - [ ] Writing down what you found so that others can use it
+
+## Part 12: Other worlds
+
+The same ideas where games are built differently. Each stands alone. *Afterwards a strange kind of game doesn't stop you.*
+
+- [ ] Games in the browser: reading and changing their JavaScript, functions of your own around theirs
+- [ ] WebAssembly: memory in one block, and searching it
+- [ ] Java games: classes with names, and an agent that changes them
+- [ ] Old games: fixed addresses, no names, 16 and 32 bit, reading them as history
+- [ ] Emulators: a console's memory inside another program's
+- [ ] Python and Frida: quick experiments from outside
+- [ ] Linux and Steam Deck: Windows games under Proton, and what is different
+- [ ] Phones: how an Android game is packed, seen in an emulator with a game of your own
+- [ ] Where to go from here: security, analysing malware, protections that translate code, finding errors in programs. What each is, and the best free courses for it
+
+## Where each subject is taught
+
+| Subject | Part |
+|---|---|
+| Searching: exact, unknown, commas, texts; copies; tables of cheats | 1, 2 |
+| Hex and binary, whole numbers and commas, texts, structures, memory of a program | 2 |
+| Pointers, chains, pointer search, lists, dictionaries | 1, 2 |
+| Position, speed, view angles | 6 |
+| Assembler, calls and conventions, stack, floating point registers | 4 |
+| Debugger, breakpoints of every kind, traces | 4, 7, 9 |
+| Injected code, endless health, one-hit kills, multipliers, shared code | 5 |
+| Working out classes, C++ tables of functions and type names, containers | 7 |
+| Reading a program at rest: file format, graph, pseudocode, comparing versions | 7 |
+| Signatures, repairing after updates | 8 |
+| Unity (Mono and IL2CPP), Unreal, Godot, .NET, Lua, JavaScript | 3 |
+| Camera, world to screen, marks, radar, turning to a point, visibility, recoil | 6 |
+| Drawing, hooks into the graphics | 6, 9 |
+| Own programs: from outside, from inside, loaders, hooks, overlay, scanner, debugger | 9 |
+| Saves and data files, checksums | 2, 7 |
+| Scripts that play, input, macros | 8 |
+| Networks: what is sent, who decides | 9, 10 |
+| Protections: scrambling, checksums, debugger checks, timing, packing | 2, 7, 10 |
+| Browser, Java, old games, consoles, phones, Linux, Python | 12 |
+
+Not taught: getting past the protection of a real game, hiding from it, cheats against other people, selling cheats.
 
 ## Building order
 

@@ -1,0 +1,17 @@
+# Slime Rancher (Unity, Mono). A new game is begun; a script gets hurt, earns and spends
+game SlimeRancher
+folder Slime Rancher
+exe SlimeRancher.exe
+steam 433340
+saves %USERPROFILE%/AppData/LocalLow/Monomi Park
+registry HKCU\Software\Monomi Park\Slime Rancher
+wait 25
+start objects('AutoSaveDirector')[1]:LoadNewGame('pcetest', 1, 0, nil)
+settle 25
+play local s = objects('PlayerState')[1]
+play every(300, function() s:Damage(2, nil) s:AddCurrency(5, 0) s:SpendCurrency(2, false) s:SpendEnergy(3) end)
+find health
+find energy
+find money
+find currency
+find speed

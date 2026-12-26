@@ -1,0 +1,19 @@
+# Megabonk (Unity, IL2CPP). A run is started, and a script plays: hits, gold, experience
+game Megabonk
+folder Megabonk
+exe Megabonk.exe
+steam 3405340
+saves %USERPROFILE%/AppData/LocalLow/Ved
+registry HKCU\Software\Ved
+start objects('MapSelectionUi')[1]:StartMap()
+settle 10
+play local h = objects('PlayerHealth') local i = objects('PlayerInventory')[1]
+play every(300, function() for _, x in ipairs(h) do pcall(function() x:DamagePlayerExternal(3,0,'0,0,0',true,'test',0,0,0) end) end i:ChangeGold(5) end)
+prove hold("Assets.Scripts.Inventory__Items__Pickups.PlayerHealth", "hp", "maxHp")
+prove always("Assets.Scripts.Inventory__Items__Pickups.PlayerHealth.Damage")
+prove gain("PlayerInventory", "gold", 5)
+prove times("Assets.Scripts.Inventory__Items__Pickups.Stats.PlayerStatsNew", "stats[XpIncreaseMultiplier]", 2)
+find xp
+find faster
+find enemies
+find costs

@@ -196,7 +196,7 @@ namespace PCEngine
         }
 
         /// <summary>Runs a Lua script until it ends or is stopped. Null when all went well, otherwise what is wrong and where.</summary>
-        public string Lua(string text, Action<string> print, CancellationToken stop, Action ready = null)
+        public string Lua(string text, Action<string> print, CancellationToken stop, Action ready = null, Action<Proof> proof = null)
         {
             var l = new Moon.Script(Moon.CoreModules.Preset_SoftSandbox) { Options = { DebugPrint = print } };
             Moon.DynValue nil = Moon.DynValue.Nil;
@@ -234,6 +234,7 @@ namespace PCEngine
             Fn("say", a => { var s = Plain(Need(a, 0, "The text")); On(() => S.Say(s)); return nil; });
             Fn("alive", a => Moon.DynValue.NewBoolean(S.Game?.Alive == true));
             var jobs = CheatWords(l, Fn);
+            proof?.Invoke(jobs.Proof);
             var pc = new Moon.Table(l);
             l.Globals["pc"] = pc;
             foreach (var t in All.Where(t => t.Name != "lua"))

@@ -1374,6 +1374,16 @@ namespace PCEngine
                 Check("it heads the list of cheats", mine is { Group: "Made by you", Title: "Unhurt", On: true }, mine?.Title);
                 mine.On = false;
                 Check("and goes off", await Until(() => S.Changes.Count == 0));
+                ch.Check(mine);
+                await Until(() => S.Changes.Count == 1);
+                for (int i = 0; i < 60 && mine.Sign == null; i++)
+                {
+                    await Do("h1");
+                    await Task.Delay(100);
+                }
+                Check("a check says it works, and leaves it off", mine is { Sign: "Works", Tone: "Good", On: false } && mine.SignHint.Contains("code is as it was") && S.Changes.Count == 0, $"{mine.Sign} {mine.SignHint}");
+                await Task.Delay(200);
+                Pic("06c-checked");
                 Check("but stays, for it is the user's", ch.Rows.First().Title == "Unhurt" && S.Scripts.Contains(made));
                 ch.Rows.First().On = true;
                 Check("and on again", await Until(() => S.Changes.Count == 1));

@@ -276,7 +276,7 @@ namespace PCEngine
             byte[] Cell(long v) => s.Is64 ? BitConverter.GetBytes(v) : BitConverter.GetBytes((int)v);
             for (int i = 0; i < n; i++)
             {
-                p.Journal.Did(was[i].at, Cell(was[i].f), Cell(jumps + i * 24));
+                p.Journal.Did(was[i].at, Cell(was[i].f), Cell(jumps + i * 24), true);
                 p.WritePtr(was[i].at, jumps + i * 24);
             }
             p.OnRelease(() => { for (int i = 0; i < n; i++) if (p.TryRead(was[i].at, p.PtrSize, out var b) && Ptr(b) == jumps + i * 24) { p.WritePtr(was[i].at, was[i].f); p.Journal.Undid(was[i].at); } Thread.Sleep(100); });

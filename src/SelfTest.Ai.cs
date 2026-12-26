@@ -325,11 +325,55 @@ namespace PCEngine
                         Play("h1");
                         Check("works", now[2] == before, now[2]);
                         Do("cheats", "do=remove", "name=N");
+                        // the same, checked: with the game coming by and without
+                        Is("a patch the game doesn't run waits", Do("cheats", "do=prove", $"line=patch(\"+{Far(hurt)}\", \"C3\")", "seconds=1"), "^Waiting for the game: ", "code is as it was");
+                        string Hurting(string line)
+                        {
+                            bool stop = false;
+                            var game = System.Threading.Tasks.Task.Run(() =>
+                            {
+                                while (!Volatile.Read(ref stop))
+                                {
+                                    Play("h1");
+                                    Thread.Sleep(40);
+                                }
+                            });
+                            try
+                            {
+                                return Do("cheats", "do=prove", "line=" + line);
+                            }
+                            finally { Volatile.Write(ref stop, true); game.Wait(); }
+                        }
+                        Is("a patch the game runs works", Hurting($"patch(\"+{Far(hurt)}\", \"C3\")"), "^Works: ", "The changed code ran ", "code is as it was");
+                        before = now[2];
+                        Play("h1");
+                        Check("and is gone again", now[2] != before, now[2]);
+                        Do("write", "at=" + now[1] + "+" + (x64 ? "C" : "8"), "type=float", "value=100");
+                        Is("health held in a game without names", Hurting($"hold(\"{Regex.Match(known, "(Practice\\d+.exe[^\"]+)\", \"Health\"").Groups[1].Value}\", \"Health\", 100)"), "^Works: ", "changed it");
+                        using (var here = Proc.Open(g))
+                        {
+                            // one that doesn't go back must be told, whoever is to blame
+                            var pr = new Proof();
+                            var hf = new Field { Name = "Health", Kind = Kind.Float };
+                            long there = Convert.ToInt64(now[1], 16) + (x64 ? 12 : 8);
+                            here.Write(there, 55f);
+                            pr.Turn();
+                            pr.May(there, hf, 80, 55, false);
+                            pr.Returned(there, 80);
+                            Check("a number that stays though it should go back", pr.Left(here) == (0, 0, 1), pr.Left(here).ToString());
+                            here.Write(there, 80f);
+                            Check("and one that went back", pr.Left(here) == (1, 0, 0), pr.Left(here).ToString());
+                        }
+                        var had = now[4];
                         Do("cheats", "do=make", "name=N", "line=" + Regex.Match(known, "hold\\(\"[^\"]+\", \"Gold\", 777\\)").Value);
                         Thread.Sleep(300);
                         Play("h0");
                         Check("and a value on the way to you", now[4] == "777", now[4]);
                         Do("cheats", "do=remove", "name=N");
+                        Thread.Sleep(200);
+                        Play("h0");
+                        Check("the game never touched it, so it goes back", now[4] == had, $"{had} {now[4]}");
+                        Do("write", $"at={now[1]}+{purse}", "type=int", "value=777");
                         Is("the object has its names", Do("object", "at=" + now[1]), "Health", "Gold");
                         Is("and the search says so", Do("search", "step=new", "value=777", "type=int"), "yours");
                         Do("search", "step=clear");
@@ -456,6 +500,37 @@ namespace PCEngine
                         foreach (var nm in "ABCDE")
                             Do("cheats", "do=remove", "name=" + nm);
                         Is("and are gone again", Now("sleep(200) p.Health = 80 sleep(200) print(p.Health, p.Speed, p:Hurt(20, 1.5))"), @"^80\s+4.5\s+27");
+                        // whether a cheat really does something: a script plays the game meanwhile
+                        void Foe(string what) => Do("script", "do=write", "name=Game", "lua=true", "on=true", "text=local p = object('Arena.Player.Current')\nevery(60, function() " + what + " end)");
+                        void Rest() => Do("cheats", "do=remove", "name=Game");
+                        Now("p.Health = 100 p.Speed = 4.5 p.Shielded = false");
+                        Is("changed code nobody comes by waits", Do("cheats", "do=prove", "line=always(\"Arena.Player.Hurt\", 0)", "seconds=1"), "^Waiting for the game: This line", "code is as it was");
+                        Is("a switch is set, and goes back", Do("cheats", "do=prove", "line=hold(\"Arena.Player\", \"Shielded\", true)", "seconds=1"), "^Set: ", "the number went back");
+                        Is("nobody to work on", Do("cheats", "do=prove", "line=hold(\"Arena.Boss\", \"Health\", 1)", "seconds=1"), "^Nothing there yet: ");
+                        Foe("p:Hurt(1, 5)");
+                        Is("changed code that runs works", Do("cheats", "do=prove", "line=always(\"Arena.Player.Hurt\", 0)"), "^Works: .*\\n.*asked \\w+.*code is as it was");
+                        if (x64)
+                            Is("so does more damage", Do("cheats", "do=prove", "line=damage(\"Arena.Player.Hurt\", 0)"), "^Works: .*\\n.*was hit.*code is as it was");
+                        Is("and health that is held", Do("cheats", "do=prove", "line=hold(\"Arena.Player\", \"Health\", 100)"), "^Works: .*\\n.*changed it.*keeps what it has now");
+                        Is("nothing of it is kept", Do("script"), "^(?!.*This line)");
+                        Do("cheats", "do=make", "name=Full", "line=hold(\"Arena.Player\", \"Health\", 100)");
+                        Is("a saved one by its name", Do("cheats", "do=prove", "name=Full"), "^Works: Full");
+                        Is("is on again afterwards", Do("script"), "Full.*on");
+                        Is("or all of them", Do("cheats", "do=prove"), "Works: Full");
+                        Do("cheats", "do=remove", "name=Full");
+                        Is("ready ones by a word", Do("cheats", "do=prove", "find=health", "seconds=1"), "^[1-9] of [2-8] work", "Works: ");
+                        Rest();
+                        Foe("p:GetMoveSpeed(false)");
+                        Is("a number the game only reads is in use", Do("cheats", "do=prove", "line=times(\"Arena.Player\", \"Speed\", 2)"), "^In use: .*\\n.*has read it.*went back");
+                        Is("an answer that is multiplied", Do("cheats", "do=prove", "line=times(\"Arena.Player.GetMoveSpeed\", 2)"), "^Works: .*\\n.*got your number.*code is as it was");
+                        Rest();
+                        Do("script", "do=write", "name=Game", "lua=true", "on=true", "text=local p = object('Arena.Player.Current')\nwhile true do p.Speed = 4.5 sleep(1) end");
+                        Is("a number the game writes anew all the time is only a copy", Do("cheats", "do=prove", "line=times(\"Arena.Player\", \"Speed\", 2)"), "^Only a copy: ");
+                        Rest();
+                        Is("the player is as before", Now("p.Health = 80 sleep(200) print(p.Health, p.Speed, p.Shielded, p:Hurt(20, 1.5))"), @"^80\s+4.5\s+(0|false)\s+27");
+                        Wrong("a check of one there isn't", "no cheat Nope", "cheats", "do=prove", "name=Nope");
+                        Is("one that can't start is told", Do("cheats", "do=prove", "line=hold(\"Arena.Player\", \"Nope\")"), "^Can't start: .*\\n.*no field Nope");
+                        Now("p.Health = 80");
                         Wrong("one that can't start says why", "no field Nope", "cheats", "do=make", "name=F", "line=hold(\"Arena.Player\", \"Nope\")");
                         Is("and isn't kept", Do("script"), "No scripts");
                         Now("p.Gold = 98765.25");

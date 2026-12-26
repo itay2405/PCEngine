@@ -29,10 +29,19 @@ namespace PCEngine
             }
         }
 
-        readonly Proc p; readonly List<(long at, byte[] was, byte[] now)> ends = new(); bool on;
-        public Answers(Proc p, long at, Kind kind, double by)
+        readonly Proc p; readonly List<(long at, byte[] was, byte[] now)> ends = new(); bool on; long cave; const int Runs = 0x18; /* how often the function answered since */ public int Ran => p.TryRead(cave + Runs, 4, out var n) ? BitConverter.ToInt32(n) : 0;
+        /// <summary>Why a function's answer can't be multiplied; null when it can.</summary>
+        public static string Problem(Proc p, long at, Kind kind)
         {
-            this.p = p;
+            try
+            {
+                Ends(p, at, kind);
+                return null;
+            }
+            catch (Exception e) when (e is NotSupportedException or BadAddress) { return e.Message; }
+        }
+        static List<End> Ends(Proc p, long at, Kind kind)
+        {
             if (!p.Is64 && kind == Kind.Int64)
                 throw new NotSupportedException("A 32-bit game hands such a big number back in two pieces, which can't be multiplied yet.");
             var flow = Flow.Of(p, null, at, 6000);
@@ -81,7 +90,14 @@ namespace PCEngine
                 throw new NotSupportedException("This function never comes back.");
             if (sites.Count > 60)
                 throw new NotSupportedException("This function ends in too many places.");
-            long cave = p.Alloc(0x3000, at), put = cave + 0x40;
+            return sites;
+        }
+        public Answers(Proc p, long at, Kind kind, double by)
+        {
+            this.p = p;
+            var sites = Ends(p, at, kind);
+            cave = p.Alloc(0x3000, at);
+            long put = cave + 0x40;
             p.Write(cave, by);
             p.Write(cave + 8, (float)by);
             p.Write(cave + 16, kind == Kind.Int64 ? 9e18 : 2147483647.0);
@@ -102,10 +118,11 @@ namespace PCEngine
                 bool whole = kind is Kind.Int32 or Kind.Int64;
                 string A = p.Is64 ? "r11" : "ecx", R = kind == Kind.Int64 ? "rax" : "eax";
                 if (!whole && !p.Is64)
-                    c.Raw(0xDC, 0x0D).Raw(BitConverter.GetBytes((int)cave)); // fmul qword ptr [cave]: 32-bit code hands it back on the old number stack
+                    c.Raw(0xFF, 0x05).Raw(BitConverter.GetBytes((int)cave + Runs)).Raw(0xDC, 0x0D).Raw(BitConverter.GetBytes((int)cave)); // fmul qword ptr [cave]: 32-bit code hands it back on the old number stack
                 else
                 {
                     I($"mov {A}, 0x{cave:X}");
+                    I($"inc dword ptr [{A}+0x{Runs:X}]");
                     if (kind == Kind.Double)
                         I($"mulsd xmm0, qword ptr [{A}]");
                     else if (kind == Kind.Float)
@@ -157,7 +174,7 @@ namespace PCEngine
     {
         static readonly HashSet<string> reckon = W("get calc calculate compute current total final modified effective actual adjusted real real base by for of the player value amount stat");
         /// <summary>Numbers a game works out each time it needs them: there is no field to change, but what the function answers can be multiplied.</summary>
-        static Idea Worked(IEngine e, GameMethod m, string[] w, string[] cw, bool foe, bool mine, HashSet<string> fields, string full, Func<string, string, string, string, string, string, double, Idea> make, string of)
+        static Idea Worked(IEngine e, GameMethod m, string[] w, string[] cw, bool foe, bool mine, HashSet<string> fields, string full, Func<string, string, string, string, string, string, double, Idea> make, string of, Func<GameMethod, bool> fits)
         {
             if (!Answers.Can(e, m) || w[0] is "set" or "add" or "on" or "default" || Is(cw, noise) || Is(w, W("text ui color colour index id time timer count animation anim camera rotation angular turn audio pitch volume sound text label percent percentage ratio normalized old previous last min display original tooltip preview price cost network net frame")))
                 return null;
@@ -165,7 +182,7 @@ namespace PCEngine
             if (r.Length is 0 or > 4 || fields.Contains(string.Join(" ", w.Where(x => x != "get"))))
                 return null;
             double plus = -0.7 * (r.Length - 1);
-            Idea It(string group, string title, string by, string more) => make(group, title, $"times({Q(full)}, {by})", $"{m.Name} works this out each time the game asks. {more}", m.Name, of, plus);
+            Idea It(string group, string title, string by, string more) => fits?.Invoke(m) == false ? null : make(group, title, $"times({Q(full)}, {by})", $"{m.Name} works this out each time the game asks. {more}", m.Name, of, plus);
             string said = Low(Say(r)), who = mine || foe ? "" : " Whoever has a " + Last(m.Owner ?? "") + " gets it, enemies too.";
             bool gun = Is(cw, W("weapon gun attack ability skill spell tower turret projectile"));
             if (foe || Is(w, enemy) && !Is(w, player))

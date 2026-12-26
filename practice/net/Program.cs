@@ -128,6 +128,11 @@ namespace Arena
     {
         public override int Armor() => 9;
     }
+    /// <summary>One that never comes: for cheats that find nobody to work on.</summary>
+    public class Boss : Body
+    {
+        public override int Armor() => 90;
+    }
     /// <summary>Values that are things of their own and shared between scripts, as many games do it. One is plain, one is scrambled.</summary>
     public class SharedValue
     {
@@ -264,6 +269,7 @@ namespace Arena
             Backpack.Mine.ToString();
             Wallet.Mine = new Wallet();
             Wallet.Mine.creditsRef.Increase(0);
+            GC.KeepAlive(typeof(Boss));
             Console.WriteLine("ready");
             string l;
             while ((l = Console.ReadLine()) != null)

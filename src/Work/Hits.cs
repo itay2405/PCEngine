@@ -87,11 +87,13 @@ namespace PCEngine
                 p.Write(d + 8, you);
                 p.Write(d + 0x10, others);
                 p.Write(d + 0x18, 2e9);
+                p.Write(d + Runs, 0);
                 var c = new Asm();
                 void I(string line) => c.Raw(Assembler.Line(line, 0, p.Is64));
                 bool whole = a.Kind == Kind.Int32;
                 string A = p.Is64 ? "rax" : "eax", B = p.Is64 ? "r11" : "ecx", at_ = null, reg = null;
                 I($"mov {A}, 0x{d:X}");
+                I($"inc dword ptr [{A}+0x{Runs:X}]");
                 I($"movsd xmm5, [{A}+8]");
                 if (p.Is64)
                     I("cmp rcx, [rax]");
@@ -145,6 +147,6 @@ namespace PCEngine
         {
             readonly List<byte> l = new(); public override void WriteByte(byte v) => l.Add(v); public byte[] ToArray() => l.ToArray();
         }
-        readonly Proc p; public void Player(long o) => p.Write(hook.Data, o); public void Set(bool on) => hook.Set(on);
+        const int Runs = 0x20; readonly Proc p; /* how often the function ran since */ public int Ran => p.TryRead(hook.Data + Runs, 4, out var n) ? BitConverter.ToInt32(n) : 0; public void Player(long o) => p.Write(hook.Data, o); public void Set(bool on) => hook.Set(on);
     }
 }

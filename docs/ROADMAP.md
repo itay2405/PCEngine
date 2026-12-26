@@ -6,7 +6,7 @@ Size: **S** an evening, **M** some days, **L** weeks. ⭐ is a good place to sta
 
 ## Milestones
 
-Why these, and in this order: [where PCEngine stands](ASSESSMENT.md). A milestone is done when every line under *Done when* was seen, not when the code is written.
+What it is all for: [the vision](VISION.md). Why these, and in this order: [where PCEngine stands](ASSESSMENT.md). A milestone is done when every line under *Done when* was seen, not when the code is written.
 
 ### M1: Proof
 
@@ -49,7 +49,7 @@ Needs M1: without proof, "it works" would be a guess.
 
 ### M4: The course
 
-The plan is in [COURSE.md](COURSE.md). 24 lessons exist, the plan has about 73 topics.
+The plan is in [COURSE.md](COURSE.md). 24 lessons exist, the plan has 106 topics. It has to be good enough to be sold: [the bar](COURSE.md#the-bar) says what a finished lesson needs.
 
 | | Task | Size | Where |
 |---|---|:-:|---|
@@ -59,7 +59,13 @@ The plan is in [COURSE.md](COURSE.md). 24 lessons exist, the plan has about 73 t
 | T-18 | Parts 4 and 5: reading and changing code | L | |
 | T-15 | Marks over the game for things in the world, in any game whose camera is found: names and boxes, also behind walls | M | `Cameras.cs` |
 | T-11 | Part 6 with AssaultCube: marks, an aim helper against bots, an own trainer | L | `Arena.cs` |
-| T-19 | Parts 7 to 10 | L | |
+| T-63 | The guard: a small anti-cheat of our own inside the practice game, in layers that can be switched on one by one: doubled numbers, checksums over its code, debugger flags, time, foreign files. With its source as a lesson | M | `practice`, new |
+| T-64 | Pictures that move: bytes, a chain of pointers, the stack, a list that grows, the camera. Drawn by the program, in every theme | M | new, `LearnPage.xaml.cs` |
+| T-65 | Part 7: taking a program apart | L | |
+| T-66 | Part 8: cheats that last, scripts, the way to PMod | M | |
+| T-67 | Part 9: writing your own tools, with a finished project for each lesson that builds | L | `labs` |
+| T-68 | Part 10: the guard's lessons (needs T-63) | M | |
+| T-69 | ⭐ Parts 11 and 12: one lesson each, they don't depend on each other | S each | |
 | T-12 | ⭐ Play the missions there are and write down every sentence that wasn't clear | S | |
 
 **Done when** every lesson has a goal, hints, an explanation and a question, and its check has a test · one person who never did this finishes part 1 without help.

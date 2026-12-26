@@ -149,7 +149,9 @@ namespace PCEngine
                     // both are read at slightly different frames, so the ratio is only about right
                     double per = (b1 - b2) / (g1 - g2);
                     Check($"{name}: mine stays, the other loses ten times, gold what it always lost", h1 == h2 && per is > 0.08 and < 0.12, $"mine {h1} {h2}, other {b1} {b2}, gold {g1} {g2}: {per:0.000} for each frame");
+                    Is("a check says it works", ai.Do("cheats", "do=prove", "name=c"), "Works: c", "how much of that counts", "code is as it was");
                     ai.Off();
+                    Is("so does health that is held", ai.Do("cheats", "do=prove", $"line=hold(\"{health}\", 5000)"), "Works: ", "The game changed it ");
                 }
                 finally { try { q.Kill(); } catch (InvalidOperationException) { } }
             }

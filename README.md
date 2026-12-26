@@ -169,6 +169,7 @@ flowchart LR
 
 PCEngine runs beside the game and reads it from outside. It finds out which engine made the game and asks that engine for its names. A cheat isn't a number written again and again: PCEngine places a few instructions at the spot where the game changes the number, and decides there how much of the change counts. That is why health doesn't flicker and one line can treat you and your enemies differently.
 
+- 🧭 [**Vision**](docs/VISION.md): what PCEngine wants to become
 - 📐 [**Design**](docs/DESIGN.md): what the project is, for whom, and why it's built this way
 - ⚙️ [**How it works inside**](docs/ARCHITECTURE.md): every part, how it's implemented, a map of the code
 - 🗺️ [**Roadmap and to-do list**](docs/ROADMAP.md): what's next, what's open, known limits

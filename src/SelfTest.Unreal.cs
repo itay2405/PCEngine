@@ -309,6 +309,27 @@ namespace PCEngine
                 patch.Undo();
                 var h2 = Do("h");
                 Check("changing its code changes the game", h1.Split(' ')[0] == h0.Split(' ')[0] && h2.Split(' ')[0] != h1.Split(' ')[0], $"{h0} | {h1} | {h2}");
+                // whether a cheat works, asked the way an AI does, while the game goes on
+                p.Dispose();
+                using var ai = new Asked();
+                ai.Do("attach", "game=" + q.Id);
+                bool stop = false;
+                var game = System.Threading.Tasks.Task.Run(() =>
+                {
+                    while (!System.Threading.Volatile.Read(ref stop))
+                    {
+                        Do("h");
+                        System.Threading.Thread.Sleep(40);
+                    }
+                });
+                try
+                {
+                    foreach (var line in new[] { "damage(\"PracticeHero.TakeHit\", 0, 1)", "damage(\"PracticeHero.TakeHit\", 0)", "always(\"PracticeHero.TakeHit\", 0)" })
+                        Check("a check says it works: " + line, ai.Do("cheats", "do=prove", "line=" + line) is var t && t.StartsWith("Works: ") && t.Contains("code is as it was"), t);
+                    var idle = ai.Do("cheats", "do=prove", "line=always(\"PracticeHero.Heal\")", "seconds=1");
+                    Check("and that one waits for the game", idle.StartsWith("Waiting for the game: ") && idle.Contains("code is as it was"), idle);
+                }
+                finally { System.Threading.Volatile.Write(ref stop, true); game.Wait(3000); }
             }
             finally { try { q.Kill(); } catch (InvalidOperationException) { } }
         }

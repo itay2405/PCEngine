@@ -334,6 +334,7 @@ namespace PCEngine
             if (Taken())
                 throw new InvalidOperationException($"Another cheat already decides about {place}. Switch that one off first, or set both things in one.");
             Put();
+            j.Proof.Code("The game changed it {0}, and the cheat decided how much of that counts.", () => s is { } now ? now.Seen.mine + now.Seen.others : 0);
             // code nobody has seen may change it too. What never goes down, or never changes, is put back when that happens
             double? last = null;
             long where = 0;
@@ -373,7 +374,7 @@ namespace PCEngine
                         if (to < 0 && v >= 0)
                             to = 0;
                         to = Jobs.Rounded(number, to);
-                        j.Set(at, number, to);
+                        j.Set(at, number, to, true);
                         v = to;
                         shown.Missed++;
                     }

@@ -40,11 +40,11 @@ namespace PCEngine
             a.Raw(0x48, 0xB8).Q(data + 0x38).Raw(0xFF, 0x20);                          // jmp [original]
             p.Write(code, a.Bytes(code));
             bool virt = p.ReadPtr(mi + 8) == orig;
-            p.Journal.Did(mi, BitConverter.GetBytes(orig), BitConverter.GetBytes(code));
+            p.Journal.Did(mi, BitConverter.GetBytes(orig), BitConverter.GetBytes(code), true);
             p.Write(mi, code);
             if (virt)
             {
-                p.Journal.Did(mi + 8, BitConverter.GetBytes(orig), BitConverter.GetBytes(code));
+                p.Journal.Did(mi + 8, BitConverter.GetBytes(orig), BitConverter.GetBytes(code), true);
                 p.Write(mi + 8, code);
             }
             p.OnRelease(() => { p.Write(mi, orig); p.Journal.Undid(mi); if (virt) { p.Write(mi + 8, orig); p.Journal.Undid(mi + 8); } Thread.Sleep(100); }); // let a frame inside the stub finish before its memory goes

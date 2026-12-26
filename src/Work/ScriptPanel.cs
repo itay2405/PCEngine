@@ -71,7 +71,11 @@ namespace PCEngine
         {
             get; init;
         }
-        CancellationTokenSource run; /* its cheats have been looked for and done once */ public volatile bool Ready; public string Printed { get; private set; } = ""; readonly StringBuilder fresh = new(); public event Action Prints;
+        CancellationTokenSource run; /* its cheats have been looked for and done once */ public volatile bool Ready; /* what it was seen doing, also after it was switched off */ public Proof Proof
+        {
+            get; private set;
+        }
+        public string Printed { get; private set; } = ""; readonly StringBuilder fresh = new(); public event Action Prints;
         /// <summary>Done once a Lua script that was switched off has put back what it changed.</summary>
         public Task Ended { get; private set; } = Task.CompletedTask;
         void Start()
@@ -98,7 +102,7 @@ namespace PCEngine
                 Printed = (Printed + t) is { Length: > 60000 } l ? l[^40000..] : Printed + t;
                 Prints?.Invoke();
             }
-            var going = Task.Factory.StartNew(() => tools.Lua(code, t => { bool first; lock (fresh) { if (fresh.Length > 200000) return; first = fresh.Length == 0; fresh.Append(t).Append('\n'); } if (first) ui.BeginInvoke(DispatcherPriority.Background, Show); }, mine.Token, () => Ready = true), TaskCreationOptions.LongRunning);
+            var going = Task.Factory.StartNew(() => tools.Lua(code, t => { bool first; lock (fresh) { if (fresh.Length > 200000) return; first = fresh.Length == 0; fresh.Append(t).Append('\n'); } if (first) ui.BeginInvoke(DispatcherPriority.Background, Show); }, mine.Token, () => Ready = true, p => Proof = p), TaskCreationOptions.LongRunning);
             Ended = going;
             going.ContinueWith(t => ui.BeginInvoke(() =>
             {

@@ -118,6 +118,7 @@ namespace PCEngine
             line = I.Line;
             title = I.Title;
             Look();
+            Signs();
         }
         public bool Best => ways[0].Best; public IEnumerable<string> Lines => ways.Select(w => w.Line).Append(line); public string Ways => ways.Count > 1 ? $"way {way + 1} of {ways.Count}" : null; public bool Once => Cheats.Once(line);
         /// <summary>Another function or field that may do the same, for when this one does nothing.</summary>
@@ -128,7 +129,7 @@ namespace PCEngine
                 On = false;
             way = (way + 1) % ways.Count;
             Pick();
-            foreach (var n in new[] { nameof(Title), nameof(Where), nameof(Hint), nameof(Dim), nameof(Ways), nameof(Once), nameof(Much), nameof(Shown), nameof(KeyText), nameof(On) })
+            foreach (var n in new[] { nameof(Title), nameof(Where), nameof(Hint), nameof(Dim), nameof(Ways), nameof(Once), nameof(Much), nameof(Shown), nameof(KeyText), nameof(On), nameof(Sign), nameof(Tone) })
                 Tell(n);
             if (on && !Once)
                 On = true;
@@ -149,6 +150,25 @@ namespace PCEngine
         {
             Tell(nameof(On));
             Tell(nameof(KeyText));
+            Signs();
+        }
+        Proof.Is? shown; Checked last; (Proof.Is state, string text)? Live => s.CheatOf(line) is { On: true, Ready: true, Proof: { } p } ? p.Now() : null; Checked Was => s.Checks.TryGetValue(line, out var c) ? c : null;
+        /// <summary>What the cheat was seen doing: while it is on, or in the last check.</summary>
+        public string Sign => shown is { } l && l != Proof.Is.Unseen ? Proof.Word(l) : last?.Word; public string Tone => shown is { } l && l != Proof.Is.Unseen ? Of(l) : last == null ? null : last.Problem != null || last.Stuck > 0 ? "Bad" : Of(last.State); static string Of(Proof.Is s) => s switch { Proof.Is.Works or Proof.Is.Used => "Good", Proof.Is.Copy => "Warn", _ => "Muted" };
+        /// <summary>The same in a whole sentence, looked up when the mouse asks.</summary>
+        public string SignHint => Live is { } l && l.state != Proof.Is.Unseen ? l.text : last?.Whole;
+        /// <summary>Looks again at what the cheat does; the window is only told when that changed.</summary>
+        public void Signs()
+        {
+            var now = Live?.state;
+            var was = Was;
+            if (now == shown && was == last)
+                return;
+            shown = now;
+            last = was;
+            Tell(nameof(Sign));
+            Tell(nameof(Tone));
+            Tell(nameof(SignHint));
         }
         /// <summary>The number at the end of the line, for cheats that have one to choose.</summary>
         public string Much => Number is { Success: true } m ? m.Groups[1].Value : null; public List<string> Options => I.Options; System.Text.RegularExpressions.Match Number => Options != null && line.StartsWith("hold(") ? Regex.Match(line, """^hold\(.*, ("[^"]*")\)$""") : Regex.Match(line, """^(?:(?:gain|times|add|harm)\(.*, (?=[\d.]+\)$)|act\("(?:[^"\\]|\\.)*"(?:, (?:"you"|true|false))*, )([\d.]+|"[^"]*")""");
@@ -229,8 +249,8 @@ namespace PCEngine
         const string Lines = """
             <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:PCEngine;assembly=PCEngine">
             <DataTemplate DataType="{x:Type l:CheatRow}"><DockPanel Height="42" ToolTip="{Binding Hint}" Opacity="{Binding Dim}" LastChildFill="True"><Button x:Name="Go" DockPanel.Dock="Right" Tag="go" Content="Do it" Visibility="Collapsed" Style="{DynamicResource Ghost}" Padding="11,0" MinWidth="0" Height="26" FontSize="12" VerticalAlignment="Center" Margin="6,0,8,0" ToolTip="Does it once, now." AutomationProperties.Name="{Binding Title}"/><CheckBox x:Name="Sw" DockPanel.Dock="Right" IsChecked="{Binding On}" Style="{DynamicResource Switch}" VerticalAlignment="Center" Margin="6,0,8,0" ToolTip="Switch the cheat on. It is put back when you switch it off." AutomationProperties.Name="{Binding Title}"/><Button DockPanel.Dock="Right" Tag="much" Content="{Binding Shown, Mode=OneWay}" Style="{DynamicResource KeyChip}" FontSize="11" VerticalAlignment="Center" Margin="4,0,0,0" ToolTip="How much. Click to change it." x:Name="Mu"/><TextBlock DockPanel.Dock="Right" Text="{Binding KeyText, Mode=OneWay}" Foreground="{DynamicResource Faint}" FontSize="11" VerticalAlignment="Center" Margin="4,0"/>
-              <StackPanel VerticalAlignment="Center" Margin="24,0,0,0"><TextBlock Text="{Binding Title, Mode=OneWay}" FontSize="12.5" TextTrimming="CharacterEllipsis"/><DockPanel><Button x:Name="Wy" DockPanel.Dock="Right" Tag="way" Content="{Binding Ways, Mode=OneWay}" Style="{DynamicResource Link}" FontSize="10.5" Padding="0" Margin="6,0,0,0" ToolTip="If this does nothing, try the next way: another function or field that may do the same."/><TextBlock Text="{Binding Where, Mode=OneWay}" FontFamily="{DynamicResource MonoFont}" FontSize="10.5" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/></DockPanel></StackPanel></DockPanel>
-              <DataTemplate.Triggers><DataTrigger Binding="{Binding Once}" Value="True"><Setter TargetName="Go" Property="Visibility" Value="Visible"/><Setter TargetName="Sw" Property="Visibility" Value="Collapsed"/></DataTrigger><DataTrigger Binding="{Binding Shown}" Value="{x:Null}"><Setter TargetName="Mu" Property="Visibility" Value="Collapsed"/></DataTrigger><DataTrigger Binding="{Binding Ways}" Value="{x:Null}"><Setter TargetName="Wy" Property="Visibility" Value="Collapsed"/></DataTrigger></DataTemplate.Triggers></DataTemplate>
+              <StackPanel VerticalAlignment="Center" Margin="24,0,0,0"><TextBlock Text="{Binding Title, Mode=OneWay}" FontSize="12.5" TextTrimming="CharacterEllipsis"/><DockPanel><Button x:Name="Wy" DockPanel.Dock="Right" Tag="way" Content="{Binding Ways, Mode=OneWay}" Style="{DynamicResource Link}" FontSize="10.5" Padding="0" Margin="6,0,0,0" ToolTip="If this does nothing, try the next way: another function or field that may do the same."/><Button x:Name="Ck" DockPanel.Dock="Right" Tag="check" Content="Check it" Style="{DynamicResource Link}" FontSize="10.5" Padding="0" Margin="6,0,0,0" Visibility="Hidden" ToolTip="Switches it on, watches whether the game comes by, switches it off again and looks whether everything went back." AutomationProperties.Name="Check it"/><TextBlock x:Name="Si" DockPanel.Dock="Left" Text="{Binding Sign, Mode=OneWay}" ToolTip="{Binding SignHint}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,0,8,0"/><TextBlock Text="{Binding Where, Mode=OneWay}" FontFamily="{DynamicResource MonoFont}" FontSize="10.5" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/></DockPanel></StackPanel></DockPanel>
+              <DataTemplate.Triggers><DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"><Setter TargetName="Ck" Property="Visibility" Value="Visible"/></DataTrigger><DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"><Setter TargetName="Ck" Property="Visibility" Value="Visible"/></DataTrigger><DataTrigger Binding="{Binding Once}" Value="True"><Setter TargetName="Ck" Property="Visibility" Value="Collapsed"/><Setter TargetName="Go" Property="Visibility" Value="Visible"/><Setter TargetName="Sw" Property="Visibility" Value="Collapsed"/></DataTrigger><DataTrigger Binding="{Binding Shown}" Value="{x:Null}"><Setter TargetName="Mu" Property="Visibility" Value="Collapsed"/></DataTrigger><DataTrigger Binding="{Binding Sign}" Value="{x:Null}"><Setter TargetName="Si" Property="Visibility" Value="Collapsed"/></DataTrigger><DataTrigger Binding="{Binding Tone}" Value="Good"><Setter TargetName="Si" Property="Foreground" Value="{DynamicResource DReal}"/></DataTrigger><DataTrigger Binding="{Binding Tone}" Value="Warn"><Setter TargetName="Si" Property="Foreground" Value="{DynamicResource Warn}"/></DataTrigger><DataTrigger Binding="{Binding Tone}" Value="Bad"><Setter TargetName="Si" Property="Foreground" Value="{DynamicResource Bad}"/></DataTrigger><DataTrigger Binding="{Binding Ways}" Value="{x:Null}"><Setter TargetName="Wy" Property="Visibility" Value="Collapsed"/></DataTrigger></DataTemplate.Triggers></DataTemplate>
             <DataTemplate DataType="{x:Type l:CheatMore}"><TextBlock Text="{Binding Text, Mode=OneWay}" Margin="24,5,0,7" FontSize="11.5" Foreground="{DynamicResource Accent}"/></DataTemplate>
             <DataTemplate DataType="{x:Type l:CheatHead}"><DockPanel Height="30"><TextBlock x:Name="A" Text="&#xE76C;" FontFamily="{DynamicResource Icons}" FontSize="10" Width="24" TextAlignment="Center" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/><TextBlock DockPanel.Dock="Right" Text="{Binding Count, Mode=OneWay}" Foreground="{DynamicResource Muted}" FontSize="11" VerticalAlignment="Center" Margin="0,0,10,0"/><TextBlock Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/></DockPanel>
               <DataTemplate.Triggers><DataTrigger Binding="{Binding IsOpen}" Value="True"><Setter TargetName="A" Property="RenderTransform"><Setter.Value><RotateTransform Angle="90"/></Setter.Value></Setter></DataTrigger></DataTemplate.Triggers></DataTemplate></ResourceDictionary>
@@ -250,7 +270,7 @@ namespace PCEngine
             Content = Bits.Dock((Bits.Strip(Bits.Dock((again, System.Windows.Controls.Dock.Right), (Bits.Word("Make a cheat", "Of any number you see in the game", () => W.Open("make")), System.Windows.Controls.Dock.Right), (filter, System.Windows.Controls.Dock.Left)), true), System.Windows.Controls.Dock.Top), (new Grid { Children = { list, empty } }, System.Windows.Controls.Dock.Left));
             ((Border)((DockPanel)Content).Children[0]).Height = 36;
             list.PreviewMouseLeftButtonUp += (s, e) => { if (Under<CheatHead>(e.OriginalSource) is { } h) Fold(h); else if (Under<CheatMore>(e.OriginalSource) is { } m) More(m); };
-            list.AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, new RoutedEventHandler((s, e) => { if (e.OriginalSource is not Button { DataContext: CheatRow r } b) return; list.SelectedItem = r; switch (b.Tag) { case "go": Use(r); break; case "much": Much(r); break; case "way": r.Next(); break; } }));
+            list.AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, new RoutedEventHandler((s, e) => { if (e.OriginalSource is not Button { DataContext: CheatRow r } b) return; list.SelectedItem = r; switch (b.Tag) { case "go": Use(r); break; case "much": Much(r); break; case "way": r.Next(); break; case "check": Check(r); break; } }));
             list.PreviewMouseDoubleClick += (s, e) => { if (Under<CheatRow>(e.OriginalSource) is { } r && !OnSwitch(e.OriginalSource)) Show(r); };
             list.MouseRightButtonUp += (s, e) => { if (Under<CheatRow>(e.OriginalSource) is { } r) { list.SelectedItem = r; Menu(r); e.Handled = true; } };
             list.KeyDown += (s, e) => { if (list.SelectedItem is CheatHead h && e.Key is Key.Enter or Key.Space or Key.Left or Key.Right) { if (list.SelectedItem is CheatHead q && (e.Key is Key.Enter or Key.Space || q.IsOpen == (e.Key == Key.Left))) Fold(q); } else if (list.SelectedItem is CheatRow r) { if (e.Key == Key.Space) Use(r); else if (e.Key == Key.Enter) Show(r); else if (e.Key == Key.Apps) Menu(r); else if (e.Key == Key.Delete && r.Group == Yours) S.DropCheat(r.Line); else return; } else if (list.SelectedItem is CheatMore m && e.Key is Key.Enter or Key.Space && list.SelectedItem is CheatMore n) More(n); else return; e.Handled = true; };
@@ -258,6 +278,8 @@ namespace PCEngine
             S.Switched += x => { S.Failed(x); Seen(); };
             S.Kept.CollectionChanged += (s, e) => { if (IsVisible) Fill(); };
             S.EngineReady += () => { if (IsVisible) _ = Look(false); };
+            int beat = 0;
+            S.Tick += () => { if (IsVisible && ++beat % 10 == 0) foreach (var r in view.OfType<CheatRow>()) r.Signs(); };
             Fill();
         }
         internal void Look(string what) => filter.Text = what;
@@ -474,9 +496,28 @@ namespace PCEngine
             W.Panel<ScriptPanel>("script").Pick(x);
         }
         Rect Spot(CheatRow r) => list.ItemContainerGenerator.ContainerFromItem(r) is FrameworkElement f ? new Rect(f.TranslatePoint(new Point(20, 0), list), new Size(100, f.ActualHeight)) : new Rect(20, 0, 100, 20);
+        readonly HashSet<string> checking = new();
+        /// <summary>On, watched, and off again: whether the cheat really does something, and whether it leaves the game as it was.</summary>
+        internal async void Check(CheatRow r)
+        {
+            if (S.Game == null || !checking.Add(r.Line))
+                return;
+            var (title, line) = (r.Title, r.Line);
+            W.Say($"Checking {title}. Do in the game what it is for, for up to 10 seconds.");
+            try
+            {
+                var c = await Task.Run(() => S.Tools.Prove(title, line, 10));
+                W.Say($"{title}: {c.Word}. {c.Whole}");
+            }
+            catch (Exception e) when (AiTools.Known(e)) { W.Say($"{title} couldn't be checked: {e.Message}"); }
+            finally { checking.Remove(line); }
+            Seen();
+        }
         void Menu(CheatRow r)
         {
             var o = new List<Control> { Acts.Do(r.Once ? "Do it now" : r.On ? "Switch off" : "Switch on", "Space", () => Use(r)), Acts.Do("Give it a key\u2026", "", () => W.Ask("Press the keys, then Enter. They " + (r.Once ? "do it" : "switch the cheat on and off") + " while the game is in front.", "", list, Spot(r), t => { if (Shortcut.Parse(t) is not { } k) return "Press a key, alone or with Ctrl, Shift or Alt."; var x = S.Keep(r.Title, r.Line); x.Keys.Add(new Shortcut { Keys = k, Do = Press.Toggle }); x.Keyed(); r.Seen(); return null; }, true)) };
+            if (!r.Once)
+                o.Add(Acts.Do("Check it", "", () => Check(r)));
             if (r.Ways != null)
                 o.Add(Acts.Do("Try the next way", "", r.Next));
             if (r.Options != null)

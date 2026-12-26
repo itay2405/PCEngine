@@ -4,3 +4,4 @@ obj/
 dist/
 notes/
 *.user
+__pycache__/

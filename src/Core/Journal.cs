@@ -27,13 +27,17 @@ namespace PCEngine
             file = p.File_ == null && Key(p.Process) is { } k ? Path.Combine(Folder, $"{k}.{Environment.ProcessId}-{Guid.NewGuid():N}.txt") : null;
         }
 
-        public void Did(long at, byte[] before, byte[] after)
+        readonly HashSet<long> lasting = new();
+        /// <param name="lasts">PCEngine's own door into the game, which stays until it lets go; no cheat takes it back</param>
+        public void Did(long at, byte[] before, byte[] after, bool lasts = false)
         {
             if (file == null)
                 return;
             lock (open)
                 try
                 {
+                    if (lasts)
+                        lasting.Add(at);
                     if (open.TryGetValue(at, out var first) && after.AsSpan().SequenceEqual(first))
                     {
                         Undid(at);
@@ -44,6 +48,15 @@ namespace PCEngine
                     open.TryAdd(at, before);
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("journal: " + e.Message); }
+        }
+        /// <summary>What is changed in the game right now, and what was there before. PCEngine's own doors aren't among it.</summary>
+        public Dictionary<long, byte[]> Open
+        {
+            get
+            {
+                lock (open)
+                    return open.Where(x => !lasting.Contains(x.Key)).ToDictionary(x => x.Key, x => x.Value);
+            }
         }
         void Start()
         {

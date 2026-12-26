@@ -610,8 +610,8 @@ namespace PCEngine
         {
             string Name(Moon.CallbackArguments a) => a.Count > 0 && a[0].Type == Moon.DataType.String ? a[0].String : throw new ArgumentException("The function is missing, like \"Player.AddGold\".");
             List<string> Rest(Moon.CallbackArguments a) => Enumerable.Range(1, a.Count - 1).Select(i => Plain(a[i])).ToList();
-            fn("act", a => Moon.DynValue.NewNumber(Do(j, Name(a), Rest(a))));
-            fn("mode", a => { var n = Name(a); Do(j, n, new[] { "true" }); j.Restore(() => { try { Do(j, n, new[] { "false" }); } catch (Exception x) when (Known(x)) { Log.Write($"mode {n}: {x.Message}"); } }); j.Each(() => { }); return Moon.DynValue.Nil; });
+            fn("act", a => { int n = Do(j, Name(a), Rest(a)); j.Proof.Did(n); return Moon.DynValue.NewNumber(n); });
+            fn("mode", a => { var n = Name(a); j.Proof.Did(Do(j, n, new[] { "true" })); j.Restore(() => { try { Do(j, n, new[] { "false" }); } catch (Exception x) when (Known(x)) { Log.Write($"mode {n}: {x.Message}"); } }); j.Each(() => { }); return Moon.DynValue.Nil; });
         }
     }
 }

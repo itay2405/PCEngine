@@ -244,7 +244,7 @@ namespace PCEngine
             {
                 get; set;
             } /* the function it changes from its start, when the engine named one */
-            public GameMethod Method; public long At; public int Length; public Patch Patch; public string Place
+            public GameMethod Method; /* where the changed code counts how often it ran; 0 when it had no room for that */ public long Runs; public long At; public int Length; public Patch Patch; public string Place
             {
                 get; set;
             }
@@ -397,6 +397,7 @@ namespace PCEngine
             HuntEnd();
             ForgetWrites();
             ForgetUsage();
+            Checks.Clear();
             ForgetCamera();
             Debugger?.Dispose();
             Debugger = null;
@@ -652,10 +653,24 @@ namespace PCEngine
                 room += rest.TakeWhile(x => x == 0xCC).Count(); /* nothing runs between two functions */
             if (room < o.Count)
                 return $"This function is only {f.end - at} bytes, too small for that. Change it where it's called.";
+            // one more instruction, when there is room: it counts, so one can see whether the game ever comes by
+            long count = 0;
+            if (room >= o.Count + 6)
+                try
+                {
+                    count = g.Alloc(0x1000, at, true);
+                    long far = g.Is64 ? count - at - 6 : count;
+                    if (g.Is64 && far != (int)far)
+                        count = 0;
+                    else
+                        o.InsertRange(0, new byte[] { 0xFF, 0x05 }.Concat(BitConverter.GetBytes((int)far)));
+                }
+                catch (System.ComponentModel.Win32Exception) { count = 0; }
             try
             {
                 Replace(at, o.ToArray(), m.Owner + "." + m.Name + (value == null ? " does nothing" : " always answers " + value));
                 Changes[^1].Method = m;
+                Changes[^1].Runs = count;
                 return null;
             }
             catch (Exception e) when (e is BadAddress or InvalidOperationException) { return e.Message; }

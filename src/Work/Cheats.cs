@@ -167,7 +167,7 @@ namespace PCEngine
         static string Low(string said) => said.Length > 1 && char.IsUpper(said[1]) ? said : char.ToLowerInvariant(said[0]) + said[1..];
 
         /// <summary>The cheats a game's own names suggest, best first.</summary>
-        public static List<Idea> Find(IEngine e, int most_ = 500, CancellationToken stop = default, bool x64 = true, Tagger tags = null, Roader roads = null, Func<string, string, bool> there = null)
+        public static List<Idea> Find(IEngine e, int most_ = 500, CancellationToken stop = default, bool x64 = true, Tagger tags = null, Roader roads = null, Func<string, string, bool> there = null, /* whether an answer of this function can be multiplied */ Func<GameMethod, bool> fits = null)
         {
             if (e is OsirisView or RedView)
                 return (e is RedView red ? Every(red) : Every((OsirisView)e)).Select(x => { x.Ways = new() { x }; return x; }).OrderBy(x => Array.IndexOf(Groups, x.Group)).ThenByDescending(x => x.Score).ToList();
@@ -337,7 +337,7 @@ namespace PCEngine
                         return false;
                     }
                     var ms = functions.Contains(c.Id) ? functions[c.Id] : e.Functions(new[] { c }, n => Hit(Split(n))).Select(x => x.m);
-                    o.AddRange(Of(e, x64, c, s + Alive(c.Id), live.GetValueOrDefault(c.Id), ms.Where(m => Mine(m.Owner, false)).ToList(), (n, shared) => Mine(n, !shared), live.GetValueOrDefault(c.Id) > 1 ? tags : null).Where(x => i < sure || i >= wide || x.Score > -3) /* of what is less likely only what is good */);
+                    o.AddRange(Of(e, x64, c, s + Alive(c.Id), live.GetValueOrDefault(c.Id), ms.Where(m => Mine(m.Owner, false)).ToList(), (n, shared) => Mine(n, !shared), live.GetValueOrDefault(c.Id) > 1 ? tags : null, fits).Where(x => i < sure || i >= wide || x.Score > -3) /* of what is less likely only what is good */);
                 }
                 catch (Exception x) when (x is BadAddress or InvalidOperationException or NotSupportedException or TimeoutException) { Log.Write($"cheats of {c.Name}: {x.Message}"); }
             }
@@ -816,7 +816,7 @@ namespace PCEngine
             o.Add(make(pay ? "Money and experience" : Is(w, health) ? "Stay alive" : "Never run out", $"More {Low(said)}", $"act({Q(c.Name + "." + f.Name + "." + more.Name)}, {(pay ? 1000 : 10)})", $"{f.Name}'s own {more.Name}, called once with the number you choose.", f.Name, of, 2));
             return o;
         }
-        static IEnumerable<Idea> Of(IEngine e, bool x64, ClassInfo c, double score, int living, List<GameMethod> ms, Func<string, bool, bool> own, Tagger tags)
+        static IEnumerable<Idea> Of(IEngine e, bool x64, ClassInfo c, double score, int living, List<GameMethod> ms, Func<string, bool, bool> own, Tagger tags, Func<GameMethod, bool> fits)
         {
             var name = Short(c.Name);
             var cw = Words(name);
@@ -1057,7 +1057,7 @@ namespace PCEngine
                     yield return usual;
                     continue;
                 }
-                if (Worked(e, m, w, cw, foe, mine, worded ??= fs.Select(f => string.Join(" ", Words(f.Name))).ToHashSet(), full, Make, of) is { } worked)
+                if (Worked(e, m, w, cw, foe, mine, worded ??= fs.Select(f => string.Join(" ", Words(f.Name))).ToHashSet(), full, Make, of, fits) is { } worked)
                 {
                     yield return worked;
                     continue;
@@ -1118,7 +1118,8 @@ namespace PCEngine
                 this.t = t;
                 S = s;
             }
-            readonly List<Action> each = new(), back = new(); public bool Any => each.Count + back.Count > 0;
+            /* what it has been seen doing */
+            public readonly Proof Proof = new(); readonly List<Action> each = new(), back = new(); public bool Any => each.Count + back.Count > 0;
             public void Undo(Action a) => back.Add(a); public void Each(Action a) => each.Add(a);
             /// <summary>Also done when the game is let go while the cheat is on.</summary>
             public void Restore(Action a)
@@ -1128,6 +1129,7 @@ namespace PCEngine
             }
             public void Tick()
             {
+                Proof.Turn();
                 foreach (var a in each)
                     a();
             } /* what was asked for now, and never again */
@@ -1178,6 +1180,7 @@ namespace PCEngine
             /// <summary>Does something with one field of every living object, or with the one a class keeps.</summary>
             public void Each(string cls, string field, Action<long, long, Field> what, bool part = false)
             {
+                Proof.Fields();
                 if (cls.Contains(" > "))
                 {
                     Along(cls, field, what);
@@ -1243,6 +1246,7 @@ namespace PCEngine
             /// <summary>The same for one place: a saved value or an address. It is looked up anew each time, because what leads to it may lead elsewhere by now.</summary>
             public void Each(string place, Action<long, long, Field> what)
             {
+                Proof.Fields();
                 Kept Of() => t.On(() => S.Kept.FirstOrDefault(k => k.Name == place));
                 if (Of() is { Code: not null })
                     throw new ArgumentException($"{place} is stored scrambled. Its lock in Values can hold it.");
@@ -1271,8 +1275,25 @@ namespace PCEngine
                 }
                 return t.Place(x.at.ToString("X") + place[dot..]);
             }
-            public double Get(long at, Field f) => Bit(f) is var b and >= 0 ? t.G.U8(at) >> b & 1 : Values.Number(f.Kind, t.G.Read(at, Values.Size(f.Kind, t.G.PtrSize)));
-            public void Set(long at, Field f, double v)
+            public double Get(long at, Field f)
+            {
+                Proof.Look(at);
+                return Bit(f) is var b and >= 0 ? t.G.U8(at) >> b & 1 : Values.Number(f.Kind, t.G.Read(at, Values.Size(f.Kind, t.G.PtrSize)));
+            }
+            /// <summary>Writes a number while the cheat is on. What it finds there, and how often, is the proof that the cheat does something.</summary>
+            /// <param name="answer">the game has just changed it, and this follows from that</param>
+            public void Set(long at, Field f, double v, bool answer = false)
+            {
+                if (Proof.May(at, f, Get(at, f), Rounded(f, v), answer))
+                    Write(at, f, v);
+            }
+            /// <summary>The same without counting: what puts things back.</summary>
+            public void Back(long at, Field f, double v)
+            {
+                Proof.Returned(at, Rounded(f, v));
+                Write(at, f, v);
+            }
+            void Write(long at, Field f, double v)
             {
                 if (Bit(f) is var b and >= 0)
                 {
@@ -1299,7 +1320,7 @@ namespace PCEngine
                 if (again || ideas == null || ideasOf != e)
                 {
                     var clock = System.Diagnostics.Stopwatch.StartNew();
-                    ideas = PCEngine.Cheats.Find(e, x64: G.Is64, tags: Tags, roads: Roads, there: There());
+                    ideas = PCEngine.Cheats.Find(e, x64: G.Is64, tags: Tags, roads: Roads, there: There(), fits: m => m.Code == 0 || Answers.Problem(G, m.Code, m.Gives) == null);
                     ideasOf = e;
                     Log.Write($"cheats: {ideas.Count} in {clock.Elapsed.TotalSeconds:0.0} s");
                 }
@@ -1315,6 +1336,8 @@ namespace PCEngine
                 var l = Ideas(a.Yes("again")).Where(i => a.Str("find") is not { } w ? i.Best : Has(i.Title, w) || Has(i.Where, w) || Has(i.Group, w)).ToList();
                 return Lines(l.Select((i, n) => $"{i.Group}: {i.Title}   {i.Line}   ({(i.Living == 0 ? "none exist now" : i.Living + " now")}) {i.Why}"), a.Int("max", 60), "Nothing in this game's names suggests a cheat. search finds values without names.");
             }
+            if (act == "prove")
+                return ProveOf(a);
             var name = a.Must("name");
             var it = On(() => S.Scripts.FirstOrDefault(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase)));
             if (act == "steer")
@@ -1359,7 +1382,7 @@ namespace PCEngine
                     Task.WaitAny(it.Ended, Task.Delay(3000));
                     return name + " is gone.";
                 default:
-                    throw new ArgumentException("do: find, make, steer, on, off, remove or submit.");
+                    throw new ArgumentException("do: find, make, steer, prove, on, off, remove or submit.");
             }
         }
 
@@ -1442,6 +1465,8 @@ namespace PCEngine
                 var p = G;
                 if (On(() => { if (S.Changes.Any(c => at < c.At + c.Length && c.At <= at)) return $"{m.Owner}.{m.Name} is already changed. Put that back first."; var bad = S.Always(m, at, v); if (bad == null) made = S.Changes[^1]; return bad; }) is { } why)
                     throw new InvalidOperationException(why);
+                if (made.Runs != 0)
+                    j.Proof.Code("The game asked {0}, and got your answer.", () => p.TryRead(made.Runs, 4, out var n) ? BitConverter.ToInt32(n) : 0);
                 j.Undo(() => On(() => { if (S.Game == p && S.Changes.Contains(made)) S.PutBack(made); }));
                 return nil;
             });
@@ -1561,9 +1586,9 @@ namespace PCEngine
                 {
                     double v = to.Type == Moon.DataType.Boolean ? to.Boolean ? 1 : 0 : to.Number;
                     var was = new Dictionary<(long o, long at), (Field f, double v, long k)>();
-                    Each(a, (o, at, f) => { var now = j.Get(at, f); if (now == Jobs.Rounded(f, v)) return; if (picked || to.Type == Moon.DataType.Boolean) was.TryAdd((o, at), (f, now, o == 0 || o == at ? 0 : E.ClassAt(o))); j.Set(at, f, v); });
-                    // a switch goes back to how the game had it; a number stays, the game changes it anyway
-                    j.Restore(() => { foreach (var ((o, at), x) in was) try { if ((x.k == 0 || E.ClassAt(o) == x.k) && j.Get(at, x.f) == v) j.Set(at, x.f, x.v); } catch (BadAddress) { } });
+                    Each(a, (o, at, f) => { var now = j.Get(at, f); if (now == Jobs.Rounded(f, v)) return; was.TryAdd((o, at), (f, now, o == 0 || o == at ? 0 : E.ClassAt(o))); j.Set(at, f, v); });
+                    // a switch goes back to how the game had it, and so does a number the game itself never changed, like a price; one it uses stays as it is now
+                    j.Restore(() => { foreach (var ((o, at), x) in was) try { if ((picked || to.Type == Moon.DataType.Boolean || j.Proof.Untouched(at)) && (x.k == 0 || E.ClassAt(o) == x.k) && j.Get(at, x.f) == Jobs.Rounded(x.f, v)) j.Back(at, x.f, x.v); } catch (BadAddress) { } });
                     return nil;
                 }
                 if (to.Type == Moon.DataType.String) // filled up to what another field or function of the same object says
@@ -1643,6 +1668,7 @@ namespace PCEngine
                     }
                 }
                 Put();
+                j.Proof.Code("Somebody was hit {0}, and the cheat decided how much it hurt.", () => h.Ran);
                 Who();
                 if (you == others)
                     h.Set(true);
@@ -1663,7 +1689,7 @@ namespace PCEngine
                 long me = 0;
                 int turn = 0;
                 j.Each(Text(a, 0, "The class"), Text(a, 1, "The field"), (o, at, f) => { if (turn++ % 64 == 0 || me == 0) me = u.Me(); if (me == 0 || o == me || o == 0) return; var now = j.Get(at, f); if (now == Jobs.Rounded(f, v)) return; was.TryAdd(at, (o, E.ClassAt(o), f, now)); j.Set(at, f, v); });
-                j.Restore(() => { foreach (var (at, x) in was) try { if (E.ClassAt(x.o) == x.k && j.Get(at, x.f) == Jobs.Rounded(x.f, v)) j.Set(at, x.f, x.v); } catch (BadAddress) { } });
+                j.Restore(() => { foreach (var (at, x) in was) try { if (E.ClassAt(x.o) == x.k && j.Get(at, x.f) == Jobs.Rounded(x.f, v)) j.Back(at, x.f, x.v); } catch (BadAddress) { } });
                 return nil;
             });
             // calls a function of one object again and again
@@ -1687,12 +1713,13 @@ namespace PCEngine
                         kind = k;
                     }
                     E.Invoke(m, o, given);
+                    j.Proof.Did(1);
                 }
                 Go();
                 j.Each(() => { if (DateTime.UtcNow < next) return; next = DateTime.UtcNow.AddMilliseconds(250); try { Go(); } catch (Exception x) when (AiTools.Known(x)) { if (!told) Log.Write($"keep {place}.{name}: {x.Message}"); told = true; } });
                 return nil;
             });
-            fn("limit", a => { double v = By(a, "The most it may be"); long me = 0; int turn = 0; bool not = a.Count > 3 && a[3].CastToString() == "others"; if (not && E is not CppView) throw new NotSupportedException("Only for games in C++. Elsewhere name the class of the others."); var kind = not ? Class(a[0].CastToString()).Id : 0; if (not && ((CppView)E).Mine(kind) == null) throw new InvalidOperationException("PCEngine can't tell yet which one is you. Try again once you play."); Each(a, (o, at, f) => { if (not) { if (turn++ % 64 == 0 || me == 0) me = ((CppView)E).Mine(kind)?.At ?? 0; if (me == 0 || o == me) return; } if (j.Get(at, f) > Jobs.Rounded(f, v)) j.Set(at, f, v); }); return nil; });
+            fn("limit", a => { double v = By(a, "The most it may be"); var was = new Dictionary<(long o, long at), (Field f, double v, long k)>(); long me = 0; int turn = 0; bool not = a.Count > 3 && a[3].CastToString() == "others"; if (not && E is not CppView) throw new NotSupportedException("Only for games in C++. Elsewhere name the class of the others."); var kind = not ? Class(a[0].CastToString()).Id : 0; if (not && ((CppView)E).Mine(kind) == null) throw new InvalidOperationException("PCEngine can't tell yet which one is you. Try again once you play."); Each(a, (o, at, f) => { if (not) { if (turn++ % 64 == 0 || me == 0) me = ((CppView)E).Mine(kind)?.At ?? 0; if (me == 0 || o == me) return; } if (j.Get(at, f) is var now && now > Jobs.Rounded(f, v)) { was.TryAdd((o, at), (f, now, o == 0 || o == at ? 0 : E.ClassAt(o))); j.Set(at, f, v); } }); j.Restore(() => { foreach (var ((o, at), x) in was) try { if (j.Proof.Untouched(at) && (x.k == 0 || E.ClassAt(o) == x.k) && j.Get(at, x.f) == Jobs.Rounded(x.f, v)) j.Back(at, x.f, x.v); } catch (BadAddress) { } }); return nil; });
             // what others lose, and what you lose, counts this many times
             fn("harm", a =>
             {
@@ -1706,7 +1733,7 @@ namespace PCEngine
                 long me = 0;
                 int turn = 0;
                 // never quite to nothing: games look at who falls only when they are hit, so the next hit does it
-                j.Each(c.Name, Text(a, 1, "The field"), (o, at, f) => { if (turn++ % 64 == 0 || me == 0) me = v.Mine(c.Id)?.At ?? 0; if (me == 0) return; double now = j.Get(at, f), by = o == me ? you : others; if (last.TryGetValue(at, out var was) && now < was && now > 0 && was > 0 && by != 1) { now = Jobs.Rounded(f, Math.Max(1, was - (was - now) * by)); j.Set(at, f, now); } last[at] = now; });
+                j.Each(c.Name, Text(a, 1, "The field"), (o, at, f) => { if (turn++ % 64 == 0 || me == 0) me = v.Mine(c.Id)?.At ?? 0; if (me == 0) return; double now = j.Get(at, f), by = o == me ? you : others; if (last.TryGetValue(at, out var was) && now < was && now > 0 && was > 0 && by != 1) { now = Jobs.Rounded(f, Math.Max(1, was - (was - now) * by)); j.Set(at, f, now, true); } last[at] = now; });
                 return nil;
             });
             fn("add", a => { double n = By(a, "How much"); int done = 0; Each(a, (o, at, f) => { j.Set(at, f, j.Get(at, f) + n); done++; }); j.Once(); return done > 0 ? nil : throw new InvalidOperationException("There is nothing to add to right now."); });
@@ -1723,7 +1750,7 @@ namespace PCEngine
                     if (last.TryGetValue(at, out var was) && v > was && !(was == 0 && v > 100))
                     {
                         v = Jobs.Rounded(f, was + (v - was) * by);
-                        j.Set(at, f, v);
+                        j.Set(at, f, v, true);
                     }
                     last[at] = v;
                 });
@@ -1755,6 +1782,7 @@ namespace PCEngine
                         h.Set(true);
                     }
                     Put();
+                    j.Proof.Code("The game asked for it {0}, and got your number.", () => h.Ran);
                     var next = DateTime.UtcNow.AddSeconds(1);
                     j.Each(() => { if (!E.Moves || DateTime.UtcNow < next) return; next = DateTime.UtcNow.AddSeconds(0.5); try { Put(); } catch (BadAddress) { } });
                     j.Restore(() => h.Set(false));
@@ -1780,7 +1808,7 @@ namespace PCEngine
                         try
                         {
                             if (p.Alive && j.Get(at, x.f) == x.to)
-                                j.Set(at, x.f, x.from);
+                                j.Back(at, x.f, x.from);
                         }
                         catch (BadAddress) { }
                 }
