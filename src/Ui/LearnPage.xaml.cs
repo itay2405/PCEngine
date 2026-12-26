@@ -29,9 +29,10 @@ namespace PCEngine
         }
         class Mission
         {
-            public string Name, Why; public string[] Steps; public Func<Truth, bool> Done; public bool Is;
+            public string Name, Why; public string[] Steps; public Func<Truth, bool> Done; /// <summary>The same in AssaultCube.</summary>
+            public Func<Arena, bool> In; public bool Is;
         }
-        readonly Mission[] all; readonly (string name, int from)[] groups = { ("First steps", 0), ("Read the code", 10) }; Mission shown; static string Store => System.IO.Path.Combine(Log.Folder, "learn.txt"); int beat; long firstPlayer; Address lasting;
+        readonly Mission[] all; readonly (string name, int from)[] groups = { ("First steps", 0), ("Read the code", 10), ("A real game: AssaultCube", 15) }; Mission shown; int chapter = -1; static string Store => System.IO.Path.Combine(Log.Folder, "learn.txt"); int beat; long firstPlayer; Address lasting;
 
         public LearnPage()
         {
@@ -53,13 +54,15 @@ namespace PCEngine
                 new Mission { Name = "The key nobody mentions", Why = "Makers leave keys for themselves in their games. The code that listens to the keyboard knows them all.", Steps = new[] { "Put the cursor on the name of the function you just read and press X. One of its two callers is long: open it.", "In [Pseudocode|pseudo] you see a *switch* with a case for every key. Most of them are named at the bottom of the game's window.", "Press the one that isn't." }, Done = t => t.Found },
                 new Mission { Name = "A number that hides", Why = "Some games store money scrambled, so that a normal search never finds it. But it still moves when you earn something.", Steps = new[] { "[Search for a hidden number|search:A number the game hides] and type the Gems you see.", "Press J in the game and type the new number. Again, until one is left.", "PCEngine says how it was hidden. Keep it, and type any number of gems you like." }, Done = t => S.Kept.Any(k => k.At == t.Gems) },
                 new Mission { Name = "Only you are safe", Why = "The code that hurts you also hurts your enemies. A few lines of your own can tell you apart.", Steps = new[] { "Open your Player in [Object|inspect] and compare it with an enemy: the number at 24 is 1 for you and 2 for them.", "Go to HurtEntity in [Functions|functions] and choose *Write a script that hooks this* on its first line.", "Below *your code here* write these four lines, and switch it on:\ncmp dword ptr [rcx+24],1\njne others\nret\nothers:", "Press H, then shoot. You stay as you are, they don't." }, Done = Safe },
-            };
+            }.Concat(Shooter()).ToArray();
             var done = File.Exists(Store) ? File.ReadAllLines(Store).ToHashSet() : new();
             foreach (var m in all)
                 m.Is = done.Contains(m.Name);
             shown = all.FirstOrDefault(m => !m.Is);
+            chapter = Of(shown);
             Fill();
         }
+        int Of(Mission m) => m == null ? -1 : Array.FindLastIndex(groups, g => g.from <= Array.IndexOf(all, m));
         const int Right = 4938; (int hits, float mine, float theirs)? before;
         /// <summary>A script of theirs is on, they were hit without losing health, and an enemy did lose some.</summary>
         bool Safe(Truth t)
@@ -134,6 +137,17 @@ namespace PCEngine
                 W.OpenSettings(what);
                 return;
             }
+            if (where == "web")
+            {
+                if (what.StartsWith("https://"))
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(what) { UseShellExecute = true })?.Dispose();
+                return;
+            }
+            if (where == "games")
+            {
+                W.ShowHome();
+                return;
+            }
             if (S.Game == null)
             {
                 W.Say("Choose a game first.");
@@ -153,12 +167,13 @@ namespace PCEngine
             for (int g = 0; g < groups.Length; g++)
             {
                 var mine = all.Skip(groups[g].from).Take((g + 1 < groups.Length ? groups[g + 1].from : all.Length) - groups[g].from).ToList();
-                var top = new DockPanel { Margin = new Thickness(2, g == 0 ? 0 : 12, 4, 6) };
-                var count = new TextBlock { Text = $"{mine.Count(m => m.Is)} of {mine.Count}", FontSize = 11.5, Foreground = Ui.Brush("Faint") };
-                DockPanel.SetDock(count, Dock.Right);
-                top.Children.Add(count);
-                top.Children.Add(new TextBlock { Text = groups[g].name, FontSize = 12.5, FontWeight = FontWeights.SemiBold });
-                List.Children.Add(top);
+                int me = g;
+                var top = new Button { Content = groups[g].name, HorizontalContentAlignment = HorizontalAlignment.Left, FontWeight = FontWeights.SemiBold, Style = (Style)Bits.Res("AskHead"), Tag = chapter == g ? "open" : null };
+                System.Windows.Automation.AutomationProperties.SetName(top, $"{groups[g].name}, {mine.Count(m => m.Is)} of {mine.Count} done");
+                top.Click += (s, e) => { chapter = chapter == me ? -1 : me; Fill(); List.Children.OfType<Grid>().First(x => Equals(x.Tag, me)).Children[0].Focus(); };
+                List.Children.Add(new Grid { Tag = g, Margin = new Thickness(0, g == 0 ? 0 : 6, 0, 4), Children = { top, new TextBlock { Text = $"{mine.Count(m => m.Is)} of {mine.Count}", FontSize = 11.5, Foreground = Ui.Brush("Faint"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0), IsHitTestVisible = false } } });
+                if (chapter != g)
+                    continue;
                 foreach (var m in mine)
                 {
                     var head = new Button { Content = m.Name, HorizontalContentAlignment = HorizontalAlignment.Left, Style = (Style)Bits.Res("AskHead"), Tag = shown == m ? "open" : null };
@@ -217,10 +232,16 @@ namespace PCEngine
         public override void Shown() => Reset(); public override void Reset()
         {
             if (!chosen)
-                Tab(!Practice && S.Game != null);
+                Tab(!Practice && !Arena.Runs(S.Game) && S.Game != null);
             else if (Asks.Visibility == Visibility.Visible)
                 FillAsks();
-            Start.Visibility = Practice ? Visibility.Collapsed : Visibility.Visible;
+            Start.Visibility = Practice || Arena.Runs(S.Game) ? Visibility.Collapsed : Visibility.Visible;
+            if ((Practice || Arena.Runs(S.Game)) && all.FirstOrDefault(m => !m.Is && m.In != null == !Practice) is { } next && Of(next) != chapter && !(chapter >= 0 && all[groups[chapter].from].In != null == !Practice))
+            { // the lessons of the game that was just opened
+                shown = next;
+                chapter = Of(next);
+                Fill();
+            }
             firstPlayer = 0;
             lasting = null;
             hurt = Practice ? S.Game.Export(S.Game.Main, "HurtEntity") : 0;
@@ -228,24 +249,40 @@ namespace PCEngine
         /// <summary>Runs on every page: missions are done elsewhere in the app.</summary>
         public void Check()
         {
-            if (!Practice || ++beat % 10 != 0)
+            bool arena = Arena.Runs(S.Game);
+            if (!Practice && !arena || ++beat % 10 != 0)
                 return;
-            Truth t;
+            Truth t = null;
+            Arena a = null;
             try
             {
-                t = Read();
+                if (arena)
+                    a = Arena.Read(S);
+                else
+                    t = Read();
             }
             catch (BadAddress) { return; }
-            if (t == null)
+            if (t == null && a == null)
                 return;
-            if (hurt == 0)
+            if (hurt == 0 && !arena)
                 Reset();
+            bool Right_(Mission m)
+            {
+                try
+                {
+                    return (arena ? m.In?.Invoke(a) : m.Done?.Invoke(t)) == true;
+                }
+                catch (BadAddress) { return false; } // a new match has just begun
+            }
             foreach (var m in all)
-                if (!m.Is && m.Done(t))
+                if (!m.Is && Right_(m))
                 {
                     m.Is = true;
                     if (shown == m)
+                    {
                         shown = all.SkipWhile(x => x != m).Concat(all).FirstOrDefault(x => !x.Is);
+                        chapter = Of(shown);
+                    }
                     Fill();
                     try
                     {
@@ -253,11 +290,13 @@ namespace PCEngine
                         File.WriteAllLines(Store, all.Where(x => x.Is).Select(x => x.Name));
                     }
                     catch (IOException e) { Log.Write(e.Message); }
-                    var next = all.FirstOrDefault(x => !x.Is);
-                    if (IsVisible || W.Practising)
-                        S.Say($"Mission done: {m.Name}." + (next == null ? " That was the last one." : $" Next: {next.Name}."));
+                    var next = all.FirstOrDefault(x => !x.Is && x.In != null == arena);
+                    if (IsVisible || arena || W.Practising)
+                        S.Say($"Mission done: {m.Name}." + (next == null ? " That was the last one in this game." : $" Next: {next.Name}."));
                 }
         }
+        /// <summary>Where the steps of all lessons lead, and names that stand for two of them: what is done is remembered by name.</summary>
+        internal IEnumerable<string> Links => all.SelectMany(m => m.Steps).SelectMany(Guides.Links).Distinct(); internal IEnumerable<string> Twice => all.GroupBy(m => m.Name).Where(g => g.Count() > 1).Select(g => g.Key);
         internal string Lines(string mission) => string.Join("\r\n", all.First(m => m.Name == mission).Steps.SelectMany(s => s.Split('\n').Skip(1)));
         internal bool Did(string mission) => all.First(m => m.Name == mission).Is;
         public (int done, int all) Progress => (all.Count(m => m.Is), all.Length);

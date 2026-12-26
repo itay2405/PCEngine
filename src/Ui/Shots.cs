@@ -1694,7 +1694,15 @@ namespace PCEngine
                             lost.Add(to);
                     }
                 }
-                Check("every link of the guides leads somewhere", lost.Count == 0, string.Join(", ", lost));
+                foreach (var to in learn.Links.Where(x => !x.StartsWith("web:") && x != "games"))
+                {
+                    learn.Lead(to);
+                    await Task.Delay(30);
+                    if (!w.OnScreen().Contains(to.Split(':')[0]) || to.StartsWith("search:") && w.Panel<SearchPage>("search").Lead.Text == "")
+                        lost.Add(to);
+                }
+                Check("every link of the guides and lessons leads somewhere", lost.Count == 0, string.Join(", ", lost));
+                Check("web links are safe ones", learn.Links.Where(x => x.StartsWith("web:")).All(x => x.StartsWith("web:https://")) && !learn.Twice.Any(), string.Join(", ", learn.Twice));
                 S.Drop(spot);
                 foreach (var x in S.Scripts.Where(x => x.Text.Contains("\"Position\"")).ToList())
                     S.DropCheat(x.Text.Trim());

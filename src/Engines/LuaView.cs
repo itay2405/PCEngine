@@ -251,6 +251,17 @@ namespace PCEngine
             homes[h] = d;
             return h;
         }
+        /// <summary>The table whose values this lies among, by where it begins and ends: what stands at its beginning may be a plain number.</summary>
+        internal (long o, long k) Around(long at)
+        {
+            long o = 0;
+            foreach (var h in homes.Keys)
+                if (h <= at && h > o)
+                    o = h;
+            if (o == 0 || ClassAt(o) is not (var k and not 0) || M.Read(homes[o].At) is not { } t)
+                return default;
+            return at < o + ((k & ListOnly) != 0 ? (long)t.ListCount * M.Shape.Cell : (long)t.NodeCount * M.Shape.Node) ? (o, k) : default;
+        }
         public long ClassAt(long at)
         {
             if (at < 0x10000)

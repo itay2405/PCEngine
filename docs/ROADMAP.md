@@ -12,12 +12,11 @@ Size: **S** an evening, **M** some days, **L** weeks. ⭐ is a good place to sta
 
 ## A course: from zero to hero
 
-About 40 short lessons, each checked by PCEngine while you play. Today there are 15 missions, all in the practice game. That game stays small: it is for the first steps. Everything after them is taught in real games that are free and best open source. PCEngine links to their own pages and never ships their files.
+About 40 short lessons, each checked by PCEngine while you play. Today there are 24: 15 in the practice game and 9 in AssaultCube. The practice game stays small: it is for the first steps. Everything after them is taught in real games that are free and best open source. PCEngine links to their own pages and never ships their files.
 
 | | Task | Size | Where |
 |---|---|:-:|---|
-| T-10 | Lessons can belong to a game: a chapter says which game it needs, where to get it, and reads the right answers from it | M | `LearnPage.xaml.cs` |
-| T-11 | The chapter in AssaultCube (C++, offline bots): values, pointers, code, only you, seeing through walls, an aim helper against bots | L | `LearnPage.xaml.cs` |
+| T-11 | More lessons in AssaultCube: reading its code, no recoil, seeing through walls, an aim helper against bots, an own trainer | L | `Arena.cs` |
 | T-13 | Chapters in a Unity and a Godot game | M each | |
 | T-14 | The last chapter: any game you have, with checks that know nothing about it | M | |
 | T-15 | Marks over the game for things in the world, in any game whose camera is found: names and boxes through walls | M | `Cameras.cs` |

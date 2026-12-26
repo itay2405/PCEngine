@@ -19,6 +19,8 @@ namespace PCEngine
         {
             if (e is GodotView g)
                 return g.Around(at); // this engine lists its objects
+            if (e is LuaView l && l.Around(at) is { k: not 0 } table)
+                return table;
             int ptr = p.PtrSize;
             long from = at / ptr * ptr;
             var part = System.Buffers.ArrayPool<byte>.Shared.Rent(Back + ptr);

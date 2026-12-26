@@ -89,7 +89,7 @@ namespace PCEngine
             PickMore.Text = g == null ? "" : (g.Is64 ? "64-bit" : "32-bit") + (g.File_ != null ? " file, not running" : "") + (S.Shapes.Engine != null ? "  \u00B7  " + S.Shapes.Engine.Title : "");
             Dot.Fill = Ui.Brush(g == null ? "Faint" : "DReal");
         }
-        void ShowHome()
+        internal void ShowHome()
         {
             Home.Visibility = Visibility.Visible;
             home.Shown();

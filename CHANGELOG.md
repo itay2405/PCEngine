@@ -2,6 +2,8 @@
 
 ## Next
 
+- **Lessons in a real game.** *Learn* has a third chapter, played in AssaultCube, a free open-source shooter, against bots on your own computer: from finding your health to a cheat that keeps you alive and not them, and the camera. PCEngine knows the right answers there too and ticks them off. More games follow.
+- Lua games: every number in a table has its name now. When chance put a plain number first in the table, or the table was long, PCEngine didn't see whose number it was, and "everyone else loses 10×" was refused.
 - **Submit a cheat to PMod.** When a cheat works, *Submit to PMod* opens PMod's page in your browser with the game, its version and the cheat filled in. PCEngine sends nothing itself: you read it over and press Create, or don't.
 - **Things in lists have names.** A number in a bag, a purse or a list of weapons is found again by what it is called there, whatever the order: `slots[CARROT_VEGGIE].count`, `weapons[Sword].ammo`. The search says "Carrot veggie" instead of "? [0]". Unity, .NET and RE Engine.
 - **Far fewer places after the second number.** When you type 18 and then 17, a place that didn't go down can't be it. In Slime Rancher that leaves 6 to 400 places instead of 150,000, and the one with a name in the game is offered at once: two numbers, and the cheat is made.

@@ -126,6 +126,9 @@ namespace PCEngine
                     Is("the object as it is shown", sh.ObjectName(hg) == "Player" && seen.Contains("alive=true") && seen.Contains("gold=999") && seen.Contains("guarded=false") && seen.Contains("health=100.5") && seen.Contains("name=\"Knight\"") && seen.Contains("target=Boss") && !seen.Contains(" ="), seen);
                     var bag = e.Home(m.Field(m.Read(At("G", "player").To), "bag").To);
                     Is("and its list", string.Join(" ", e.Get(e.ClassAt(bag)).Fields.Where(f => f.Name[0] == '[').Select(f => f.Name)) == "[1] [2]");
+                    // where a table begins must be seen whatever its first slot holds, and what that is, chance decides
+                    var lost = new[] { At("G", "words"), At("G", "player") }.Select(v => m.Read(v.To)).SelectMany(t => { e.Home(t.At); return m.Entries(t).Where(x => x.Value.Kind == LuaKind.Number).Select(x => (t, at: t.Nodes + x.At)); }).Where(x => Owners.Before(e, p, x.at, null).o != x.t.Nodes).ToList();
+                    Is("every number knows its table", lost.Count == 0, $"{lost.Count} don't, as {lost.FirstOrDefault().at:X}");
                     Is("objects of a class", e.Instances(K("Player").Id, 9).Count == 2 && e.Instances(K("Boss").Id, 9).Count == 1);
                     var shared = e.Get(K("hero.lua").Id).Fields;
                     Is("a script's own variables", shared.Any(f => f.Name == "made" && f.At != 0) && shared.Any(f => f.Name == "hidden"), string.Join(" ", shared.Select(f => f.Name)));
