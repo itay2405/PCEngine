@@ -5,8 +5,8 @@
 #   3  offered cheats switched on and off in the running game: nothing broke, saves unchanged; effects not looked at one by one
 #   2  classes and objects read in the running game
 #   (1 = the exam over the game's own list of names, 0 = nothing: worked out by the script)
-Megabonk|Unity IL2CPP|5|Make a cheat from the number to the switch; stats ×2: damage 1 → 2, most health 131 → 262, and back. One switch refused: other functions share its code
-SlimeRancher|Unity Mono|5|Make a cheat, and found again by name after a restart of the game
+Megabonk|Unity IL2CPP|5|Make a cheat from the number to the switch; stats ×2: damage 1 → 2, most health 131 → 262, and back. One switch refused: other functions share it. `tools/live.py megabonk`: 28 offered cheats checked, 6 seen working, 28 went backs code
+SlimeRancher|Unity Mono|5|Make a cheat, and found again by name after a restart of the game. `tools/live.py slimerancher`: 30 offered cheats checked, 12 seen working, 30 went back
 LiesOfP|Unreal 4|5|Make a cheat, also after a restart. No, half and 3× damage, full health, speed, frozen enemies; Blueprints read and changed
 Palworld|Unreal 5|5|Make a cheat, in a new world. Crashed once through PCEngine, fixed
 Cuphead|Unity Mono|4|No damage, health, super meter, free EX, speed, 5× coins

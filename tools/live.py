@@ -175,6 +175,8 @@ def main():
             ask('cheats', 'do=remove', 'name=Player')
     finally:
         print(ask('detach'))
+        # the PCEngine that was started for this check, known by its folder, has let go and isn't needed any more
+        subprocess.run(['powershell', '-NoProfile', '-Command', f"Get-CimInstance Win32_Process -Filter \"Name='PCEngine.exe'\" | Where-Object {{ $_.CommandLine -like '*{data}*' }} | ForEach-Object {{ Stop-Process $_.ProcessId -Force }}"], capture_output=True)
         if p.poll() is None:
             p.kill()
             p.wait(20)

@@ -47,9 +47,9 @@
 
 | Game | Exe | Engine | PMod was tried on | Cheats | Offered | Proof | Remarks |
 |---|---|---|---|--:|--:|---|---|
-| Slime Rancher | `SlimeRancher` | Unity Mono | 1.4 | 20 | 20 of 20 | cheat made | Make a cheat, and found again by name after a restart of the game |
+| Slime Rancher | `SlimeRancher` | Unity Mono | 1.4 | 20 | 20 of 20 | cheat made | Make a cheat, and found again by name after a restart of the game. `tools/live.py slimerancher`: 30 offered cheats checked, 12 seen working, 30 went back |
 | Palworld | `Palworld-Win64-Shipping` | Unreal 5 | 1.1.0.106683 | 41 | 38 of 42 | cheat made | Make a cheat, in a new world. Crashed once through PCEngine, fixed |
-| Megabonk | `Megabonk` | Unity IL2CPP | 6000.0 | 51 | 15 of 24 | cheat made | Make a cheat from the number to the switch; stats ×2: damage 1 → 2, most health 131 → 262, and back. One switch refused: other functions share its code |
+| Megabonk | `Megabonk` | Unity IL2CPP | 6000.0 | 51 | 15 of 24 | cheat made | Make a cheat from the number to the switch; stats ×2: damage 1 → 2, most health 131 → 262, and back. One switch refused: other functions share it. `tools/live.py megabonk`: 28 offered cheats checked, 6 seen working, 28 went backs code |
 | Lies of P | `LOP-Win64-Shipping` | Unreal 4 | 1.8.0.0 | 27 | 12 of 23 | cheat made | Make a cheat, also after a restart. No, half and 3× damage, full health, speed, frozen enemies; Blueprints read and changed |
 | Cuphead | `Cuphead` | Unity Mono | 1.3.4 | 22 | 17 of 22 | effects seen | No damage, health, super meter, free EX, speed, 5× coins |
 | Baldur's Gate 3 | `bg3` | Larian, Osiris | 4.1.1.3622274 | 55 | – | effects seen | Rules read back as script and changed, functions of the story called |
