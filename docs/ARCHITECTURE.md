@@ -51,7 +51,7 @@ The first search reads all writable memory in blocks on every core. A result is 
 
 | | File | How |
 |---|---|---|
-| Ways by names | `Ways.cs`, `Belongings.cs` | From the object backwards over whoever points at it, until something has a fixed name: a static field, a node in Godot's scene, the only object of its class. Written `@Arena.Player.Current.Health`. |
+| Ways by names | `Ways.cs`, `Belongings.cs` | From the object backwards over whoever points at it, until something has a fixed name: a static field, a node in Godot's scene, the only object of its class. What lies in a list is told by what it is called there (`Nametags.cs`): its own name, a field like `id` or `item`, or its class when it is the only one. Written `@Arena.Player.Current.Health`. |
 | Pointer paths | `Paths.cs` | The same backwards search with bare addresses, ending in a module. |
 | Signatures | `Code.cs`, `Anchor.cs` | The bytes of an instruction, with what changes between builds left open. When the same code exists twice, what stands before it is taken in; `\|` marks where the instruction itself begins. |
 | After an update | `Twins.cs` | Pairs the functions of two versions: identical ones first, then along calls. |

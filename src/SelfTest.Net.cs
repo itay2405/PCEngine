@@ -36,6 +36,8 @@ namespace PCEngine
                     if (e == null)
                         continue;
                     Likely(p, e, "100", "Player.Health", (n, ok, more) => Check(n, ok, more));
+                    foreach (var (n, who) in new[] { ("64103", "Backpack.slots[Rope].count"), ("64107", "Backpack.many[Rope]"), ("64101", "Weapon.ammo") })
+                        Likely(p, e, n, who, (what, ok, more) => Check("in a list: " + what, ok, more));
                     var cs = e.Classes();
                     ClassInfo C(string n) => cs.FirstOrDefault(c => c.Name == "Arena." + n);
                     Check("classes", new[] { "Player", "Enemy", "Body", "Mood" }.All(n => C(n) != null) && C("Player").Parent == "Arena.Body", $"{cs.Count} in {clock.Elapsed.TotalSeconds:0.0} s");

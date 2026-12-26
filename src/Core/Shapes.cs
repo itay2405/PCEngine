@@ -133,8 +133,11 @@ namespace PCEngine
     public class Shapes
     {
         readonly Proc p; public readonly IEngine Engine; List<Region> map; DateTime mapped; readonly ConcurrentDictionary<long, string> vtables = new();
+        /* what the things in a list are called */
+        public readonly Nametags Tags;
         public readonly Layouts Own; public Shapes(Proc p, IEngine engine, Layouts own = null)
         {
+            Tags = new(this, p);
             this.p = p;
             Engine = engine;
             Own = own ?? new();

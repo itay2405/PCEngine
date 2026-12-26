@@ -353,7 +353,7 @@ namespace PCEngine
             if (likely.Count == 0)
                 return false;
             one.Children.Add(new TextBlock { Text = likely.Count == 1 ? "This is most likely it" : "Most likely it is one of these", FontSize = 17, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
-            one.Children.Add(Says("Going by the names, this belongs to the player" + (likely[0].Code is { How: Coder.Way.Times, Key: var k } ? $". The game counts it in {(k == 1000 ? "thousandths" : k == 100 ? "hundredths" : "tenths")}, PCEngine shows it as you see it" : "") + ". Try it: PCEngine changes it a little, and you look whether the game shows that."));
+            one.Children.Add(Says((S.Scanner.Followed ? "It has a name in the game and changed just as the number did" : "Going by the names, this belongs to the player") + (likely[0].Code is { How: Coder.Way.Times, Key: var k } ? $". The game counts it in {(k == 1000 ? "thousandths" : k == 100 ? "hundredths" : "tenths")}, PCEngine shows it as you see it" : "") + ". Try it: PCEngine changes it a little, and you look whether the game shows that."));
             Rows(likely);
             return true;
         }

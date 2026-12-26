@@ -197,7 +197,7 @@ namespace PCEngine
                         throw new ArgumentException($"{(f == null ? e.NameAt(at) ?? Hex(at) : f.Name)} is no list PCEngine can read" + (f?.Kind == Kind.Pointer && G.ReadPtr(at) == 0 ? ": it is null right now." : "."));
                     long n = h.Find(key);
                     if (n < 0)
-                        n = Entry(h, key);
+                        n = S.Shapes.Tags.Find(h, key);
                     if (n < 0)
                         throw new ArgumentException($"There is no [{key}] {(f == null ? "" : "in " + f.Name + " ")}right now. " + (h.Count == 0 ? "It is empty." : h.Key == null ? $"It goes from 0 to {h.Count - 1}." : "It has " + string.Join(", ", h.All(40).Select(x => x.name)) + "."));
                     at = h.At(n);
@@ -630,6 +630,8 @@ namespace PCEngine
                 o.Append(" : " + up);
             if (c.Module != null)
                 o.Append($"  [{c.Module}]");
+            if (c.Parent is "Enum" or "System.Enum" && E.Listed(c.Id) is { Count: > 0 } words)
+                return o + "\n" + Lines(words.Where(x => Has(x.Value, find)).OrderBy(x => x.Key).Select(x => $"  {x.Key} {x.Value}"), max, "  none");
             var fs = (i.Fields ?? new()).Where(f => Has(f.Name, find)).ToList();
             string Now(Field f)
             {
@@ -721,7 +723,7 @@ namespace PCEngine
                 if (on == 0)
                     throw new InvalidOperationException($"No {m.Owner} exists right now, and this function works on one.");
             }
-            return E.Invoke(m, on, with);
+            return E.Invoke(m, on, Worded(m, with));
         }
 
         // ---- the game's own scripts ----

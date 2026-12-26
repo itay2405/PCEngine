@@ -52,12 +52,14 @@ namespace PCEngine
                 return null;
             Field F(params string[] names) => fs.FirstOrDefault(f => !f.Static && names.Contains(f.Name));
             Held Box(Field f) => f?.Kind == Kind.Pointer && p.ReadPtr(at + f.Offset) is var to and not 0 && row(to) is { } b && b.count is >= 0 and < 1 << 28 ? new Held { First = to + b.first, Size = b.size, Count = b.count, Parts = b.parts } : null;
+            /* a description of an item, by the name in it */
+            string Named(long o) => (e as UnityView)?.Called(o) is { Length: > 0 } own ? own : e.Get(e.ClassAt(o))?.Fields?.Where(x => !x.Static && x.Kind == Kind.Pointer && Cheats.Naming(x.Name)).OrderBy(x => x.Name.Length).Select(x => p.ReadPtr(x.In(p, o)) is var t and not 0 ? said(t) : null).FirstOrDefault(t => !string.IsNullOrEmpty(t));
             string Text(Field f, long there)
             {
                 if (f.Kind == Kind.Pointer)
                 {
                     long o = p.ReadPtr(there);
-                    return o == 0 ? null : said(o) ?? e.NameAt(o) + " " + o.ToString("X");
+                    return o == 0 ? null : said(o) ?? Named(o) ?? e.NameAt(o) + " " + o.ToString("X");
                 }
                 int size = Values.Size(f.Kind, p.PtrSize);
                 if (size == 0)

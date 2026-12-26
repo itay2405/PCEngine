@@ -412,6 +412,18 @@ namespace PCEngine
                         Is("an object by name", Do("object", "at=Arena.Player.Current"), "Health = 100", "Mood = Calm", "Target = ");
                         Is("a field is named by its name", Do("name", "at=Arena.Player.Current.Gold", "name=Purse"), "Purse");
                         Is("written by name", Do("write", "at=Arena.Player.Current.Mood", "value=Asleep"), "Calm -> Asleep");
+                        // what lies in lists is found again by what it is called there, whatever the order
+                        var lists = new[] { ("64101", "weapons[Sword].ammo"), ("64102", "weapons[Bow].ammo"), ("64103", "slots[Rope].count"), ("64104", "slots[Bow].count"), ("64105", "mixed[Potion].left"), ("64106", "mixed[2].nails"), ("64107", "many[Rope]") };
+                        foreach (var (num, way) in lists)
+                        {
+                            var at = Do("search", "step=new", "value=" + num, "type=int").Split('\n').Select(l => Regex.Match(l, @"^\s*([0-9A-F]{6,}).*\b" + num)).FirstOrDefault(m => m.Success)?.Groups[1].Value;
+                            Do("values", "do=keep", "at=" + at, "type=int", "name=L" + num);
+                            Check("in a list: " + way, Until(() => Do("values").Contains("@Arena.Backpack.Mine." + way)), Do("values"));
+                        }
+                        Play("shuffle");
+                        Check("each found again in another order", Until(() => lists.Where(l => l.Item1 != "64106").All(l => Do("read", "at=Arena.Backpack.Mine." + l.Item2).Contains("= " + l.Item1) && Do("values").Contains($"L{l.Item1} = {l.Item1} "))), Do("values"));
+                        foreach (var (num, _) in lists)
+                            Do("values", "do=drop", "name=L" + num);
                         Is("a function is called", Do("call", "function=Arena.Player.Hurt", "with=20;1.5"), "^27$");
                         Is("read as pseudocode", Do("pseudocode", "at=Arena.Player.Hurt"), "Hurt", "Shielded");
                         Is("fields, yes and no, texts", Do("lua", "text=local p = object('Arena.Player.Current') p.Shielded = true print(p:Hurt(20, 1.5), p.Shielded) p.Shielded = false p.Health = 80 print(p:Hurt(20, 1.5), p.Health, p.Name, p.Target.Name) for _, e in ipairs(objects('Arena.Enemy')) do e.Health = 5 end print(p.Target.Health)"), @"^0\ttrue\s+27\t53\tHero\tSlime\s+5$");

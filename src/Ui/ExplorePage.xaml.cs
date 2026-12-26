@@ -413,7 +413,7 @@ namespace PCEngine
             long on = Live.SelectedItem is string a ? Convert.ToInt64(a, 16) : 0;
             try
             {
-                Answer = await Task.Run(() => { if (!m.Static && on == 0) on = e.Instances(c.Id, 1).FirstOrDefault(); if (!m.Static && on == 0) throw new NotSupportedException($"No {c.Name} exists right now, and this function works on one."); return e.Invoke(m, on, m.Asks == 0 ? Array.Empty<string>() : t.Split(';')); });
+                Answer = await Task.Run(() => { if (!m.Static && on == 0) on = e.Instances(c.Id, 1).FirstOrDefault(); if (!m.Static && on == 0) throw new NotSupportedException($"No {c.Name} exists right now, and this function works on one."); return e.Invoke(m, on, m.Asks == 0 ? Array.Empty<string>() : S.Tools.Worded(m, t.Split(';'))); });
                 long o = 0;
                 bool obj = m.Gives == Kind.Pointer && m.Returns != "System.String" && long.TryParse(Answer, System.Globalization.NumberStyles.HexNumber, null, out o) && o > 0x10000;
                 W.Say($"{m.Owner}.{m.Name}: {Answer}", obj ? "Open" : null, obj ? () => W.Inspect(o) : null);

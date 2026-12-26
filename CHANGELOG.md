@@ -2,6 +2,9 @@
 
 ## Next
 
+- **Things in lists have names.** A number in a bag, a purse or a list of weapons is found again by what it is called there, whatever the order: `slots[CARROT_VEGGIE].count`, `weapons[Sword].ammo`. The search says "Carrot veggie" instead of "? [0]". Unity, .NET and RE Engine.
+- **Far fewer places after the second number.** When you type 18 and then 17, a place that didn't go down can't be it. In Slime Rancher that leaves 6 to 400 places instead of 150,000, and the one with a name in the game is offered at once: two numbers, and the cheat is made.
+- Calls take the game's own words: `MaybeAddToSlot("CARROT_VEGGIE", null)`. A wrong word is answered with what it can be, and `class name=Identifiable.Id` lists them.
 - **Godot: numbers in dictionaries and arrays** (`stats["hp"]`, `team[0].hp`) have names, are found first when you type them, and are found again after a restart (`@/root/Game.stats[hp]`). Godot 3.5 to 4.8.
 - "Everyone else loses 10×" could change every number of a game whose scripts are run by an interpreter, because they are all written by the same code. In Godot and Lua it now means the same number of others, like the `hp` of every enemy; in JavaScript PCEngine can't tell and says so. Elsewhere it is watched: when the code turns out to change other numbers too, everyone else is left alone, and *Make a cheat* says so.
 - Games that hide their threads from debuggers, as some copy protections do, crashed at *Watch it change* (Palworld). Watching, stopping, stepping, traces and *Find by doing* work there now.

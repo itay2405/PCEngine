@@ -321,6 +321,17 @@ namespace PCEngine
             }
             Check("thousandths with a rest", Coder.Of(73519137, 73519, 73486137, 73486)?.ToString() == "times 1000" && Coder.Of(100600, 101, 82400, 82)?.ToString() == "times 1000" && Coder.Of(73519137, 73519, 63486137, 73486) == null);
             Check("nonsense isn't a way", Coder.Parse("xor zz") == null && Coder.Parse("times 0") == null && Coder.Parse("") == null);
+            long some = p.Alloc(64);
+            void Put(params float[] l) => p.Write(some, l.SelectMany(BitConverter.GetBytes).ToArray());
+            Put(8117.4f, 8117.4f, 8117.9f, 8117.1f);
+            s.First(Kind.Auto, Match.Exact, "8117", null, null, none);
+            Put(8117.4f, 8118.2f, 8117.2f, 8117.6f);
+            s.Next(Match.Exact, "8118", null, null, none);
+            Check("a fraction that stood still or fell isn't the number that rose", s.Take(50).Where(h => h.At >= some && h.At < some + 64).Select(h => h.At - some).OrderBy(x => x).SequenceEqual(new long[] { 4, 12 }), string.Join(" ", s.Take(50).Select(h => (h.At - some).ToString("X"))));
+            Put(8117.4f, 8118.2f, 8117.2f, 8117.7f);
+            s.Next(Match.Exact, "8118", null, null, none);
+            Check("the same number again rules nothing out by that", s.Take(50).Count(h => h.At >= some && h.At < some + 64) == 2, s.Count + "");
+            p.Free(some);
             s.First(Kind.Auto, Match.Hidden, g.Gold.ToString(), null, null, none);
             foreach (var n in new[] { 37, 5, 90 })
             {

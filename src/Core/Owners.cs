@@ -71,13 +71,13 @@ namespace PCEngine
             if (s.Box(o) is { } h)
             {
                 long nth = (at - h.First) / Math.Max(1, h.Size);
-                return at < h.First || nth >= h.Count ? null : new($"{cls} [{nth}]", cls, null, null, 0.5);
+                return at < h.First || nth >= h.Count ? null : new($"{cls} [{nth}]", cls, null, null, 0.5, o);
             }
             var f = s.Fields(k).Where(f => !f.Static && f.Via == 0 && f.Offset <= at - o && at - o < f.Offset + Math.Max(1, Values.Size(f.Kind, ptr))).OrderByDescending(f => f.Offset).FirstOrDefault();
             if (f == null)
                 return null;
             var name = (f.Name.Length > 17 && f.Name[0] == (char)60 ? f.Name[1..f.Name.IndexOf((char)62)] : f.Name);
-            return new($"{Cheats.Last(cls)}.{name}", cls, f.Name, null, Worth(Math.Max(-1, Cheats.Person(cls)) - (e.Foreign(e.Get(k)?.Module) ? 2 : 0), f, name), o);
+            return new($"{Cheats.Last(cls)}.{name}", cls, f.Name, null, Worth(Math.Max(-1, Cheats.Person(cls)) - (e.Foreign(e.Get(k)?.Module) || Ways.Odd(cls) ? 2 : 0), f, name), o);
         }
         /// <summary>How likely a player means this number: by whose it is, and what it is called.</summary>
         internal static double Worth(double person, Field f, string name) => 1 + person + (f.Kind is Kind.Pointer ? -1 : 1) - (Cheats.Words(name).Any(aside.Contains) ? 0.5 : 0) + (Cheats.Watched(name) ? 0.5 : 0);
@@ -102,20 +102,90 @@ namespace PCEngine
                 var there = like.Select(x => x.hit.At).ToHashSet();
                 l = like.Concat(l.Where(x => !there.Contains(x.Item1.At))).ToList();
             }
+            if (all && e is UnityView or NetView or ReView)
+                Listed(s, p, l);
             if (all)
                 l = l.Select((x, i) => (x, i)).OrderByDescending(x => x.x.Item2?.Score ?? 0).ThenBy(x => /* 1234 was typed: 1234.81 fits too, but less */ x.x.h.Kind is Kind.Float or Kind.Double && Values.Number(x.x.h.Kind, x.x.h.Before) is var v && Math.Abs(v - Math.Round(v)) > 1e-3 ? 1 : 0).ThenBy(x => x.i).Select(x => x.x).ToList();
             if (all && u != null)
                 Lively(p, l);
             if (all)
-                Alone(l);
+                Alone(l, sc.Followed);
+            if (all && e is UnityView or NetView or ReView)
+                for (int i = 0; i < l.Count && i < 24; i++)
+                    if (l[i].Item2 is { Field: { } f, Object: not 0 } own && Cheats.Counts(f) && own.Name.EndsWith("." + f))
+                        try
+                        {
+                            if (s.Tags.Thing(own.Object) is { } thing)
+                                l[i] = (l[i].Item1, own with
+                                {
+                                    Name = $"{own.Name[..^(f.Length + 1)]}[{thing}].{f}",
+                                    Field = thing
+                                });
+                        }
+                        catch (Exception x) when (x is BadAddress or InvalidOperationException) { }
+            if (all)
+                Alone(l, sc.Followed);
             return l.Take(max).ToList();
         }
-        /// <summary>Money often lies in no object of the player's, but in the game's own. When only one or two of all the places are called like something a player watches, they are the ones.</summary>
-        static void Alone(List<(Hit h, Owned own)> l)
+        /// <summary>What lies in a list belongs to whoever has the list: Backpack.slots[Rope].count.</summary>
+        static void Listed(Shapes s, Proc p, List<(Hit h, Owned own)> l)
+        {
+            var e = s.Engine;
+            var rows = Enumerable.Range(0, l.Count).Where(i => l[i].own is { Field: null, Object: not 0 }).GroupBy(i => l[i].own.Object).ToDictionary(g => g.Key, g => g.ToList());
+            if (rows.Count is 0 or > 500)
+                return;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var line = rows;
+            for (int deep = 0; deep < 2 && line.Count > 0; deep++) /* the array, then the list around it */
+            {
+                var next = new Dictionary<long, List<int>>();
+                foreach (var (where, value) in Engines.Holding(p, line.Keys.ToHashSet(), 5000, true))
+                    try
+                    {
+                        var its = line[value].Where(i => l[i].own.Field == null).ToList();
+                        if (its.Count == 0)
+                            continue;
+                        var f = e.StaticAt(where);
+                        string cls = f?.Owner;
+                        if (f == null)
+                        {
+                            var (h, k) = Before(e, p, where, null);
+                            if (k == 0)
+                                continue;
+                            long place = l[its[0]].h.At;
+                            if (e.Holds(h, null) is { } box && box.First <= place && place < box.First + box.Count * box.Size)
+                            {
+                                next[h] = its;
+                                continue;
+                            }
+                            cls = e.Get(k)?.Name;
+                            if (Ways.Odd(cls) || e.Foreign(e.Get(k).Module))
+                                continue;
+                            f = s.Fields(k).FirstOrDefault(f => !f.Static && f.Via == 0 && f.Kind == Kind.Pointer && f.Offset == where - h);
+                        }
+                        if (f == null || Ways.Odd(cls) || e.Holds(where, f) is not { Size: > 0 } held)
+                            continue;
+                        foreach (int i in its)
+                            if (Ways.Entry(s, p, where, f, new(l[i].h.At, "", true)) is { } entry)
+                            {
+                                var part = held.Plain ? held.Parts[0] : Ways.In(held.Parts, (l[i].h.At - held.First) % held.Size, p.PtrSize);
+                                var name = part is { Name: not "" } ? part.Name : f.Name;
+                                var label = entry.tail[1..entry.tail.IndexOf(']')];
+                                var called = long.TryParse(label, out _) ? name : part is { Name: not "" } && !Cheats.Counts(part.Name) ? label + " " + part.Name : label;
+                                l[i] = (l[i].h, new($"{Cheats.Last(cls)}.{f.Name}{entry.tail}", cls, called, null, Worth(Math.Max(-1, Cheats.Person(cls)), part, name), l[i].own.Object));
+                            }
+                    }
+                    catch (Exception x) when (x is BadAddress or InvalidOperationException) { }
+                line = next;
+            }
+            Log.Write($"in lists: {rows.Count} of them in {clock.ElapsedMilliseconds} ms");
+        }
+        /// <summary>Money often lies in no object of the player's, but in the game's own. When only one or two of all the places are called like something a player watches, they are the ones. So they are when they changed with the number, whatever they are called.</summary>
+        static void Alone(List<(Hit h, Owned own)> l, bool followed)
         {
             if (l.Count == 0 || l[0].own?.Score >= 4.5)
                 return;
-            var few = l.Where(x => x.own is { Score: >= 1.5, Field: not null } o && Cheats.Watched(o.Field) && !Cheats.Words(o.Field).Any(aside.Contains)).Take(3).ToList();
+            var few = l.Where(x => x.own is { Score: >= 1.5, Field: not null } o && (followed && !Ways.Odd(o.Class) || Cheats.Watched(o.Field)) && !Cheats.Words(o.Field).Any(aside.Contains)).Take(3).ToList();
             if (few.Count is 0 or 3)
                 return;
             foreach (var x in few)

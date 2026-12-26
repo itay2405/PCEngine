@@ -539,21 +539,25 @@ namespace PCEngine
         /// <summary>Things by the name their makers gave them, as the objects that have those names: act("Inventory.AddItem", "Sword", 1).</summary>
         IReadOnlyList<string> Named_(string full, IReadOnlyList<string> given)
         {
-            var u = E as UnityView;
-            if (E is not (UnityView or NetView) || given.All(g => g is "you" or "null" or "true" or "false" || double.TryParse(g, NumberStyles.Float, CultureInfo.InvariantCulture, out _)))
-                return given;
             GameMethod m;
             try
             {
                 m = Method(full, given.Count);
             }
             catch (ArgumentException) { return given; }
-            if (m.Takes.Count != given.Count)
+            return Worded(m, given);
+        }
+        /// <summary>What a call is given, in the game's own terms: a word from a list becomes its number, the name of a thing its address.</summary>
+        internal IReadOnlyList<string> Worded(GameMethod m, IReadOnlyList<string> given)
+        {
+            var u = E as UnityView;
+            if (E is not (UnityView or NetView) || m.Takes.Count != given.Count || given.All(g => g is "you" or "null" or "true" or "false" || double.TryParse(g, NumberStyles.Float, CultureInfo.InvariantCulture, out _)))
                 return given;
             return given.Select((g, i) =>
             {
-                if (m.Takes[i] is { kind: not Kind.Pointer, type: { } list } && ClassOf(list) is { Parent: "Enum" or "System.Enum" } names && E.Listed(names.Id)?.Where(x => x.Value.Equals(g, StringComparison.OrdinalIgnoreCase)).Select(x => (long?)x.Key).FirstOrDefault() is { } number)
-                    return number.ToString(CultureInfo.InvariantCulture);
+                g = g.Trim();
+                if (m.Takes[i] is { kind: not Kind.Pointer, type: { } list, name: var called } && !double.TryParse(g, NumberStyles.Float, CultureInfo.InvariantCulture, out _) && ClassOf(list) is { Parent: "Enum" or "System.Enum" } names && E.Listed(names.Id) is { Count: > 0 } words)
+                    return words.Where(x => x.Value.Equals(g, StringComparison.OrdinalIgnoreCase)).Select(x => (long?)x.Key).FirstOrDefault()?.ToString(CultureInfo.InvariantCulture) ?? throw new ArgumentException($"\"{g}\" doesn't fit {called}. It can be {string.Join(", ", words.Values.OrderByDescending(x => x.Contains(g, StringComparison.OrdinalIgnoreCase)).Take(30))}{(words.Count > 30 ? $" and {words.Count - 30} more: class name={names.Name} lists them" : "")}.");
                 if (m.Takes[i] is not { kind: Kind.Pointer, type: { } type } || u == null || type == "System.String" || g is "you" or "null" || long.TryParse(g, NumberStyles.HexNumber, null, out var at) && u.ClassAt(at) != 0 || ClassOf(type) is not { } c || u.Assets(c.Id, 5000) is not { } all)
                     return g;
                 var hit = all.Where(x => x.name.Equals(g, StringComparison.OrdinalIgnoreCase)).ToList();

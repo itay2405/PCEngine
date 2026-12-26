@@ -13,10 +13,13 @@ namespace PCEngine
         static readonly HashSet<string> tagging = W("id type kind name stat key tag label identifier definition def data item resource currency attribute info config asset so scriptable object"), number = W("count amount quantity qty stack stacks num number owned"), pile = W("item items stack stacks slot inventory consumable consumables ingredient ingredients material materials currency resource resources pickup loot");
         /// <summary>A field that may say what an object is: statId, itemType, data.</summary>
         internal static bool Tagging(string field) => Words(field) is { Length: > 0 and < 4 } w && w.All(tagging.Contains);
+        /// <summary>A field whose text is what the object is called.</summary>
+        internal static bool Naming(string field) => Words(field) is { Length: > 0 } w && w[^1] is "name" or "id" or "key" or "title" or "identifier";
         /// <summary>So and so many of a thing: an entry in a bag or a purse.</summary>
         static bool Piled(string[] cw) => cw.Length is > 0 and < 5 && Is(cw, pile) && !Is(cw, W("ui view panel button editor settings drag tooltip icon shop store vendor reward drop recipe cost price requirement required craft crafting spawn spawner generator table database event quest objective achievement manager controller system request requested response animation effect trigger gift collectable spec persist persisted exchange startup page"));
         /// <summary>Called an item and nothing else: whatever tells them apart, its count is how many you have.</summary>
         static bool Things(string[] cw) => cw.Where(x => x.Length > 1).ToArray() is { Length: 1 or 2 } w && w.All(x => x is "item" or "stack" or "slot" or "inventory" or "entry" or "consumable" or "material");
+        internal static bool Counts(string field) => Amount(Words(field));
         static bool Amount(string[] w) => w.Length is > 0 and < 4 && Is(w, number) && w.All(x => number.Contains(x) || x is "current" or "cur" or "item" or "items" or "of" or "value" or "in" or "the" or "total");
 
         /// <summary>Whether it is bad to have: guilt, poisoned. A resistance to it is not.</summary>
@@ -67,56 +70,7 @@ namespace PCEngine
 
     public sealed partial class AiTools
     {
-        readonly Dictionary<long, string> tagged = new();
-        /// <summary>What a field of an object says it is: a text, a word from a list, or the name of the thing it leads to. Null when it says nothing.</summary>
-        string Tag(long obj, Field f)
-        {
-            var g = G;
-            var e = E;
-            int size = Values.Size(f.Kind, g.PtrSize);
-            if (size is < 1 or > 8)
-                return null;
-            long at = f.In(g, obj);
-            var b = g.Read(at, size);
-            if (f.Names != 0)
-                return e.Word(f.Names, size switch
-                {
-                    1 => b[0],
-                    2 => BitConverter.ToInt16(b),
-                    4 => BitConverter.ToInt32(b),
-                    _ => BitConverter.ToInt64(b)
-                }, size);
-            if (f.Kind != Kind.Pointer)
-                return null;
-            string Quoted(string s) => s?.Length is > 2 and < 80 && s[0] == '"' ? s[1..^1] : null;
-            if (Quoted(S.Shapes.Show(f, b)) is { } own)
-                return own;
-            long to = g.ReadPtr(at);
-            if (to == 0)
-                return null;
-            lock (tagged)
-                if (tagged.TryGetValue(to, out var had))
-                    return had;
-            string says = null;
-            if (e is UnityView u)
-                says = u.Called(to);
-            if (string.IsNullOrEmpty(says) && e.Get(e.ClassAt(to))?.Fields is { } fs)
-                foreach (var x in fs.Where(x => !x.Static && x.Kind == Kind.Pointer && Cheats.Words(x.Name) is { Length: > 0 } w && w[^1] is "name" or "id" or "key" or "title" or "identifier").OrderBy(x => x.Name.Length))
-                    if (Quoted(S.Shapes.Show(x, g.Read(x.In(g, to), g.PtrSize))) is { } t)
-                    {
-                        says = t;
-                        break;
-                    }
-            if (says == "")
-                says = null;
-            lock (tagged)
-            {
-                if (tagged.Count > 20000)
-                    tagged.Clear();
-                tagged[to] = says;
-            }
-            return says;
-        }
+        string Tag(long obj, Field f) => S.Shapes.Tags.Said(obj, f);
         /// <summary>The names the living objects of a class go by, when one of its fields tells them apart.</summary>
         (string, List<(string, int, string)>)? Tags(ClassInfo c)
         {

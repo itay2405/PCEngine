@@ -169,6 +169,40 @@ namespace Arena
             Sheet.Foe = new Sheet { stats = new List<RangeStat> { All[4] } };
         }
     }
+    /// <summary>What it is stands in another object, as games keep it: the thing itself and its description.</summary>
+    public class Thing
+    {
+        public string Name;
+    }
+    public class Weapon
+    {
+        public Thing data; public int ammo;
+    }
+    public class Potion
+    {
+        public int left;
+    }
+    public struct Slot
+    {
+        public Thing item; public int count;
+    }
+    public class Crate
+    {
+        public int nails;
+    }
+    /// <summary>What someone carries, kept in all the ways games do it.</summary>
+    public class Backpack
+    {
+        static readonly Thing bow = new Thing { Name = "Bow" }, sword = new Thing { Name = "Sword" }, rope = new Thing { Name = "Rope" }; public static Backpack Mine = new Backpack();
+        public List<Weapon> weapons = new List<Weapon> { new Weapon { data = sword, ammo = 64101 }, new Weapon { data = bow, ammo = 64102 } }; public Slot[] slots = { new Slot { item = rope, count = 64103 }, new Slot { item = bow, count = 64104 } };
+        public List<object> mixed = new List<object> { new Crate { nails = 1 }, new Potion { left = 64105 }, new Crate { nails = 64106 } }; public Dictionary<Thing, int> many = new Dictionary<Thing, int> { [sword] = 1, [rope] = 64107 };
+        public static void Shuffle()
+        {
+            Mine.weapons.Reverse();
+            Array.Reverse(Mine.slots);
+            Mine.mixed.Insert(0, new Crate());
+        }
+    }
     public class Sheet
     {
         public static Sheet Hero, Foe; public List<RangeStat> stats;
@@ -227,6 +261,7 @@ namespace Arena
             Asked.Half(2);
             CheatMenu.One.Wiped = 0;
             RangeStat.Fill();
+            Backpack.Mine.ToString();
             Wallet.Mine = new Wallet();
             Wallet.Mine.creditsRef.Increase(0);
             Console.WriteLine("ready");
@@ -237,6 +272,8 @@ namespace Arena
                     p.Hurt(20, 1.5f);
                 if (l == "heal")
                     p.Health = 100;
+                if (l == "shuffle")
+                    Backpack.Shuffle();
                 if (l == "rest")
                 {
                     Console.WriteLine("rest " + p.Rest(2, 1) + " nap " + p.Nap(2, 1));

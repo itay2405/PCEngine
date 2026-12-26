@@ -490,11 +490,16 @@ namespace PCEngine
             {
                 if (parts[i][0] == '[')
                 {
-                    if (f == null || e.Holds(to, f) is not { Each: not null } h || h.Find(parts[i][1..^1]) is not (>= 0 and var n_))
+                    if (f == null || e.Holds(to, f) is not { } h)
                         break;
-                    to = h.At(n_);
-                    f = h.Part(to);
-                    to += f.Offset;
+                    long nth = h.Find(parts[i][1..^1]);
+                    if (nth < 0 && (nth = s.Tags.Find(h, parts[i][1..^1])) < 0)
+                        break;
+                    to = h.At(nth);
+                    f = h.Plain ? h.Part(to) : i + 1 < parts.Length ? h.Parts.FirstOrDefault(x => x.Name == parts[i + 1]) : null;
+                    if (!h.Plain)
+                        i++;
+                    to = f == null ? 0 : to + f.Offset;
                     continue;
                 }
                 if (f != null)

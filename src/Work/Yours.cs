@@ -180,19 +180,5 @@ namespace PCEngine
                 return To((o == 0 ? root : o.ToString("X")) + "." + path) != 0;
             };
         }
-        /// <summary>The place in a list whose entry says it is this: StatList[HEALTH], where each has a word from a list of names. -1 when none does, or when the entries have no such word.</summary>
-        long Entry(Held h, string key)
-        {
-            if (h.Key != null || h.Plain || h.Count is < 1 or > 5000 || h.Size is < 2 or > 4096 || h.Tag is not { } tag)
-                return -1;
-            int size = Values.Size(tag.Kind, G.PtrSize);
-            if (size is < 1 or > 8 || tag.Offset + size > h.Size)
-                return -1;
-            var all = G.Read(h.First, (int)h.Count * h.Size);
-            for (int i = 0; i < h.Count; i++)
-                if (string.Equals(E.Word(tag.Names, (long)Values.Number(tag.Kind, all.AsSpan(i * h.Size + tag.Offset, size).ToArray()), size), key, StringComparison.OrdinalIgnoreCase))
-                    return i;
-            return -1;
-        }
     }
 }

@@ -38,7 +38,7 @@ namespace PCEngine
         }
         sealed class Set : IDisposable
         {
-            public Block[] Blocks; public long Count; public SafeFileHandle File; long end; public Match Mode; public double Said; public string Typed; ILookup<long, Block> by; public ILookup<long, Block> By => by ??= Blocks.ToLookup(b => b.Base);
+            public Block[] Blocks; public long Count; public SafeFileHandle File; long end; public Match Mode; public double Said; public string Typed; /* 1 when the number typed is higher than the one before, -1 when lower: what was counted in fractions has to have moved that way too */ public int Moved; ILookup<long, Block> by; public ILookup<long, Block> By => by ??= Blocks.ToLookup(b => b.Base);
             public bool Dense => File != null;
             public long Put(ReadOnlySpan<byte> b)
             {
@@ -60,7 +60,7 @@ namespace PCEngine
         /// <summary>What the last search was, so the next one can go on the same way.</summary>
         public Match Mode => now?.Mode ?? Match.Exact;
         /// <summary>The number that was looked for last, as it was typed.</summary>
-        public string Typed => now?.Typed;
+        public string Typed => now?.Typed; /* two different numbers were typed, so what is left has changed as the game's number did */ public bool Followed => now?.Moved is 1 or -1;
         /// <summary>Which search "went up" and the like compare with: null the last one, "" the first one, or the name of a saved one.</summary>
         public string Versus; public IEnumerable<string> Saved => saved.Keys;
         /// <summary>Keeps the results as they are now under a name, to compare with later.</summary>
@@ -217,6 +217,9 @@ namespace PCEngine
             var from = now;
             var found = new List<Block>[from.Blocks.Length];
             var set = new Set { Mode = match == Match.Hidden || from.Mode == Match.Hidden ? Match.Hidden : match, Said = from.Said, Typed = match == Match.Exact ? a : null };
+            if (set.Typed != null && Num(set.Typed) is { } said && Num(from.Typed) is { } before)
+                set.Moved = said.CompareTo(before);
+            static double? Num(string t) => double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : null;
             int done = 0;
             if (match == Match.Hidden)
             {
@@ -724,7 +727,7 @@ namespace PCEngine
                     Match.IncreasedBy => big ? r.Has(unchecked(long.CreateTruncating(v) - long.CreateTruncating(was))) : r.Has(double.CreateTruncating(v) - double.CreateTruncating(was)),
                     Match.DecreasedBy => big ? r.Has(unchecked(long.CreateTruncating(was) - long.CreateTruncating(v))) : r.Has(double.CreateTruncating(was) - double.CreateTruncating(v)),
                     Match.Hidden => Coder.Of(int.CreateTruncating(was), r.lo, int.CreateTruncating(v), r.hi) != null,
-                    _ => big ? r.Has(long.CreateTruncating(v)) : r.Has(double.CreateTruncating(v))
+                    _ => big ? r.Has(long.CreateTruncating(v)) : r.Has(double.CreateTruncating(v)) && (set.Moved == 0 || k is not (Kind.Float or Kind.Double) || Math.Sign(v.CompareTo(was)) == set.Moved)
                 };
                 if (ok && (!auto || Sensible(k, double.CreateTruncating(v), double.CreateTruncating(was))))
                     c.Add(off);
