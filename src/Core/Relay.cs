@@ -13,8 +13,8 @@ namespace PCEngine
         /* A thread can hide from debuggers, and some copy protections do that to a game's main thread. Windows then gives its breakpoints to the game
            instead of the debugger, and the game crashes. So a small piece of code in the game takes them, says so in a table and waits there until the
            debugger has answered. What the debugger reads and changes of such a thread is the record it goes on with. */
-        const int Hiders = 16, Row = 0x20, First = 0x10, Slow = 0x4000, Patience = 0x1400;
-        long table, handler; int shy; readonly Dictionary<int, long> rows = new(); readonly HashSet<int> deaf = new(); readonly Dictionary<IntPtr, long> held = new(); long busy;
+        const int Hiders = 16, Row = 0x20, First = 0x10, Slow = 0x4000, Clock = 0x7FFE0320 /* Windows' clock, readable in every program: 64 ticks a second */, Patience = 10 * 64;
+        long table, handler; int shy; readonly Dictionary<int, long> rows = new(); readonly HashSet<int> deaf = new(); readonly Dictionary<IntPtr, (long record, long row)> held = new(); long busy;
         [DllImport("ntdll")] static extern int NtQueryInformationThread(IntPtr h, int what, byte* data, int size, IntPtr got);
         static bool Hides(IntPtr thread)
         {
@@ -72,7 +72,7 @@ namespace PCEngine
             string A = x ? "rax" : "eax", B = x ? "rbx" : "ebx", S = x ? "rsi" : "esi", D = x ? "rdi" : "edi", ptr = x ? "qword ptr" : "dword ptr";
             void I(string line) => c.Raw(Assembler.Line(line, 0, x));
             void If(byte cc, string name) => c.Rel(to(name), 0x0F, cc);
-            const byte Same = 0x84, Other = 0x85, Below = 0x82;
+            const byte Same = 0x84, Other = 0x85, Below = 0x82, NotBelow = 0x83;
             I("push " + B);
             I("push " + S);
             I("push " + D);
@@ -108,14 +108,17 @@ namespace PCEngine
             I($"mov {A}, 0x{table:X}");
             I($"mov esi, dword ptr [{A}]");
             I("xor edi, edi");
+            I($"mov {A}, 0x{Clock:X}");
+            I($"mov eax, dword ptr [{A}]");
+            I($"mov dword ptr [{B}+0x14], eax");
             I($"mov dword ptr [{B}+0x4], 0x1");
             mark("wait");
             I($"mov eax, dword ptr [{B}+0x4]");
             I("cmp eax, 0x1");
             If(Other, "answered");
-            I("inc edi");
             I($"cmp edi, 0x{Slow:X}");
-            If(Same - 1, "sleep");
+            If(NotBelow, "sleep");
+            I("inc edi");
             I("pause");
             c.Jmp(to("wait"));
             mark("sleep");
@@ -127,10 +130,15 @@ namespace PCEngine
             I("cmp eax, esi");
             If(Same, "silence");
             I("mov esi, eax");
-            I($"mov edi, 0x{Slow:X}");
+            I($"mov {A}, 0x{Clock:X}");
+            I($"mov eax, dword ptr [{A}]");
+            I($"mov dword ptr [{B}+0x14], eax");
             c.Jmp(to("wait"));
             mark("silence");
-            I($"cmp edi, 0x{Slow + Patience:X}");
+            I($"mov {A}, 0x{Clock:X}");
+            I($"mov eax, dword ptr [{A}]");
+            I($"sub eax, dword ptr [{B}+0x14]");
+            I($"cmp eax, 0x{Patience:X}");
             If(Below, "wait");
             I($"mov {A}, {ptr} [{B}+0x8]");
             I($"mov dword ptr [{A}+0x{(x ? 0x70 : 0x18):X}], 0x0");
@@ -212,7 +220,7 @@ namespace PCEngine
                 bool ours = true;
                 if (threads.TryGetValue(tid, out var h))
                 {
-                    held[h] = p.Is64 ? BitConverter.ToInt64(all, o + 8) : BitConverter.ToUInt32(all, o + 8);
+                    held[h] = (p.Is64 ? BitConverter.ToInt64(all, o + 8) : BitConverter.ToUInt32(all, o + 8), row);
                     try
                     {
                         ours = BitConverter.ToUInt32(all, o + 0x10) == 0x80000003 ? Break(tid, p.Is64 ? BitConverter.ToInt64(all, o + 0x18) : BitConverter.ToUInt32(all, o + 0x18)) : Trap(tid);
@@ -221,7 +229,8 @@ namespace PCEngine
                 }
                 try
                 {
-                    p.Write(row + 4, BitConverter.GetBytes(ours ? 2 : 3));
+                    if (p.I32(row + 4) == 1)
+                        p.Write(row + 4, BitConverter.GetBytes(ours ? 2 : 3));
                 }
                 catch (BadAddress) { }
             }
@@ -241,6 +250,7 @@ namespace PCEngine
         }
 
         /// <summary>The whole game stands still at a breakpoint of its own, but not at one of a hidden thread: then the others are held.</summary>
+        // shortcut: if PCEngine is killed in the middle of such a stop, the others stay held. Windows 11 can tie that to a handle (NtChangeThreadState)
         List<IntPtr> Hush(int tid)
         {
             var o = new List<IntPtr>();
@@ -254,7 +264,7 @@ namespace PCEngine
         const int Record64 = 0x4D0, Record32 = 0x2CC;
         bool FromRecord(IntPtr h)
         {
-            if (!held.TryGetValue(h, out var at) || !p.TryRead(at, p.Is64 ? Record64 : Record32, out var b))
+            if (!held.TryGetValue(h, out var at) || !p.TryRead(at.record, p.Is64 ? Record64 : Record32, out var b))
                 return false;
             b.CopyTo(new Span<byte>(ctx, CtxSize));
             return true;
@@ -263,10 +273,12 @@ namespace PCEngine
         {
             if (!held.TryGetValue(h, out var at))
                 return false;
+            if (!p.TryRead(at.row + 4, 4, out var state) || BitConverter.ToInt32(state) != 1)
+                return true; // PCEngine was away for so long that the game went on by itself
             *(uint*)(c + (p.Is64 ? 0x30 : 0)) |= 0x10; // with its breakpoints
             try
             {
-                p.Write(at, new Span<byte>(c, p.Is64 ? Record64 : Record32).ToArray());
+                p.Write(at.record, new Span<byte>(c, p.Is64 ? Record64 : Record32).ToArray());
             }
             catch (BadAddress) { }
             return true;

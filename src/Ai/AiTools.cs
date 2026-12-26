@@ -1228,7 +1228,7 @@ namespace PCEngine
                         if (d == null)
                             return "None.";
                         var o = new List<string>();
-                        while (o.Count < 200 && d.Lines.TryDequeue(out var l))
+                        while (o.Count < 200 && d.ForAi.TryDequeue(out var l))
                             o.Add(l);
                         return o.Count == 0 ? "None since the last look." : string.Join("\n", o);
                     }

@@ -50,7 +50,7 @@ namespace PCEngine
             /// <summary>Only counts when this holds. / Written each time. / Stops only after this many hits.</summary>
             public Expr If; public string LogText; internal Func<Expr.At, string> Line; public int After;
         }
-        public INames Names; public readonly ConcurrentQueue<string> Lines = new();
+        public INames Names; public readonly ConcurrentQueue<string> Lines = new(), /* the same for an AI, which looks beside the window */ ForAi = new();
         /// <summary>Why the game is frozen, when it isn't a breakpoint or a step.</summary>
         public string Why
         {
@@ -660,8 +660,15 @@ namespace PCEngine
                         return false;
                 }
                 catch (Exception e) when (e is BadAddress or AsmError) { return false; }
-                if (s.Line != null && s.Hits > s.After && Lines.Count < 20000)
-                    Lines.Enqueue(s.Line(at));
+                if (s.Line != null && s.Hits > s.After)
+                {
+                    var said = s.Line(at);
+                    if (Lines.Count < 20000)
+                        Lines.Enqueue(said);
+                    ForAi.Enqueue(said);
+                    if (ForAi.Count > 5000)
+                        ForAi.TryDequeue(out _);
+                }
             }
             if (!s.Touches.TryGetValue(r.Ip, out var t))
                 t = new Touch { Ip = r.Ip };
