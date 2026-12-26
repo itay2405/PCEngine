@@ -50,6 +50,20 @@ Ways that last, which PCEngine shows with an `@` in front, can be used as they a
 
 `cheats` lists what the game's own names suggest, each as one line of Lua; `find=` shows more than the best. In C++ games without field names it lists guesses by what the numbers do (`int_EC` is the whole number at +EC): try them, most of the lower ones are wrong. `cheats do=steer name=Health at=<address> type=float lose=0 others_lose=10` makes one from any number, with nothing known about the game: it waits until the game changes the number (`seconds=`), so let it change meanwhile. `cheats do=make name=... line=...` keeps one and switches it on; off or detach puts everything back. `cheats do=submit name=...` answers with a link that offers the cheat to [PMod](https://github.com/itay2405/PMod); it sends nothing, the user does that in the browser.
 
+**A cheat that is on is not yet a cheat that works.** `cheats do=prove` switches it on, watches, switches it off and looks whether everything went back: with `name=` for a saved one, `line=` for one that isn't kept, `find=health max=8` for ready ones, or nothing for all saved ones. Something has to happen in the game meanwhile (`seconds=`), so ask the player, or let a script play. The answer begins with one word:
+
+| Answer | Means |
+|---|---|
+| `Works` | the game wanted it otherwise and the cheat decided, or the changed code ran |
+| `In use` | the number was set and the game reads it |
+| `Set` | the number was set; the game neither changed nor read it meanwhile |
+| `Waiting for the game` | in place, but the game didn't come by |
+| `Nothing there yet` | no object it could work on exists now |
+| `Only a copy` | the game writes its own number back all the time: take another way |
+| `Can't start`, `Doesn't go back` | with the reason, or how much stayed changed |
+
+Don't tell the user that a cheat works when the answer is only `Set` or `Waiting`.
+
 | Line | What it does |
 |---|---|
 | `damage("Class.TakeDamage", 0.5)` | hits count half; 0 is none, 1000 kills |

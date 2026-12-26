@@ -45,7 +45,7 @@ Nobody pushes to `main` directly, and nobody force-pushes a branch someone else 
 
 ## Rules that don't bend
 
-- **No getting around anti-cheats, and no cheats against other people.** Try online features only on servers of your own or against bots.
+- **No getting around the anti-cheat of a real game, and no cheats against other people.** The course teaches protections on a guard of our own in the practice game. Try online features only on servers of your own or against bots.
 - **Never test on a game somebody is playing,** and back up its saves first.
 - **Don't copy code** from Cheat Engine, PINCE, Cutter, x64dbg, IDA or Ghidra, and nothing from a game's files goes into this repository.
 - **No passwords, keys, names or paths of real people** in code, tests, pictures or commits. GitHub can [hide your mail address](https://github.com/settings/emails) in commits.

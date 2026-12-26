@@ -55,7 +55,7 @@ Low floor, very high ceiling: the first cheat needs no knowledge, and nothing is
 
 ## Not planned
 
-- Getting around anti-cheats, or cheats for games against other people.
+- Getting around the anti-cheat of a real game, or cheats for games against other people. (The course has a guard of its own, made to be beaten.)
 - Drivers, or anything that needs admin rights to work.
 - Collecting usage data.
 - Being a general disassembler for every processor. IDA and Ghidra do that well.

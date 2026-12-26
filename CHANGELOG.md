@@ -2,6 +2,10 @@
 
 ## Next
 
+- **Check it: a cheat says whether it works.** In *Cheats*, point at a cheat and press *Check it*: PCEngine switches it on, watches whether the game comes by, switches it off and looks whether everything went back. A sign beside the cheat keeps the answer: Works, In use, Set, Waiting for the game, Only a copy. While a cheat is on, the sign follows what it does. For AIs: `cheats do=prove`.
+- **Switching off puts more back.** A number the game never changes itself, like a price or an enemy's health in its data, stayed changed when a cheat that held or limited it was switched off. It goes back now.
+- Multipliers are no longer offered for functions they can't sit in.
+- `tools/live.py` checks the cheats of a real game unattended and puts its saves back.
 - **Lessons in a real game.** *Learn* has a third chapter, played in AssaultCube, a free open-source shooter, against bots on your own computer: from finding your health to a cheat that keeps you alive and not them, and the camera. PCEngine knows the right answers there too and ticks them off. More games follow.
 - Lua games: every number in a table has its name now. When chance put a plain number first in the table, or the table was long, PCEngine didn't see whose number it was, and "everyone else loses 10×" was refused.
 - **Submit a cheat to PMod.** When a cheat works, *Submit to PMod* opens PMod's page in your browser with the game, its version and the cheat filled in. PCEngine sends nothing itself: you read it over and press Create, or don't.

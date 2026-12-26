@@ -14,9 +14,9 @@ What it is all for: [the vision](VISION.md). Why these, and in this order: [wher
 
 | | Task | Size | Where |
 |---|---|:-:|---|
-| T-50 | *Check it*: watch what a cheat touches, switch it on, compare, switch it off, compare again. One of four answers: works, runs but changed nothing yet, never ran, didn't go back | M | new, `Cheats.cs`, `CheatsPanel.cs` |
-| T-51 | The same for AIs: `cheats do=prove`, for one or for all | S | `AiTools.cs` |
-| T-52 | A script anyone can run on a game they have: starts it without window or sound, copies its saves, proves its cheats, puts everything back, and writes the line for the table | M | `tools`, `matrix.txt` |
+| T-50 | ✅ *Check it*: watch what a cheat touches, switch it on, compare, switch it off, compare again. One of four answers: works, runs but changed nothing yet, never ran, didn't go back | M | new, `Cheats.cs`, `CheatsPanel.cs` |
+| T-51 | ✅ The same for AIs: `cheats do=prove`, for one or for all | S | `AiTools.cs` |
+| T-52 | ✅ A script anyone can run on a game they have: starts it without window or sound, copies its saves, proves its cheats, puts everything back, and writes the line for the table | M | `tools`, `matrix.txt` |
 | T-01 | Try *Make a cheat* in more real games, and fix what stops a newcomer: Godot, .NET, plain C++ | M | `MakePage.cs`, `Owners.cs` |
 
 **Done when** the check gives the right answer for cheats that work, that do nothing and that don't go back, in the practice programs of C++, Unity, Unreal, Godot and Lua · at least 20 of PMod's games are proven live (15 today, 7 of them with effects seen) · no game crashed in those runs.
