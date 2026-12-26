@@ -279,7 +279,7 @@ namespace PCEngine
             foreach (var f in new Func<string, bool>[] { Eq, Starts, Has })
                 if (l.FirstOrDefault(x => x.n.Any(f)).e is { } hit)
                     return hit;
-            throw new ArgumentException($"Nothing like \"{target}\" is on screen. There is: {string.Join(", ", l.Select(x => x.n.FirstOrDefault()).Where(x => x != null).Distinct().Take(40))}");
+            throw new ArgumentException($"Nothing like \"{target}\" is on screen. There is: {string.Join(", ", l.Select(x => x.n.FirstOrDefault()).Where(x => x != null).Distinct().Take(40))}{(typeof(T) == typeof(FrameworkElement) && l.Count == 0 ? "(no buttons)" : "")}. Rows of a list are chosen with do=pick, their menu opens with do=menu.");
         }
         static void Click(FrameworkElement b) => b.GetType().GetMethod("OnClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic, System.Type.EmptyTypes).Invoke(b, null);
         public static string Press(MainWindow w, string panel, string target)
@@ -324,6 +324,8 @@ namespace PCEngine
             var on = target != null
                 ? new List<FrameworkElement> { Find<ListBoxItem>(w, panel, target, x => new[] { Label(x) }) }
                 : Roots(w).SelectMany(r => All<FrameworkElement>(r)).Where(e => e.IsVisible && e.Focusable && Up<PageBase>(e) is { } p && w.IdOf(p) == panel).ToList();
+            if (target != null && ItemsControl.ItemsControlFromItemContainer(on[0]) is Selector list)
+                list.SelectedItem = list.ItemContainerGenerator.ItemFromContainer(on[0]); // as a right click does
             Ui.Made = null;
             Ui.OnlyMade = true;
             try

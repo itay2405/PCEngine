@@ -145,15 +145,41 @@ namespace PCEngine
                 throw new NotSupportedException($"This function takes {GameMethod.Count(m.Takes.Count)}.");
             var q = new List<string> { "call" };
             q.AddRange(Named(m));
-            q.AddRange(m.Static ? new[] { "0", "0" } : Class(self, m.Name).Split('\u0001'));
+            q.AddRange(m.Static ? new[] { "0", "0" } : Class(Now(self), m.Name).Split('\u0001'));
             for (int i = 0; i < given.Count; i++)
             {
                 var (name, type, kind) = m.Takes[i];
                 var t = given[i].Trim();
-                q.Add(kind == Kind.Pointer && type is not ("System.String" or "System.IntPtr") && t is not ("null" or "0" or "") && !type.EndsWith("&") ? long.TryParse(t.StartsWith("0x") ? t[2..] : t, NumberStyles.HexNumber, null, out var at) ? Class(at, name).Replace('\u0001', ':') : throw new NotSupportedException($"{name} is an object: give its address, or null.") : given[i]);
+                q.Add(kind == Kind.Pointer && type is not ("System.String" or "System.IntPtr") && t is not ("null" or "0" or "") && !type.EndsWith("&") ? long.TryParse(t.StartsWith("0x") ? t[2..] : t, NumberStyles.HexNumber, null, out var at) ? Class(Now(at), name).Replace('\u0001', ':') : throw new NotSupportedException($"{name} is an object: give its address, or null.") : given[i]);
             }
             var back = Inside(true, q.ToArray());
-            return back.StartsWith('@') ? back[1..] : back;
+            if (!back.StartsWith('@'))
+                return back;
+            var w = back[1..].Split('@');
+            follows[Convert.ToInt64(w[0], 16)] = Convert.ToInt64(w[1], 16);
+            return w[0];
         }
+
+        /// <summary>Where objects are now that .NET may have moved since their address was told: by that address, a place in the game that always holds the new one.</summary>
+        readonly System.Collections.Concurrent.ConcurrentDictionary<long, long> follows = new();
+        long Now(long at) => follows.TryGetValue(at, out var slot) && Ptr(slot) is var now and not 0 && now != at && !Real(at) ? now : at;
+        /// <summary>Whether an object lies there. What was left behind where one used to be looks the same.</summary>
+        bool Real(long at) => ClassAt(at) is var k and not 0 && Instances(k, int.MaxValue).Contains(at);
+        /// <summary>A place that holds the address of this object for as long as it lives, wherever .NET moves it. 0 when the game doesn't let PCEngine in. Looks through all objects, so not for the window's thread.</summary>
+        public long Follow(long at)
+        {
+            foreach (var slot in follows.Values)
+                if (Ptr(slot) == at)
+                    return slot;
+            if (!Real(at))
+                return 0;
+            try
+            {
+                return follows[at] = long.Parse(Inside("follow", at.ToString(CultureInfo.InvariantCulture), Ptr(at).ToString(CultureInfo.InvariantCulture)), CultureInfo.InvariantCulture);
+            }
+            catch (Exception e) when (e is NotSupportedException or InvalidOperationException or TimeoutException or System.ComponentModel.Win32Exception) { Log.Write(".NET, following an object: " + e.Message); return 0; }
+        }
+        /// <summary>The object's address now. 0 when it is gone, the same when nobody asked to follow it.</summary>
+        public long Moved(long at) => follows.TryGetValue(at, out var slot) ? Ptr(slot) : at;
     }
 }

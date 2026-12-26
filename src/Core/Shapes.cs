@@ -395,9 +395,9 @@ namespace PCEngine
                 return new Slot { Offset = i, Size = all, Kind = Kind.Bytes, Look = Look.Object, Name = f.Name, Type = f.Type, Target = h.Count > 0 ? h.First : 0, Raw = b.AsSpan(i, all).ToArray(), Value = h.Key == null ? $"{h.Count:N0} in a row" : $"{h.All(100000).Count():N0} {(f.Type.StartsWith("Set") ? "in a set" : "by name")}", Why = $"{f.Owner} keeps a list here. Open it to see what it holds." };
             }
             if (f.Bit >= 0 && i < n)
-                return new Slot { Offset = i, Size = 1, Kind = Kind.Byte, Field = f, Look = Look.Flag, Name = f.Name, Type = f.Type, Raw = new[] { b[i] }, Value = (b[i] >> f.Bit & 1) != 0 ? "true" : "false", Why = $"{f.Owner} declares {f.Name} as a switch: bit {f.Bit} of the byte {i:X} bytes in. Changing it leaves the others in that byte alone." };
+                return new Slot { Offset = i, Size = 1, Kind = Kind.Byte, Field = f, Look = Look.Flag, Name = f.Name, Type = f.Type, Raw = new[] { b[i] }, Value = (b[i] >> f.Bit & 1) != 0 ? "true" : "false", Why = $"{f.Owner} declares {f.Name} as a switch: bit {f.Bit} of the byte at +{i:X}. Changing it leaves the others in that byte alone." };
             if (f.Prop != 0 && f.Kind == Kind.Bytes && i + f.Length <= n && Engine.Said(at + i, f) is { } told)
-                return new Slot { Offset = i, Size = f.Length, Kind = Kind.Bytes, Field = f, Look = told.StartsWith('"') ? Look.Text : Look.Number, Name = f.Name, Type = f.Type, Raw = b.AsSpan(i, f.Length).ToArray(), Value = told, Why = $"{f.Owner} declares {f.Name} as {f.Type}, {i:X} bytes in." };
+                return new Slot { Offset = i, Size = f.Length, Kind = Kind.Bytes, Field = f, Look = told.StartsWith('"') ? Look.Text : Look.Number, Name = f.Name, Type = f.Type, Raw = b.AsSpan(i, f.Length).ToArray(), Value = told, Why = $"{f.Owner} declares {f.Name} as {f.Type}, at +{i:X}." };
             if (f.Target != null && f.Kind == Kind.Bytes)
             {
                 int len = Math.Min(Math.Max(1, f.Length), n - i);
@@ -418,7 +418,7 @@ namespace PCEngine
             s.Type = f.Type;
             s.Of = f.Target;
             s.Yours = f.Yours;
-            s.Why = f.Yours ? $"You read this as {f.Type}, on every {f.Owner}." : $"{f.Owner} declares {f.Name} as {f.Type}, {i:X} bytes in.";
+            s.Why = f.Yours ? $"You read this as {f.Type}, on every {f.Owner}." : $"{f.Owner} declares {f.Name} as {f.Type}, at +{i:X}.";
             return s;
         }
 

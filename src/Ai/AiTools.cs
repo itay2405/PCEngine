@@ -137,7 +137,7 @@ namespace PCEngine
                 return parts.Length == 1 ? (me, null) : Walk(me, null, parts, 1);
             }
             if (S.Shapes?.Engine is { } en && en.Classes().FirstOrDefault(x => x.Name == s) is { } whole)
-                return (en.Instances(whole.Id, 1).FirstOrDefault() is var one and not 0 ? one : throw new InvalidOperationException($"No {whole.Name} exists right now."), null);
+                return (Cheats.One(en, whole.Id).at is var one and not 0 ? one : throw new InvalidOperationException($"No {whole.Name} exists right now."), null);
             if (S.Shapes?.Engine is not { } e || parts.Length < 2 && s[0] != '/')
                 throw new ArgumentException($"\"{s}\" leads nowhere: {why ?? "it is 0"}");
             long obj = 0;
@@ -173,7 +173,7 @@ namespace PCEngine
                 }
                 else
                 {
-                    obj = e.Instances(c.Id, 1).FirstOrDefault();
+                    obj = Cheats.One(e, c.Id).at;
                     if (obj == 0)
                         throw new InvalidOperationException($"{c.Name} has no static field {parts[i]}, and no {c.Name} exists right now.");
                 }
@@ -657,7 +657,9 @@ namespace PCEngine
             var l = E.Instances(c.Id, max + 1);
             if (l.Count == 0)
                 return $"No {c.Name} exists right now.";
-            var want = a.List("fields");
+            var want = a.List("fields").SelectMany(x => x.Split(',')).Select(x => x.Trim()).ToArray();
+            if (want.Except(E.Get(c.Id).Fields?.Select(f => f.Name) ?? want, StringComparer.OrdinalIgnoreCase).ToList() is { Count: > 0 } no && !no.Any(x => x.Contains('.') || x.StartsWith('+')))
+                throw new ArgumentException($"{c.Name} has no field {string.Join(", ", no)}. class name={c.Name} lists them.");
             return Lines(l.Select(at => { string n = E.NameAt(at); var every = S.Shapes.Read(at, Math.Min(0x800, SizeOf(at))).Where(x => x.Name != "vtable").ToList(); var slots = every.Where(x => x.Name != null); if (want.Length == 0 && !slots.Any()) slots = every.Where(x => x.Look != Look.Empty); slots = want.Length > 0 ? slots.Where(x => want.Contains(x.Name, StringComparer.OrdinalIgnoreCase)) : slots.Take(6); return $"{Hex(at)}{(n == c.Name ? "" : " " + n)}  {string.Join("  ", slots.Select(x => $"{x.Name ?? $"+{x.Offset:X}"}={x.Value}"))}"; }), max, "");
         }
         string OneObject(Args a)
@@ -722,13 +724,17 @@ namespace PCEngine
             if (with.Length != m.Takes.Count && with.Length != m.Asks && E is not RedView /* knows which can be left out */)
                 throw new ArgumentException(m.Wants);
             long on = 0;
+            int among = 1;
             if (!m.Static)
             {
-                on = a.Str("on") is { } s ? Object(s) : E is RedView r && r.YouAs(m) is var you and not 0 ? you : E.Instances(Class(a.Must("function")[..a.Must("function").Split('(')[0].LastIndexOf('.')]).Id, 1).FirstOrDefault();
+                on = a.Str("on") is { } s ? Object(s) : E is RedView r && r.YouAs(m) is var you and not 0 ? you : 0;
+                if (on == 0)
+                    (on, among) = Cheats.One(E, Class(a.Must("function")[..a.Must("function").Split('(')[0].LastIndexOf('.')]).Id);
                 if (on == 0)
                     throw new InvalidOperationException($"No {m.Owner} exists right now, and this function works on one.");
             }
-            return E.Invoke(m, on, Worded(m, with));
+            var said = E.Invoke(m, on, Worded(m, with));
+            return among > 1 ? $"{said}\nCalled on {Hex(on)}, one of {(among >= 60 ? "many" : among)} there are. on= says which: an address, or a way to it like Class.field." : said;
         }
 
         // ---- the game's own scripts ----

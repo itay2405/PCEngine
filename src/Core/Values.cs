@@ -102,6 +102,8 @@ namespace PCEngine
                     return null;
                 return ptr == 8 ? BitConverter.GetBytes(a) : BitConverter.GetBytes((uint)a);
             }
+            if (k == Kind.Byte && bool.TryParse(s, out var yes))
+                return new[] { (byte)(yes ? 1 : 0) };
             if (!(hex ? long.TryParse(s.AsSpan(2), NumberStyles.HexNumber, C, out var v) : long.TryParse(s, NumberStyles.Integer, C, out v) || k == Kind.Int64 && ulong.TryParse(s, NumberStyles.Integer, C, out var u) && (v = unchecked((long)u)) < 0))
                 return null;
             return k switch

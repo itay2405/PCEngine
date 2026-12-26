@@ -10,7 +10,7 @@ namespace PCEngine
     /// </summary>
     public static class Ways
     {
-        /* what a class there's only one of is called, and that one object */
+        /* what a class there's only one of is called, and that one object. In .NET, which moves its objects, the place that says where it is now */
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Shapes, ConcurrentDictionary<string, (long at, DateTime when)>> ones = new();
         internal sealed record End(long Place, string Tail, bool Open, bool Loose = false); /* Loose: somewhere on the way only the number in a list is known. That is right as long as the list keeps its order */ /* Open: the place lies in a list whose owner still has to say what the entry is called */
 
@@ -62,13 +62,16 @@ namespace PCEngine
             }
             var line = new Dictionary<long, End> { [o] = first };
             var seen = new HashSet<long> { o };
+            bool moves = e is NetView; // there the only object of a class is found by looking through all of them, so a static field is better
+            string last = null;
             for (int deep = 0; deep < 10 && line.Count > 0; deep++) /* a list takes two steps, a dictionary as well */
             {
                 foreach (var (obj, end) in line.OrderByDescending(x => Cheats.Person(e.Get(e.ClassAt(x.Key))?.Name ?? ""))) /* the player before a meter that shows it */
-                    if (!end.Open && Only(s, p, obj) is { } name && Done(name + end.Tail, end.Loose) is { } there)
+                    if (!moves && !end.Open && Only(s, p, obj) is { } name && Done(name + end.Tail, end.Loose) is { } there)
                         return there;
                 var from = line.GroupBy(x => e is GodotView g ? g.Whose(x.Key) : x.Key).ToDictionary(x => x.Key, x => x.First());
                 var next = new Dictionary<long, End>();
+                var listed = new HashSet<long>(); // in a list there can be more of it tomorrow
                 foreach (var (where, value) in Engines.Holding(p, from.Keys.ToHashSet(), 5000, true))
                 {
                     var (obj, end) = from[value];
@@ -100,6 +103,7 @@ namespace PCEngine
                     if (e.Holds(h, null) is { } inner && inner.First <= place && place < inner.First + inner.Count * inner.Size)
                     {
                         seen.Add(h);
+                        listed.Add(obj);
                         next[h] = new(place, end.Tail, true, end.Loose);
                         continue;
                     }
@@ -118,10 +122,16 @@ namespace PCEngine
                         next[h] = new(where, $".{field.Name}{entry.tail}", false, entry.loose);
                     }
                 }
+                if (moves)
+                    foreach (var (obj, end) in line.Where(x => !x.Value.Open && !x.Value.Loose && !listed.Contains(x.Key)).OrderByDescending(x => Cheats.Person(e.Get(e.ClassAt(x.Key))?.Name ?? "")))
+                        if ((last == null || deep < 4) && Only(s, p, obj) is { } name)
+                            last = name + end.Tail; // the farthest: a stage or a game rather than one of its parts
                 line = next;
             }
-            return spare;
+            return spare ?? (last == null ? null : Named(last));
         }
+        /// <summary>For an object without a name in .NET, which moves its objects: over a place that always says where it is now. Holds until the game ends.</summary>
+        public static Address Follow(Shapes s, Proc p, long at) => s?.Engine is NetView e && Owners.Before(e, p, at, null) is { k: not 0 } x && e.Follow(x.o) is var slot and not 0 ? new Address { Offset = slot, Steps = new[] { (int)(at - x.o) } } : null;
         internal static Field In(IEnumerable<Field> l, long off, int ptr) => l.Where(f => !f.Static && f.Via == 0 && f.Offset <= off && off < f.Offset + Math.Max(1, Values.Size(f.Kind, ptr))).OrderByDescending(f => f.Offset).FirstOrDefault();
         /* made by the compiler, or one of many kinds of the same: no name to come back by */
         internal static bool Odd(string cls) => string.IsNullOrEmpty(cls) || cls.IndexOfAny(new[] { '<', '`', '[' }) >= 0;
@@ -151,8 +161,9 @@ namespace PCEngine
                 Known(s)[path] = (o, DateTime.UtcNow);
                 return path;
             }
-            // shortcut: .NET moves its objects about, so one found by its class may be elsewhere a moment later; only static fields count there
-            if (e is NetView || e.Instances(c.Id, 2) is not { Count: 1 } l || l[0] != o)
+            if (e.Instances(c.Id, 2) is not { Count: 1 } l || l[0] != o)
+                return null;
+            if (e is NetView net && (o = net.Follow(o)) == 0)
                 return null;
             Known(s)[c.Name] = (o, DateTime.UtcNow);
             return c.Name;
@@ -183,12 +194,13 @@ namespace PCEngine
             var key = c?.Name ?? parts[0];
             var known = Known(s);
             var had = known.GetValueOrDefault(key);
-            if (had.at != 0 && Lives(e, p, had.at))
-                return (had.at, null, n);
+            long there = e is NetView && had.at != 0 ? p.ReadPtr(had.at) : had.at;
+            if (there != 0 && Lives(e, p, there))
+                return (there, null, n);
             if (DateTime.UtcNow - had.when < TimeSpan.FromSeconds(2))
                 return default;
             known[key] = (0, DateTime.UtcNow);
-            System.Threading.Tasks.Task.Run(() => { long at = 0; try { at = c == null ? ((GodotView)e).Node(key) : e is not NetView && e.Instances(c.Id, 2) is { Count: 1 } l ? l[0] : 0; } catch (Exception x) when (x is BadAddress or InvalidOperationException or TimeoutException or NotSupportedException) { Log.Write($"way {key}: {x.Message}"); } known[key] = (at, DateTime.UtcNow); });
+            System.Threading.Tasks.Task.Run(() => { long at = 0; try { at = c == null ? ((GodotView)e).Node(key) : e.Instances(c.Id, 2) is { Count: 1 } l ? e is NetView net ? net.Follow(l[0]) : l[0] : 0; } catch (Exception x) when (x is BadAddress or InvalidOperationException or TimeoutException or NotSupportedException) { Log.Write($"way {key}: {x.Message}"); } known[key] = (at, DateTime.UtcNow); });
             return default;
         }
         internal static bool Lives(IEngine e, Proc p, long o)

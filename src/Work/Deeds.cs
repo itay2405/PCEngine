@@ -547,6 +547,8 @@ namespace PCEngine
             catch (ArgumentException) { return given; }
             return Worded(m, given);
         }
+        /// <summary>The words a value of this type can be, when the game's makers gave it a list. Null otherwise.</summary>
+        internal IReadOnlyDictionary<long, string> WordsOf(string type) => type != null && E is UnityView or NetView && ClassOf(type) is { Parent: "Enum" or "System.Enum" } names && E.Listed(names.Id) is { Count: > 0 } l ? l : null;
         /// <summary>What a call is given, in the game's own terms: a word from a list becomes its number, the name of a thing its address.</summary>
         internal IReadOnlyList<string> Worded(GameMethod m, IReadOnlyList<string> given)
         {
@@ -556,8 +558,8 @@ namespace PCEngine
             return given.Select((g, i) =>
             {
                 g = g.Trim();
-                if (m.Takes[i] is { kind: not Kind.Pointer, type: { } list, name: var called } && !double.TryParse(g, NumberStyles.Float, CultureInfo.InvariantCulture, out _) && ClassOf(list) is { Parent: "Enum" or "System.Enum" } names && E.Listed(names.Id) is { Count: > 0 } words)
-                    return words.Where(x => x.Value.Equals(g, StringComparison.OrdinalIgnoreCase)).Select(x => (long?)x.Key).FirstOrDefault()?.ToString(CultureInfo.InvariantCulture) ?? throw new ArgumentException($"\"{g}\" doesn't fit {called}. It can be {string.Join(", ", words.Values.OrderByDescending(x => x.Contains(g, StringComparison.OrdinalIgnoreCase)).Take(30))}{(words.Count > 30 ? $" and {words.Count - 30} more: class name={names.Name} lists them" : "")}.");
+                if (m.Takes[i] is { kind: not Kind.Pointer, name: var called } && !double.TryParse(g, NumberStyles.Float, CultureInfo.InvariantCulture, out _) && WordsOf(m.Takes[i].type) is { } words)
+                    return words.Where(x => x.Value.Equals(g, StringComparison.OrdinalIgnoreCase)).Select(x => (long?)x.Key).FirstOrDefault()?.ToString(CultureInfo.InvariantCulture) ?? throw new ArgumentException($"\"{g}\" doesn't fit {called}. It can be {string.Join(", ", words.Values.OrderByDescending(x => x.Contains(g, StringComparison.OrdinalIgnoreCase)).Take(30))}{(words.Count > 30 ? $" and {words.Count - 30} more: class name={m.Takes[i].type} lists them" : "")}.");
                 if (m.Takes[i] is not { kind: Kind.Pointer, type: { } type } || u == null || type == "System.String" || g is "you" or "null" || long.TryParse(g, NumberStyles.HexNumber, null, out var at) && u.ClassAt(at) != 0 || ClassOf(type) is not { } c || u.Assets(c.Id, 5000) is not { } all)
                     return g;
                 var hit = all.Where(x => x.name.Equals(g, StringComparison.OrdinalIgnoreCase)).ToList();

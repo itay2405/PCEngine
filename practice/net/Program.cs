@@ -244,6 +244,32 @@ namespace Arena
             return all;
         }
     }
+    /// <summary>There is one, and no static field leads to it.</summary>
+    public class Stage
+    {
+        public int Round = 7; public Enemy Guest;
+    }
+    /// <summary>An object with rubbish before it, and the tidying that moves it down over that.</summary>
+    static class Tidying
+    {
+        static byte[] rubbish; static Enemy[] lot;
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static Enemy Fresh()
+        {
+            lot = new Enemy[3];
+            for (int i = 0; i < lot.Length; i++)
+            {
+                for (int k = 0; k < 50; k++)
+                    rubbish = new byte[1000];
+                lot[i] = new Enemy { Health = 500 + i };
+            }
+            return lot[1];
+        }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static int Health(Enemy of) => of.Health;
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void Tidy() => GC.Collect(2, GCCollectionMode.Forced, true, true);
+    }
     /// <summary>A window nobody sees, with the thread it belongs to: calls from outside have to arrive there.</summary>
     static class Screen
     {
@@ -256,9 +282,13 @@ namespace Arena
             var t = new Thread(() =>
             {
                 own = Environment.CurrentManagedThreadId;
+                for (int k = 0; k < 50; k++)
+                    GC.KeepAlive(new byte[1000]);
+                var stage = new Stage();
                 CreateWindowEx(0, "STATIC", "Arena", 0, 0, 0, 10, 10, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
                 for (var m = new byte[64]; GetMessage(m, IntPtr.Zero, 0, 0) > 0;)
                     DispatchMessage(m);
+                GC.KeepAlive(stage);
             })
             {
                 IsBackground = true
@@ -306,6 +336,7 @@ namespace Arena
             GC.KeepAlive(typeof(Boss));
             Screen.Open();
             Screen.RightThread();
+            Tidying.Health(Tidying.Fresh());
             Console.WriteLine("ready");
             string l;
             while ((l = Console.ReadLine()) != null)

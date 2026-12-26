@@ -84,6 +84,18 @@ namespace PCEngine
                         void Says(string what, string got, string want) => Check(what, got == want, got);
                         Says("a call arrives on the thread of the window", Ask("Arena.Screen.RightThread", 0), "true");
                         Says("a slow one is waited for, and not called twice", Ask("Arena.Screen.Slow", 0), "1");
+                        var made = Convert.ToInt64(Ask("Arena.Tidying.Fresh", 0), 16);
+                        var stage = e.Instances(C("Stage").Id, 2)[0];
+                        var round = stage + e.Get(C("Stage").Id).Fields.First(x => x.Name == "Round").Offset;
+                        var looks = new Shapes(p, e);
+                        var (named, bare) = (Ways.To(looks, p, round), Ways.Follow(looks, p, made + e.Get(C("Enemy").Id).Fields.First(x => x.Name == "Health").Offset));
+                        Check("the only one of its class gives a name", named?.ToString() == "@Arena.Stage.Round", $"{named}");
+                        Ask("Arena.Tidying.Tidy", 0);
+                        Check(".NET moved both", bare != null && p.ReadPtr(bare.Offset) != made && e.Instances(C("Stage").Id, 2) is [var elsewhere] && elsewhere != stage, $"{made:X} {stage:X}");
+                        Check("what was kept went along", bare != null && p.I32(bare.Resolve(p)) == 501, $"{bare}");
+                        var from = Ways.Begin(looks, p, new[] { "Arena", "Stage", "Round" });
+                        Check("and the name leads to where it is now", from.at != 0 && p.I32(from.at + round - stage) == 7, $"{from.at:X}");
+                        Says("a call finds an object by its address from before", Ask("Arena.Tidying.Health", 0, made.ToString("X")), "501");
                         long Hero() => e.Instances(C("Player").Id, 1)[0];
                         var turn = Stopwatch.StartNew();
                         Says("calls a function with text, a word and yes or no", Ask("Arena.Asked.Greet", 0, "\"you, there\"", "Angry", "yes"), "\"HELLO you, there, Angry\"");
@@ -107,6 +119,7 @@ namespace PCEngine
                         Check("and the game is well", !q.HasExited && Do("hp").StartsWith("73 "));
                         Do("heal");
                     }
+                    at = e.Instances(C("Player").Id, 1)[0]; // it may have moved
                     p.Write(at + F("Health").Offset, 1000);
                     Check("the game uses what was written", Do("hurt") == "973 2"); // 20 * 1.5 - 3
                 }

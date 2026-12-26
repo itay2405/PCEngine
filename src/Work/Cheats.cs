@@ -498,6 +498,15 @@ namespace PCEngine
                         w = w.Append(x).ToArray(); /* playerent */
             return Is(w, noise) || Is(w, W("render mesh texture task thread buffer resource ui gui tmp font glyph")) ? -3 : Is(w, player) ? 4 : Is(w, enemy) || Is(w, health) ? 3 : Is(w, W("chr character actor entity unit npc human creature living combatant vehicle ent")) ? 2 : Is(w, W("stats stat status param data module")) ? 1 : 0;
         }
+        /// <summary>The object that is most likely meant when only its class is named: of what builds on that class, the player rather than an enemy. And how many there are to choose from, 1 when there is no doubt.</summary>
+        internal static (long at, int among) One(IEngine e, long id)
+        {
+            var l = e.Instances(id, 60);
+            if (l.Count < 2)
+                return (l.FirstOrDefault(), l.Count);
+            var kinds = l.GroupBy(e.ClassAt).Where(g => g.Key != 0).Select(g => (first: g.First(), n: g.Count(), like: Person(e.Get(g.Key)?.Name ?? ""))).OrderByDescending(x => x.like).ToList();
+            return kinds.Count > 1 && kinds[0].like >= 4 && kinds[0].like > kinds[1].like && kinds[0].n == 1 ? (kinds[0].first, 1) : (l[0], l.Count);
+        }
         /// <summary>For a game PCEngine knows by heart: every number and switch it has a name for.</summary>
         static IEnumerable<Idea> Taught(CppView e)
         {
@@ -1270,7 +1279,7 @@ namespace PCEngine
                         return t.Place(place);
                     long at = c.Name == "PlayerController" ? ((UnrealView)e).U.Controller() : 0;
                     if (at == 0)
-                        at = e.Instances(c.Id, 1).FirstOrDefault();
+                        at = Cheats.One(e, c.Id).at;
                     if (at == 0)
                         throw new InvalidOperationException($"No {c.Name} exists right now.");
                     firsts[root] = x = (at, e.ClassAt(at), DateTime.UtcNow);

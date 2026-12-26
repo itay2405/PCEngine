@@ -188,12 +188,14 @@ namespace PCEngine
             following = true;
             try
             {
+                if (Word.Text != "" && a >= At && a < At + root.Length)
+                    Word.Text = "";
                 if (rows.LastOrDefault(r => a >= r.At && a < r.At + r.Slot.Size) is { } r)
                 {
                     if (Slots.SelectedItem != r)
                     {
                         Slots.SelectedItem = r;
-                        Slots.ScrollIntoView(r);
+                        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () => { if (Slots.SelectedItem == r) Slots.ScrollIntoView(r); }); // after what opening the object still has to scroll
                     }
                 }
                 else
@@ -217,6 +219,7 @@ namespace PCEngine
             {
                 others.Clear();
                 only = null;
+                Word.Text = "";
             }
             root = new Block { At = a };
             Load();
@@ -259,9 +262,20 @@ namespace PCEngine
             Heads();
             Empty.Visibility = Visibility.Collapsed;
             Cols.Visibility = Visibility.Visible;
+            Word.Visibility = root.Rows.Count(r => r.Name != "") > 12 ? Visibility.Visible : Visibility.Collapsed;
             ViewChanged(null, null);
             Buttons();
             Read();
+        }
+        /// <summary>Shows only fields with this in their name or type; what was opened below them stays.</summary>
+        void WordChanged(object s, TextChangedEventArgs e)
+        {
+            if (root == null)
+                return;
+            Flat();
+            Read();
+            if (Slots.SelectedItem != null)
+                Slots.ScrollIntoView(Slots.SelectedItem);
         }
         void Heads()
         {
@@ -292,11 +306,13 @@ namespace PCEngine
         {
             var sel = Sel;
             var o = new List<SlotItem>();
+            var word = Word.Text.Trim();
+            bool Fits(SlotItem r) => word == "" || r.Name.Contains(word, StringComparison.OrdinalIgnoreCase) || r.Slot.Type?.Contains(word, StringComparison.OrdinalIgnoreCase) == true;
             void Add(Block b)
             {
                 foreach (var r in b.Rows)
                 {
-                    if (only == null || r.Child != null || only(r))
+                    if (r.Child != null || (only == null || only(r)) && Fits(r))
                         o.Add(r);
                     if (r.Child != null)
                         Add(r.Child);
@@ -348,10 +364,21 @@ namespace PCEngine
                 rows.Insert(at++, c);
             Read();
         }
+        void CanClick(object s, RoutedEventArgs e) => Functions(At);
+        /// <summary>The class of an object in Classes, with this object marked there.</summary>
+        void Functions(long at)
+        {
+            long k = S.Shapes.Engine?.ClassAt(at) ?? 0;
+            if (k == 0)
+                return;
+            W.Open("classes");
+            W.Panel<ExplorePage>("classes").Living(k, at);
+        }
         void Buttons()
         {
             BackB.IsEnabled = back.Count > 0;
             Cmp.IsEnabled = At != 0;
+            Can.Visibility = kind != 0 ? Visibility.Visible : Visibility.Collapsed;
             Cmp.Content = others.Count == 0 ? "Compare" : "Comparing " + (others.Count + 1);
         }
         public override void Reset()
@@ -585,7 +612,7 @@ namespace PCEngine
             foreach (var n in S.Own.Known().Take(30))
                 to.Items.Add(Ui.Item(n, () => As(r, Kind.Pointer, 0, n)));
             to.Items.Add(Ui.Item("New structure\u2026", () => W.Ask("Name of the structure it points to", S.Own.Fresh(), Slots, RowAt(r), t => Plain(t) ? As(r, Kind.Pointer, 0, t.Trim()) : "Letters, numbers and _ only.")));
-            Ui.Menu(Slots, new Control[] { Acts.Do("Make a cheat of it", "", () => MakeClick(null, null)), Acts.Do("Keep this value", "@keep.field", () => KeepClick(null, null)), Acts.Do("Open what it points to", "Enter", () => Follow(r), r.Slot.Target != 0), Acts.Do(r.Child == null ? "Show it here" : "Fold", r.Child == null ? "\u2192" : "\u2190", () => Toggle(r), r.CanOpen), Acts.Memory(r.At), new Separator(), type, to, Acts.Do("A structure sits here\u2026", "", () => W.Ask("Its name and its size in hex", S.Own.Fresh() + " 20", Slots, RowAt(r), t => Inside(r, t)), mine && r.Slot.Offset + r.Block.At != 0), new Separator(), Acts.Do("What writes this?", "", () => W.Watch(r.At, r.Slot.Size, Watch.Write)), Acts.Do("What reads or writes this?", "", () => W.Watch(r.At, r.Slot.Size, Watch.Access)), new Separator(), Acts.Do("Copy address", "", () => Clipboard.SetText(r.At.ToString("X"))), Acts.Do("Copy as C++ struct", "", () => { Clipboard.SetText(Struct(r.Block)); S.Say("Copied."); }) });
+            Ui.Menu(Slots, new Control[] { Acts.Do("Make a cheat of it", "", () => MakeClick(null, null)), Acts.Do("Keep this value", "@keep.field", () => KeepClick(null, null)), Acts.Do("Open what it points to", "Enter", () => Follow(r), r.Slot.Target != 0), Acts.Do("Its functions", "", () => Functions(r.Slot.Target), r.Slot.Target != 0 && S.Shapes.Engine?.ClassAt(r.Slot.Target) is not (null or 0)), Acts.Do(r.Child == null ? "Show it here" : "Fold", r.Child == null ? "\u2192" : "\u2190", () => Toggle(r), r.CanOpen), Acts.Memory(r.At), new Separator(), type, to, Acts.Do("A structure sits here\u2026", "", () => W.Ask("Its name and its size in hex", S.Own.Fresh() + " 20", Slots, RowAt(r), t => Inside(r, t)), mine && r.Slot.Offset + r.Block.At != 0), new Separator(), Acts.Do("What writes this?", "", () => W.Watch(r.At, r.Slot.Size, Watch.Write)), Acts.Do("What reads or writes this?", "", () => W.Watch(r.At, r.Slot.Size, Watch.Access)), new Separator(), Acts.Do("Copy address", "", () => Clipboard.SetText(r.At.ToString("X"))), Acts.Do("Copy as C++ struct", "", () => { Clipboard.SetText(Struct(r.Block)); S.Say("Copied."); }) });
         }
         static bool Plain(string t) => t.Trim() is { Length: > 0 and < 60 } w && w.All(c => char.IsLetterOrDigit(c) || c is '_' or ':');
         void Again(Block b)
@@ -657,7 +684,7 @@ namespace PCEngine
                 return new Address { Module = up.Module, Offset = up.Offset, Steps = up.Steps.Append(r.Slot.Offset).ToArray() };
             return up.Steps.Length == 0 ? new Address { Module = up.Module, Offset = up.Offset + r.Slot.Offset } : new Address { Module = up.Module, Offset = up.Offset, Steps = up.Steps.Take(up.Steps.Length - 1).Append(up.Steps[^1] + r.Slot.Offset).ToArray() };
         }
-        void MakeClick(object s, RoutedEventArgs e)
+        public void MakeClick(object s, RoutedEventArgs e)
         {
             if (KeepSel() is { } k)
                 W.MakeOf(k);

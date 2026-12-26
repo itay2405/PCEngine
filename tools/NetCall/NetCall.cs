@@ -40,6 +40,8 @@ namespace PCEngine
         {
             if (q[0] == "door")
                 return "+" + Marshal.GetFunctionPointerForDelegate(door).ToInt64().ToString(C);
+            if (q[0] == "follow") // a weak handle: a place that doesn't move, where the runtime itself writes down where the object is now
+                return "+" + GCHandle.ToIntPtr(GCHandle.Alloc(At(q[1], q[2]), GCHandleType.Weak)).ToInt64().ToString(C);
             var id = (IntPtr)long.Parse(q[1], C);
             int token = int.Parse(q[2], C);
             MethodBase m = null;
@@ -138,7 +140,7 @@ namespace PCEngine
                 case ValueType v when Parts(v.GetType()) is { Length: > 0 and < 17 } l:
                     return string.Join(", ", l.Select(f => Show(f.GetValue(v))));
                 default:
-                    return "@" + where(o).ToInt64().ToString("X");
+                    return "@" + where(o).ToInt64().ToString("X") + "@" + GCHandle.ToIntPtr(GCHandle.Alloc(o, GCHandleType.Weak)).ToInt64().ToString("X");
             }
         }
 

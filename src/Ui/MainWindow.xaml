@@ -54,6 +54,6 @@
       </StackPanel></Border>
     </Grid>
     <!-- asks for one line of text, right where the thing is -->
-    <Popup x:Name="Asker" Placement="RelativePoint" StaysOpen="False" AllowsTransparency="True"><Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="6" Padding="8" Width="480"><StackPanel><TextBlock x:Name="AskTitle" Foreground="{DynamicResource Muted}" FontSize="11.5" Margin="2,0,0,5"/><TextBox x:Name="AskText" Style="{StaticResource Box}" Height="28" FontFamily="{DynamicResource MonoFont}" PreviewKeyDown="AskKey"/><TextBlock x:Name="AskSays" Foreground="{DynamicResource Bad}" FontSize="11.5" TextWrapping="Wrap" Margin="2,6,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive"/></StackPanel></Border></Popup>
+    <Popup x:Name="Asker" Placement="RelativePoint" StaysOpen="False" AllowsTransparency="True"><Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="6" Padding="8" Width="480"><StackPanel><TextBlock x:Name="AskTitle" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="11.5" Margin="2,0,0,5"/><TextBox x:Name="AskText" Style="{StaticResource Box}" Height="28" FontFamily="{DynamicResource MonoFont}" PreviewKeyDown="AskKey"/><TextBlock x:Name="AskSays" Foreground="{DynamicResource Bad}" FontSize="11.5" TextWrapping="Wrap" Margin="2,6,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive"/></StackPanel></Border></Popup>
   </Grid>
 </Window>
