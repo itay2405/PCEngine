@@ -82,6 +82,8 @@ namespace PCEngine
                             catch (Exception x) when (x is NotSupportedException or InvalidOperationException or TimeoutException) { return x.GetType().Name[0] + ": " + x.Message; }
                         }
                         void Says(string what, string got, string want) => Check(what, got == want, got);
+                        Says("a call arrives on the thread of the window", Ask("Arena.Screen.RightThread", 0), "true");
+                        Says("a slow one is waited for, and not called twice", Ask("Arena.Screen.Slow", 0), "1");
                         long Hero() => e.Instances(C("Player").Id, 1)[0];
                         var turn = Stopwatch.StartNew();
                         Says("calls a function with text, a word and yes or no", Ask("Arena.Asked.Greet", 0, "\"you, there\"", "Angry", "yes"), "\"HELLO you, there, Angry\"");

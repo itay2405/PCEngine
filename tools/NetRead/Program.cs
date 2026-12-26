@@ -47,14 +47,17 @@ static unsafe class NetRead
         o.Write($"ok\t{v.Flavor}\t{v.Version}\n");
         o.Flush();
         string line;
+        // records that change while they are read can lead in a circle: rather end than keep everybody waiting. PCEngine starts another one
+        using var late = new System.Threading.Timer(_ => System.Diagnostics.Process.GetCurrentProcess().Kill());
         while ((line = Console.In.ReadLine()) != null)
         {
+            late.Change(30000, -1);
             List<string> rows;
             try
             {
                 rows = Answer(line.Split(' ')).ToList();
             }
-            catch (Exception e) { o.Write("! " + e.GetType().Name + ": " + e.Message.Replace('\n', ' ').Replace('\r', ' ') + "\n"); o.Flush(); continue; }
+            catch (Exception e) { o.Write("! " + e.GetType().Name + ": " + e.Message.Replace('\n', ' ').Replace('\r', ' ') + "\n"); o.Flush(); late.Change(-1, -1); continue; }
             o.Write(rows.Count + "\n");
             foreach (var r in rows)
             {
@@ -62,6 +65,7 @@ static unsafe class NetRead
                 o.Write('\n');
             }
             o.Flush();
+            late.Change(-1, -1);
         }
         return 0;
     }
@@ -86,6 +90,12 @@ static unsafe class NetRead
         if (types.TryGetValue(id, out var t))
             return t;
         return types[id] = rt.GetTypeByMethodTable(id) ?? throw new ArgumentException("no class " + id.ToString("X"));
+    }
+    /// <summary>A class and those it is built on. While a game loads, its records can lead in a circle.</summary>
+    static IEnumerable<ClrType> Line(ClrType t)
+    {
+        for (int deep = 0; t != null && deep < 64; t = t.BaseType, deep++)
+            yield return t;
     }
     static string Row(params object[] c) => string.Join("\t", c.Select(x => x?.ToString()?.Replace('\t', ' ')));
     static IEnumerable<ClrType> All()
@@ -116,11 +126,11 @@ static unsafe class NetRead
             case "fields":
                 {
                     var t = Type(N(a[1]));
-                    for (var k = t; k != null; k = k.BaseType)
+                    foreach (var k in Line(t))
                         foreach (var f in k.Fields)
                             if (k.BaseType == null || !k.BaseType.Fields.Any(b => b.Name == f.Name && b.Offset == f.Offset))
                                 yield return Row(f.Name, f.Type?.Name ?? f.ElementType.ToString(), ptr + f.Offset, 0, 0, Kind(f.ElementType), f.Type?.IsEnum == true ? f.Type.MethodTable : 0, f.ContainingType?.Name ?? k.Name);
-                    for (var k = t; k != null; k = k.BaseType)
+                    foreach (var k in Line(t))
                         if (!k.IsEnum) /* a list's names have no place, and asking for one ends this program */
                             foreach (var f in k.StaticFields)
                             {

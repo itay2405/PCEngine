@@ -17,6 +17,8 @@ namespace PCEngine
         const int Room = 4000; static readonly CultureInfo C = CultureInfo.InvariantCulture; static object kept; // the last answer, so it isn't cleaned up before somebody looked at it
         /// <summary>For .NET Framework, which passes one text. / For .NET, which passes a place and a size.</summary>
         public static int Old(string at) => Answer((IntPtr)long.Parse(at, C)); public static int New(IntPtr at, int size) => Answer(at);
+        /// <summary>The same, for a thread of the game that is led here. .NET hands out such a door by itself, .NET Framework has to be asked for one.</summary>
+        delegate int Way(IntPtr at, int size); static readonly Way door = New;
         static int Answer(IntPtr at)
         {
             string says;
@@ -36,6 +38,8 @@ namespace PCEngine
         // what to do, the function's record, its number in its file, the file, the object, the object's class, then the values
         static string Do(string[] q)
         {
+            if (q[0] == "door")
+                return "+" + Marshal.GetFunctionPointerForDelegate(door).ToInt64().ToString(C);
             var id = (IntPtr)long.Parse(q[1], C);
             int token = int.Parse(q[2], C);
             MethodBase m = null;
@@ -68,7 +72,7 @@ namespace PCEngine
                 catch (Exception e) when (e is FormatException or OverflowException or ArgumentException or InvalidCastException) { return $"?\"{q[6 + i]}\" doesn't fit {ps[i].Name}, which is a {ps[i].ParameterType.Name}."; }
             var on = m.IsStatic ? null : At(q[4], q[5]);
             if (!m.IsStatic && !m.DeclaringType.IsInstanceOfType(on))
-                return $"?That object isn't a {m.DeclaringType.Name}."; // shortcut: runs on a thread of its own, games that only allow their main thread answer with an error; when one matters, queue it there
+                return $"?That object isn't a {m.DeclaringType.Name}.";
             kept = m is ConstructorInfo n && on == null ? n.Invoke(v) : m.Invoke(on, v);
             return "+" + (m is MethodInfo { ReturnType: var r } && r == typeof(void) ? "Done." : Show(kept));
         }

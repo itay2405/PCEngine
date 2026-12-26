@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace Arena
 {
@@ -242,6 +244,38 @@ namespace Arena
             return all;
         }
     }
+    /// <summary>A window nobody sees, with the thread it belongs to: calls from outside have to arrive there.</summary>
+    static class Screen
+    {
+        [DllImport("user32", CharSet = CharSet.Unicode)] static extern IntPtr CreateWindowEx(int more, string cls, string title, int style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr module, IntPtr arg);
+        [DllImport("user32")] static extern int GetMessage(byte[] m, IntPtr window, int from, int to);
+        [DllImport("user32")] static extern IntPtr DispatchMessage(byte[] m);
+        static int own;
+        public static void Open()
+        {
+            var t = new Thread(() =>
+            {
+                own = Environment.CurrentManagedThreadId;
+                CreateWindowEx(0, "STATIC", "Arena", 0, 0, 0, 10, 10, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                for (var m = new byte[64]; GetMessage(m, IntPtr.Zero, 0, 0) > 0;)
+                    DispatchMessage(m);
+            })
+            {
+                IsBackground = true
+            };
+            t.Start();
+        }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static bool RightThread() => Environment.CurrentManagedThreadId == own;
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static int Slow()
+        {
+            slow++;
+            Thread.Sleep(2500);
+            return slow;
+        }
+        static int slow;
+    }
     static class Program
     {
         static void Main()
@@ -270,6 +304,8 @@ namespace Arena
             Wallet.Mine = new Wallet();
             Wallet.Mine.creditsRef.Increase(0);
             GC.KeepAlive(typeof(Boss));
+            Screen.Open();
+            Screen.RightThread();
             Console.WriteLine("ready");
             string l;
             while ((l = Console.ReadLine()) != null)

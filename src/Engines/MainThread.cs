@@ -166,6 +166,8 @@ namespace PCEngine
             return i.IsInvalid || i.FlowControl != Iced.Intel.FlowControl.Next || i.IsIPRelativeMemoryOperand ? 0 : i.Length;
         }
 
+        /// <summary>Wakes the thread when it sleeps until something happens. Called again and again while a call waits.</summary>
+        public Action Nudge;
         /// <summary>Frames the stub has seen (to know it's live).</summary>
         public long Frames => p.ReadPtr(data + 0x40);
 
@@ -258,6 +260,7 @@ namespace PCEngine
                             throw new TimeoutException("the game isn't drawing frames (minimized or loading?)");
                         break;
                     }
+                    Nudge?.Invoke();
                     Thread.Sleep(5);
                 }
                 return p.ReadPtr(data + 0x28);

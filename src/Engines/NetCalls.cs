@@ -13,7 +13,7 @@ namespace PCEngine
     /// </summary>
     public sealed partial class NetView
     {
-        long talk, entry, host, path; readonly object calling = new();
+        long talk, entry, host, path, door; readonly object calling = new();
         static byte[] Wide(string s) => Encoding.Unicode.GetBytes(s + "\0"); static byte[] Thin(string s) => Encoding.ASCII.GetBytes(s + "\0");
         static void Ok(long result, string what)
         {
@@ -22,7 +22,9 @@ namespace PCEngine
         }
 
         /// <summary>One question to the helper in the game; the words after its first character, or an exception that says why not.</summary>
-        string Inside(params string[] q)
+        string Inside(params string[] q) => Inside(false, q);
+        /// <summary>window: on the thread of the game's window, if it has one. Whatever touches the game's things has to come from there.</summary>
+        string Inside(bool window, params string[] q)
         {
             lock (calling)
             {
@@ -33,8 +35,13 @@ namespace PCEngine
                     throw new NotSupportedException("That's too much for one call.");
                 if (entry == 0 && host == 0)
                     Enter();
+                if (window && door == 0)
+                    door = entry != 0 ? entry : long.Parse(Inside("door"), CultureInfo.InvariantCulture);
                 p.Write(talk, b);
-                if (host != 0)
+                if (window && NativeCall.OnWindow(p, door, talk, 0x4000))
+                {
+                }
+                else if (host != 0)
                 {
                     p.Write(path + 0x800, Wide(talk.ToString(CultureInfo.InvariantCulture)));
                     Ok(p.Call(Ptr(Ptr(host) + 11 * p.PtrSize), host, path, path + 0x600, path + 0x700, path + 0x800, path + 0x900), "run");
@@ -145,7 +152,7 @@ namespace PCEngine
                 var t = given[i].Trim();
                 q.Add(kind == Kind.Pointer && type is not ("System.String" or "System.IntPtr") && t is not ("null" or "0" or "") && !type.EndsWith("&") ? long.TryParse(t.StartsWith("0x") ? t[2..] : t, NumberStyles.HexNumber, null, out var at) ? Class(at, name).Replace('\u0001', ':') : throw new NotSupportedException($"{name} is an object: give its address, or null.") : given[i]);
             }
-            var back = Inside(q.ToArray());
+            var back = Inside(true, q.ToArray());
             return back.StartsWith('@') ? back[1..] : back;
         }
     }
