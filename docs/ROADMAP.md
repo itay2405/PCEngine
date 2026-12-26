@@ -12,7 +12,6 @@ Size: **S** an evening, **M** some days, **L** weeks. ⭐ is a good place to sta
 | T-02 | *Everyone else loses 10×* proven in a real Unreal game | S | `Steering.cs` |
 | T-03 | Godot: values kept in dictionaries and arrays, by name (`stats["hp"]`) | M | `GodotView.cs`, `Boxes.cs` |
 | T-04 | Unity: ways by names through lists of objects (which weapon in the bag) | M | `Ways.cs` |
-| T-05 | ⭐ Tell what the `\|` in a copied signature means, in the panel and in the tool's description | S | `Anchor.cs`, `AiTools.cs` |
 | T-06 | The first look at *Cheats* takes 10 to 40 seconds in big games. Show what is there while the rest is read | M | `Cheats.cs`, `CheatsPanel.cs` |
 
 ## A course: from zero to hero
@@ -30,9 +29,6 @@ About 40 short lessons, each checked by PCEngine in the practice game. Today the
 | | Task | Size | Where |
 |---|---|:-:|---|
 | T-20 | ⭐ Look at every panel in every theme as a newcomer: small icons, hidden buttons, unclear words | M | `src/Ui`, `src/Work` |
-| T-21 | *Object* keeps showing the old object after a new level | S | `InspectPage.xaml.cs` |
-| T-22 | The class list jumps to its top when a level changes it | S | `ExplorePage.xaml.cs` |
-| T-23 | ⭐ The timeline's range buttons don't show which range is chosen | S | `Timeline.cs` |
 | T-24 | More comfort: ideas are welcome as issues | | |
 
 ## Code and engines

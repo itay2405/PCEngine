@@ -264,7 +264,7 @@ namespace PCEngine
 
     public sealed class TimelinePanel : PageBase
     {
-        readonly TimelineView view = new(); readonly ToggleButton pause; readonly TextBlock span = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(8, 0, 8, 0) }, empty = new() { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(24), MaxWidth = 420, Text = "Keep a value, and how it changes appears here. Keep two or more to see what changes together." }; int beat, lanes = -1;
+        readonly List<RadioButton> ranges = new(); bool whole; readonly TimelineView view = new(); readonly ToggleButton pause; readonly TextBlock span = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(8, 0, 8, 0) }, empty = new() { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(24), MaxWidth = 420, Text = "Keep a value, and how it changes appears here. Keep two or more to see what changes together." }; int beat, lanes = -1;
         public TimelinePanel()
         {
             T Tool<T>(string icon, string name, string tip, Action a) where T : ButtonBase, new()
@@ -274,18 +274,28 @@ namespace PCEngine
                 b.Click += (s, e) => a();
                 return b;
             }
-            Button Range(string t, string tip, Action a)
+            RadioButton Range(string t, string tip, double span)
             {
-                var b = new Button { Content = t, ToolTip = tip, Style = (Style)Bits.Res("Ghost"), Height = 22, Padding = new Thickness(7, 0, 7, 0), FontSize = 11.5, Margin = new Thickness(2, 0, 0, 0) };
-                b.Click += (s, e) => a();
+                var b = new RadioButton { Content = t, ToolTip = tip, Style = (Style)Bits.Res("Seg"), Height = 20, Tag = span };
+                b.Click += (s, e) =>
+                {
+                    view.Live = true;
+                    if (double.IsNaN(span))
+                        view.Fit();
+                    else
+                        view.Zoom(span);
+                    whole = double.IsNaN(span);
+                    Tell();
+                };
+                ranges.Add(b);
                 return b;
             }
             pause = Tool<ToggleButton>("\uE769", "Hold still", "Hold the picture still. Recording goes on.", () => view.Live = pause.IsChecked != true);
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(pause);
             foreach (var (t, s) in new[] { ("10 s", 10.0), ("30 s", 30), ("2 min", 120), ("10 min", 600) })
-                row.Children.Add(Range(t, "Show the last " + t, () => { view.Live = true; view.Zoom(s); }));
-            row.Children.Add(Range("All", "Show everything recorded", () => { view.Live = true; view.Fit(); }));
+                row.Children.Add(Range(t, "Show the last " + t, s));
+            row.Children.Add(Range("All", "Show everything recorded", double.NaN));
             var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             right.Children.Add(Tool<Button>("\uE74E", "Save as CSV", "Save every change as a table (CSV)", Save));
             right.Children.Add(Tool<Button>("\uE74D", "Start over", "Forget what was recorded so far", () => { foreach (var k in S.Kept) k.Track.Clear(); view.InvalidateVisual(); }));
@@ -294,13 +304,19 @@ namespace PCEngine
             var bar = new Border { Height = 28, Padding = new Thickness(6, 0, 4, 0), BorderThickness = new Thickness(0, 0, 0, 1), Child = Bits.Dock((right, System.Windows.Controls.Dock.Right), (row, System.Windows.Controls.Dock.Left), (span, System.Windows.Controls.Dock.Left)) };
             bar.SetResourceReference(Border.BorderBrushProperty, "Line");
             view.ToolTip = null;
-            view.Changed += Tell;
+            view.Changed += () =>
+            {
+                whole = false;
+                Tell();
+            };
             Content = Bits.Dock((bar, System.Windows.Controls.Dock.Top), (new Grid { Children = { new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = view, Focusable = false }, empty } }, System.Windows.Controls.Dock.Left));
             Tell();
         }
         void Tell()
         {
             pause.IsChecked = !view.Live;
+            foreach (var r in ranges)
+                r.IsChecked = view.Live && (r.Tag is double.NaN ? whole : !whole && (double)r.Tag == view.Span);
             span.Text = (view.Span < 60 ? view.Span.ToString("0.#") + " s" : (view.Span / 60).ToString("0.#") + " min") + " shown. Wheel zooms, dragging moves.";
             span.ToolTip = span.Text;
         }
@@ -339,7 +355,15 @@ namespace PCEngine
                 view.InvalidateVisual();
             }
             if (n > 0 && view.Live && beat++ % 2 == 0)
+            {
+                if (whole)
+                {
+                    view.Fit();
+                    whole = true;
+                    Tell();
+                }
                 view.InvalidateVisual();
+            }
         }
     }
 

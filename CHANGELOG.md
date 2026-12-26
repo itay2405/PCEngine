@@ -1,5 +1,13 @@
 # Changes
 
+## Next
+
+- **Object** notices when the game threw the object away, for a new level or a new life, and opens the new one with a click.
+- The class list stays where it is when a level brings new classes. The timeline shows which range is chosen.
+- A copied signature says what its `|` means.
+- .NET games: a call could fail for a moment while .NET was compiling the function anew.
+- The practice game wipes the old world when a new one begins, as real games do.
+
 ## 1.3.0
 
 **From a number to a cheat, in any game**

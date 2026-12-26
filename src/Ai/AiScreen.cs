@@ -244,7 +244,7 @@ namespace PCEngine
                     return true;
             return false;
         }
-        static IEnumerable<T> All<T>(Visual v) where T : Visual
+        internal static IEnumerable<T> All<T>(Visual v) where T : Visual
         {
             if (v is T t)
                 yield return t;

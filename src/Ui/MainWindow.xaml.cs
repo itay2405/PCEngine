@@ -430,7 +430,8 @@ namespace PCEngine
                 return;
             }
             Clipboard.SetText(sig);
-            Say("Copied. It finds this place and no other, and leaves out the bytes an update is likely to move.");
+            int cut = sig.IndexOf('|');
+            Say("Copied. It finds this place and no other, and leaves out the bytes an update is likely to move." + (cut < 0 ? "" : $" The | marks where this line begins, {sig[..cut].Split(' ', StringSplitOptions.RemoveEmptyEntries).Length} bytes in; other tools don't know it."));
         }
 
         /// <summary>Code that was changed, with a way back, in the status bar.</summary>

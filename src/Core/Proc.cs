@@ -789,6 +789,7 @@ namespace PCEngine
     public class BadAddress : Exception
     {
         public BadAddress(long a) : base($"address {a:X} can't be read or written (the game moved it or isn't loaded)") { }
+        public BadAddress(string why) : base(why) { }
     }
 
     public static class Sig

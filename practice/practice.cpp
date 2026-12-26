@@ -62,7 +62,9 @@ static void NewWorld() {
     w->player = p; w->entities[w->count++] = p;
     const char* names[] = { "Ghoul", "Knight", "Wisp", "Warden" };
     for (int i = 0; i < 4; i++) { auto e = new Enemy(); Fill(e, 10 + i, names[i], 60.f + i * 20, 2, 360.f + (i % 2) * 130, 90.f + i * 55); e->bounty = 25 * (i + 1); e->weapon = Gun("Claws", 1, 5 + i); w->entities[w->count++] = e; }
-    g_world = w; g_note = ""; g_digits = -1;
+    auto old = g_world; g_world = w; g_note = ""; g_digits = -1;
+    // games throw the old level away. It is wiped but not given back: who still holds an address there writes into nothing that matters
+    if (old) { for (int i = 1; i < old->count; i++) memset((void*)old->entities[i], 0xDD, sizeof(Enemy)); memset((void*)old->player, 0xDD, sizeof(Player)); memset((void*)old, 0xDD, sizeof(World)); }
 }
 
 static void Attack() {

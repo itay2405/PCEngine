@@ -47,6 +47,21 @@ namespace PCEngine
             if (List.Items.Count > 0)
                 List.SelectedIndex = 0;
         }
+        /// <summary>Picks a class and looks for its living objects.</summary>
+        public async void Living(long id)
+        {
+            Shown();
+            Filter.Text = "";
+            for (int i = 0; i < 20 && List.Items.OfType<ClassInfo>().All(c => c.Id != id); i++)
+                await Task.Delay(100);
+            if (List.Items.OfType<ClassInfo>().FirstOrDefault(c => c.Id == id) is not { } its)
+                return;
+            List.SelectedItem = its;
+            List.ScrollIntoView(its);
+            for (int i = 0; i < 20 && picked?.Id != id; i++)
+                await Task.Delay(100);
+            FindClick(null, null);
+        }
         public override void Shown()
         {
             if (all == null)
@@ -137,7 +152,16 @@ namespace PCEngine
                 l.AddRange(named.Select(x => new ClassInfo { Name = x.name, Module = x.title ?? Data, Parent = x.cls }));
             }
             var kept = List.SelectedItem as ClassInfo;
+            var roll = s == null ? Screen.All<ScrollViewer>(List).FirstOrDefault() : null; // the game brought or took classes: what is being read stays where it is
+            int top = (int)(roll?.VerticalOffset ?? 0);
+            var first = top > 0 && top < List.Items.Count ? List.Items[top] as ClassInfo : null;
             List.ItemsSource = l;
+            if (first != null)
+            {
+                List.UpdateLayout();
+                int now = l.FindIndex(c => c.Id == first.Id && c.Name == first.Name);
+                roll.ScrollToVerticalOffset(now < 0 ? top : now);
+            }
             if (s == null && kept != null && l.FirstOrDefault(c => c.Id == kept.Id && c.Name == kept.Name) is { } same)
             {
                 keeping = true;

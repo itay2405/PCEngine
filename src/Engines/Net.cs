@@ -67,7 +67,7 @@ namespace PCEngine
                     if (n.StartsWith("!"))
                     {
                         Log.Write(".NET reader, " + q + ": " + n);
-                        throw new BadAddress(0);
+                        throw new BadAddress("the game's .NET doesn't tell that right now:" + n[1..]);
                     }
                     if (q.StartsWith("methods "))
                         told.Add(q);

@@ -308,7 +308,7 @@ static unsafe class NetRead
             return m;
         return methods[id] = rt.GetMethodByHandle(id) ?? throw new ArgumentException("no function " + id.ToString("X"));
     }
-    /// <summary>Functions .NET 5 and later hasn't run yet: ClrMD leaves them out, though the runtime has a record for each. Its question for that isn't public in ClrMD, whose version is fixed in the project file.</summary>
+    /// <summary>Every function that was listed. .NET 5 and later has some it hasn't run yet, and some it is compiling anew: ClrMD leaves them out, though the runtime has a record for each. Its question for that isn't public in ClrMD, whose version is fixed in the project file.</summary>
     static readonly Dictionary<ulong, (ClrType t, int token)> cold = new(); static MethodInfo find;
     static ulong Record(ClrModule m, int token)
     {
@@ -333,6 +333,7 @@ static unsafe class NetRead
             if (rt.GetMethodByHandle(m.MethodDesc) is { } real && real.Type.MethodTable == id)
             {
                 seen.Add(real.MetadataToken);
+                cold[real.MethodDesc] = (t, real.MetadataToken); // while .NET compiles a function anew, it can't be asked about by its record for a moment
                 yield return Method(real);
             } // the list has what a class takes over from its parents too
         if (Meta(t.Module) is not { } md || (t.MetadataToken & 0xFFFFFF) is var row && (row == 0 || row > md.GetTableRowCount(TableIndex.TypeDef)))

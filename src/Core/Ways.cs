@@ -163,7 +163,7 @@ namespace PCEngine
             System.Threading.Tasks.Task.Run(() => { long at = 0; try { at = c == null ? ((GodotView)e).Node(key) : e is not NetView && e.Instances(c.Id, 2) is { Count: 1 } l ? l[0] : 0; } catch (Exception x) when (x is BadAddress or InvalidOperationException or TimeoutException or NotSupportedException) { Log.Write($"way {key}: {x.Message}"); } known[key] = (at, DateTime.UtcNow); });
             return default;
         }
-        static bool Lives(IEngine e, Proc p, long o)
+        internal static bool Lives(IEngine e, Proc p, long o)
         {
             try
             {
@@ -171,7 +171,8 @@ namespace PCEngine
                 {
                     UnityView u => u.Lives(o),
                     GodotView g => g.Lives(o),
-                    _ => e.ClassAt(o) != 0 && p.TryRead(o + 8, 4, out var refs) && BitConverter.ToInt32(refs) != 0
+                    ReView => e.ClassAt(o) != 0 && p.TryRead(o + 8, 4, out var refs) && BitConverter.ToInt32(refs) != 0,
+                    _ => e.ClassAt(o) != 0
                 };
             }
             catch (BadAddress) { return false; }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -265,6 +266,8 @@ namespace PCEngine
         void Heads()
         {
             Title.Text = S.Shapes.ObjectName(At) ?? "Memory";
+            kind = S.Shapes.Engine?.ClassAt(At) ?? 0;
+            Lost(false);
             Where.Text = $"{At:X}   {S.Shapes.Place(At) ?? S.Shapes.Use(At)}{(onlyText != null && only != null ? "   " + onlyText : "")}";
             Where.ToolTip = Where.Text;
             Others.ItemsSource = others.Select(a => a.ToString("X")).ToList();
@@ -360,6 +363,7 @@ namespace PCEngine
             rows.Clear();
             Title.Text = "";
             Where.Text = "";
+            Lost(false);
             Others.ItemsSource = null;
             Empty.Visibility = Visibility.Visible;
             Cols.Visibility = Why.Visibility = Visibility.Collapsed;
@@ -377,7 +381,70 @@ namespace PCEngine
                     Map.Show(S, At);
                 return;
             }
+            if (beat % 12 == 0)
+                Check();
             Read();
+        }
+        long kind; bool lost, checking; /* its class when it was opened */
+        void Lost(bool now)
+        {
+            lost = now;
+            Gone.Visibility = now ? Visibility.Visible : Visibility.Collapsed;
+            Slots.Opacity = now ? .45 : 1;
+        }
+        /// <summary>A new level throws objects away, and what lies at their place then is something else. Its engine may ask the game, so aside.</summary>
+        async void Check()
+        {
+            var e = S.Shapes?.Engine;
+            var p = S.Game;
+            long at = At, k = kind;
+            if (checking || lost || k == 0 || e == null)
+                return;
+            checking = true;
+            bool dead = await Task.Run(() => { try { return e.ClassAt(at) != k || !Ways.Lives(e, p, at); } catch (Exception x) when (x is BadAddress or InvalidOperationException) { return false; } });
+            checking = false;
+            if (!dead || At != at || S.Shapes?.Engine != e)
+                return;
+            GoneText.Text = $"This {Title.Text} is gone. The game threw it away, for a new level or a new life.";
+            Lost(true);
+        }
+        async void AnewClick(object s, RoutedEventArgs x)
+        {
+            var e = S.Shapes?.Engine;
+            var p = S.Game;
+            long at = At, k = kind;
+            int? off = Sel?.Block == root ? Sel.Slot.Offset : null;
+            if (e == null || k == 0)
+                return;
+            var name = Title.Text;
+            AnewB.IsEnabled = false;
+            List<long> l = new();
+            try
+            {
+                l = await Task.Run(() => e.Instances(k, 50).Where(o => o != at && e.ClassAt(o) == k && Ways.Lives(e, p, o)).ToList());
+            }
+            catch (Exception why) when (why is BadAddress or TimeoutException or InvalidOperationException or System.ComponentModel.Win32Exception) { S.Say(why.Message); }
+            AnewB.IsEnabled = true;
+            if (At != at || S.Shapes?.Engine != e)
+                return;
+            if (l.Count == 0)
+            {
+                GoneText.Text = $"There is no other {name} right now. Try again once you are back in the game.";
+                return;
+            }
+            if (l.Count > 1)
+            {
+                W.Open("classes");
+                W.Panel<ExplorePage>("classes").Living(k);
+                S.Say($"There are {(l.Count == 50 ? "50 or more" : l.Count)} now. Double-click one under Classes.");
+                return;
+            }
+            Open(l[0]);
+            if (off is { } o2 && rows.FirstOrDefault(r => r.Block == root && r.Slot.Offset == o2) is { } same)
+            {
+                Slots.SelectedItem = same;
+                Slots.ScrollIntoView(same);
+            }
         }
         void Read()
         {
