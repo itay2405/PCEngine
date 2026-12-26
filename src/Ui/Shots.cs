@@ -1690,7 +1690,6 @@ namespace PCEngine
 
                 w.FindPaths(a);
                 var pp = w.Panel<PathsPage>("paths");
-                pp.FindClick(null, null);
                 Check("paths listed", await Until(() => pp.List.Items.Count > 0 && (string)pp.FindB.Content == "Find paths", 20000));
                 w.Open("inspect");
                 Pic("11-paths");
