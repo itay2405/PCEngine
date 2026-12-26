@@ -17,26 +17,52 @@ namespace PCEngine
         {
             lock (gate)
             {
-                if (methods.TryGetValue(id, out var have))
-                    return have;
-                var line = new List<long>();
-                for (long k = id; k != 0 && line.Count < 32; k = Each("class_get_parent", new[] { k })[0])
+                Ready(new[] { id });
+                return methods[id];
+            }
+        }
+        /// <summary>Reads the functions of many classes in the time of one: what is asked of the runtime for each is asked for all of them at once.</summary>
+        public void Ready(IEnumerable<long> ids)
+        {
+            lock (gate)
+            {
+                var want = ids.Where(i => !methods.ContainsKey(i)).Distinct().ToArray();
+                if (want.Length == 0)
+                    return;
+                var up = new Dictionary<long, long>();
+                for (var ask = want; ask.Length > 0; ask = ask.Where(k => k != 0 && !up.ContainsKey(k)).Distinct().ToArray())
                 {
-                    if (line.Count > 0)
-                    {
-                        var ns = Strs(Each("class_get_namespace", new[] { k }))[0];
-                        if (ns.StartsWith("UnityEngine") || ns.StartsWith("System"))
-                            break;
-                    }
-                    line.Add(k);
+                    var ps = Each("class_get_parent", ask);
+                    for (int i = 0; i < ask.Length; i++)
+                        up[ask[i]] = ps[i];
+                    ask = ps;
                 }
-                var owners = Strs(Each("class_get_name", line));
-                var each = u.Members(line.ToArray(), f + "class_get_methods");
-                return methods[id] = each.SelectMany((l, i) => Describe(l.ToArray(), owners[i])).ToList();
+                var ks = up.Keys.ToArray();
+                var owns = ks.Zip(Strs(Each("class_get_namespace", ks))).ToDictionary(x => x.First, x => x.Second.StartsWith("UnityEngine") || x.Second.StartsWith("System"));
+                var lines = want.Select(id =>
+                {
+                    var line = new List<long> { id };
+                    for (long k = up[id]; k != 0 && line.Count < 32 && !owns[k]; k = up[k])
+                        line.Add(k);
+                    return line;
+                }).ToList();
+                var all = lines.SelectMany(l => l).Distinct().ToArray();
+                var names = Strs(Each("class_get_name", all));
+                var each = u.Members(all, f + "class_get_methods");
+                var d = Describe(each.SelectMany(l => l).ToArray());
+                var of = new Dictionary<long, List<GameMethod>>();
+                for (int i = 0, at = 0; i < all.Length; at += each[i++].Count)
+                {
+                    of[all[i]] = d.GetRange(at, each[i].Count);
+                    foreach (var m in of[all[i]])
+                        m.Owner = names[i];
+                }
+                for (int i = 0; i < want.Length; i++)
+                    methods[want[i]] = lines[i].SelectMany(k => of[k]).ToList();
             }
         }
 
-        List<GameMethod> Describe(long[] ms, string owner)
+        List<GameMethod> Describe(long[] ms, string owner = "")
         {
             var names = Strs(Each("method_get_name", ms));
             var flags = u.Batch(ms.Select(m => (f + "method_get_flags", new[] { m, 0L })));

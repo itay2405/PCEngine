@@ -192,14 +192,26 @@ namespace PCEngine
 
         public ClassInfo Get(long id)
         {
-            if (known.TryGetValue(id, out var c))
-            {
-                if (!late.TryGetValue(id, out var when) || Environment.TickCount64 - when < 2000)
-                    return c;
-                known.TryRemove(id, out _);
-            }
-            Load(new[] { id });
+            if (!known.ContainsKey(id))
+                Load(new[] { id });
+            else if (late.TryGetValue(id, out var l) && Environment.TickCount64 - l.when >= 2000)
+                Renew();
             return known[id];
+        }
+        /// <summary>Asks for all classes that had no static fields yet at once whether they have some now. One by one, that took a game with hundreds of them ten seconds.</summary>
+        void Renew()
+        {
+            lock (gate)
+            {
+                long now = Environment.TickCount64;
+                var ask = late.Where(x => now - x.Value.when >= 2000).ToList();
+                if (ask.Count == 0)
+                    return; // another thread just did
+                var data = StaticData(ask.SelectMany(x => x.Value.missing).Distinct().ToArray());
+                foreach (var (id, l) in ask)
+                    late[id] = (now, l.missing);
+                Read(ask.Where(x => x.Value.missing.Any(k => data[k] != 0)).Select(x => x.Key).ToArray());
+            }
         }
         /// <summary>Reads many classes in the time of one: what is asked of the runtime for each is asked for all of them at once.</summary>
         public void Load(IEnumerable<long> ids)
@@ -207,7 +219,12 @@ namespace PCEngine
             lock (gate)
             {
                 Classes();
-                var want = ids.Where(i => !known.ContainsKey(i)).Distinct().ToArray();
+                Read(ids.Where(i => !known.ContainsKey(i)).Distinct().ToArray());
+            }
+        }
+        void Read(long[] want)
+        {
+            {
                 if (want.Length == 0)
                     return;
                 var up = new Dictionary<long, long>();
@@ -252,14 +269,15 @@ namespace PCEngine
                     int me = at[id];
                     var c = new ClassInfo { Id = id, Up = up[id], Name = fulls.TryGetValue(id, out var full) ? full : spaces[me] == "" ? names[me] : spaces[me] + "." + names[me], Parent = up[id] != 0 ? names[at[up[id]]] : null, Fields = new() };
                     int deep = 0;
-                    bool unused = false;
+                    var missing = new List<long>();
                     for (long k = id; k != 0 && deep++ < 32; k = up[k])
                     {
                         c.Fields.AddRange(of[at[k]]);
-                        unused |= statics.TryGetValue(k, out var data) && data == 0;
+                        if (statics.TryGetValue(k, out var data) && data == 0)
+                            missing.Add(k);
                     }
-                    if (unused)
-                        late[id] = Environment.TickCount64;
+                    if (missing.Count > 0)
+                        late[id] = (Environment.TickCount64, missing.ToArray());
                     else
                         late.TryRemove(id, out _);
                     c.Fields = c.Fields.OrderBy(x => x.Static).ThenBy(x => x.Offset).ToList();
@@ -291,7 +309,7 @@ namespace PCEngine
             return o;
         }
         /// <summary>Classes the game hadn't used when they were read, and when that was: their static fields get a place later.</summary>
-        readonly ConcurrentDictionary<long, long> late = new();
+        readonly ConcurrentDictionary<long, (long when, long[] missing)> late = new();
 
         readonly ConcurrentDictionary<long, long> lists = new(); readonly ConcurrentDictionary<long, Dictionary<long, string>> words = new();
         Kind[] Kinds(long[] type, long[] code)
@@ -649,7 +667,7 @@ namespace PCEngine
         }
         internal static readonly System.Text.RegularExpressions.Regex Engine = new(@"^(CoreUObject|Engine|EngineSettings|NavigationSystem|Niagara\w*|MovieScene\w*|LevelSequence\w*|Geometry\w*|UMG|Slate\w*|Physics\w*|PhysX\w*|Chaos\w*|AIModule|GameplayTasks|GameplayAbilities|GameplayTags|Landscape|Foliage|Media\w*|Audio\w*|Synthesis|Online\w*|InputCore|EnhancedInput|PBIK|IKRig|ControlRig|RigVM|AnimGraphRuntime|AnimationCore|AnimationSharing|ApexDestruction|PropertyPath|PropertyAccess|Interchange\w*|Datasmith\w*|CinematicCamera|Paper2D|Water|CableComponent|ProceduralMeshComponent|WmfMedia\w*|AkAudio|Wwise\w*|DLSS\w*|Streamline\w*|FSR\w*|VariantManager\w*|TemplateSequence|TimeManagement|LiveLink\w*|Overlay|EyeTracker|HeadMountedDisplay|AugmentedReality|MRMesh|MagicLeap\w*|Oculus\w*|SteamVR\w*|Serialization|JsonUtilities|PacketHandler|NetCore|IrisCore|Clothing\w*|Renderer|TypedElement\w*|Hair\w*|Mesh\w*|StaticMeshDescription|DeveloperSettings|SignificanceManager|AssetRegistry|ImageWrapper|TcpMessaging|UdpMessaging|SessionServices|MoviePlayer|Sequencer\w*|InteractiveToolsFramework|HoudiniEngine\w*|Common(UI|Input|Game|User|LoadingScreen)|Modeling\w*|Composure|Flow|CameraCalibration\w*|MovieRender\w*|Discord\w*|Metasound\w*|KawaiiPhysics|Party|Lobby|Qos|Hotfix|GameplayCameras|ReplicationGraph|GameFeatures|ModularGameplay\w*|DataRegistry|Dataflow\w*|Constraints|MotionWarping|StructUtils|GLTFExporter|OpenColorIO|Landmass|FullBodyIK|ResonanceAudio|EngineMessages|SessionMessages|PlacementTools|BuildPatchServices|ImGui|WaveTable|TakeMovieScene|MaterialShaderQualitySettings|MobilePatchingUtils|WidgetCarousel|ImgMedia|ImageWriteQueue|HttpBlueprint|CoreOnline|SteamSockets|SocketSubsystem\w*|SunPosition|CustomMeshComponent|ArchVisCharacter|ActorSequence|ActorLayerUtilities|FieldSystem\w*|ProxyLOD\w*|StateTree\w*|Mass\w*|WorldPartition\w*|SubtitlesWidgets|WebBrowser\w*)$");
         /// <summary>Parts every Unreal game has.</summary>
-        public bool Foreign(string module) => module != null && Engine.IsMatch(module);
+        public bool Foreign(string module) => module != null && foreign.GetOrAdd(module, Engine.IsMatch); static readonly ConcurrentDictionary<string, bool> foreign = new(); /* asked for every class, and there are few modules */
 
         public long ClassAt(long obj)
         {

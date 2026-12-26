@@ -50,7 +50,12 @@ namespace PCEngine
     public static partial class Cheats
     {
         public static readonly string[] Groups = { "Stay alive", "Never run out", "Money and experience", "Stronger", "Movement", "Enemies", "Time and rounds", "Free and unlocked", "Left by the developers" };
-        static HashSet<string> W(string s) => s.Split(' ').ToHashSet();
+        /* a class of its own: the word lists of the other files are made before this file's fields */
+        static class Kept
+        {
+            internal static readonly System.Collections.Concurrent.ConcurrentDictionary<string, HashSet<string>> Sets = new(); internal static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string[]> Split = new();
+        }
+        static HashSet<string> W(string s) => Kept.Sets.GetOrAdd(s, x => x.Split(' ').ToHashSet()); /* never change one: it is shared */
         static readonly HashSet<string> player = W("fpcontroller fpctrl fpmotor player players hero heroes character protagonist avatar pawn local party survivor"), enemy = W("enemy enemies monster monsters boss bosses mob mobs foe foes zombie zombies creature creatures villain minion npc npcs"), health = W("health vital vitals hp hitpoint hitpoints life lives hearts healthpoints"),
             store = W("lungair rebreatherair stomach satiety satiation fullness hype ap stamina energy mana mp ammo ammunition bullets bullet shield armor armour oxygen fuel hunger thirst battery charges grenades bombs arrows rage fury magic endurance sanity durability revivals revives rerolls skips continues dashes dash banishes banish refreshes breath silk focus food water transfers strokes charge potions stims lockpicks super nitro keys keystones"), money = W("chips prestige orbs cookies zenny ore ores golds dollar dollars runes essence essences embers fragments medals gold coin coins money cash gem gems currency credits credit souls soul xp exp experience diamonds crystals scrap rupees gil tokens caps bucks wallet score geo shards shard silver rosaries tears blood"),
             god = W("invincible invincibility invulnerable invulnerability invul immortal godmode immune unkillable indestructible"), hurt = W("damage damaged dmg hit hurt attacked"), taking = W("take receive get got apply on add suffer handle process try"), die = W("die kill death died killed"), spend = W("spend decrement deplete remove consume use lose decrease subtract reduce pay deduct drain take waste expend"),
@@ -63,8 +68,16 @@ namespace PCEngine
             side = W("hot input gamepad keyboard min regen regeneration rate old previous last prev default init initial start starting color colour text label icon bar delay time timer duration percent percentage normalized ratio threshold multiplier mult modifier bonus scale prefab index id type level offset width height size radius event sound anim animation ui display visual visible required needed cost price per chance drop regain reward value visualizer smooth target interval count counter flag changed change color flash effect fx speed active users user spent snapshot threshold treshold baseline since mirror restore calculate calculated decrease increase scroll scrollbar at killing amount adjust reset factor drain users window");
         /// <summary>Building blocks many games buy: what they call health isn't the player's.</summary>
         static readonly Regex Tools = new(@"^(System|Microsoft|Rewired|Discord|DG|TMPro|Steamworks|PlayFab|SuperTiled2Unity|Doozy|Com\.LuisPedroFonseca|DarkTonic|HutongGames|FMOD|Sirenix|Cinemachine|Photon|ExitGames|Zenject|BehaviorDesigner|Pathfinding|MoreMountains|Epic|Newtonsoft|Mono|Spine|AK|Fusion|Mirror|Beautify|SCPE|UnityWebSocketSharp|WebSocketSharp|Obi|UniRx|Cysharp|Coherence|Sentry|RootMotion|FIMSpace|FluffyUnderware|MeshCombineStudio|UnityMeshSimplifier|VolumetricFogAndMist|AmplifyImpostors|Ceto|Crest|UnityStandardAssets\.(ImageEffects|CinematicEffects|Water|Utility)|UnityEngine\.UI\.Extensions)\.|^(PostProcessing|EyeAdaptation|TouchStick|VertexJitter|VertexShake|VertexZoom|WarpTextExample|LTDescr|LeanTween|MatInterface|QFSW|IngameDebugConsole|SickDev|Zorro\.Core\.CLI|TextConsoleSimulator|UDW_|Ultra_Dynamic|PCG|Optimus)|Fluid2D|CameraShake|SplineData|CrowdFollowing|^Sentry(Subsystem|Unity)|^XStore|^rail\.|^XGaming|^Unity\.XGaming|Steam|^(WBP|UMG|ABP|AnimBP|NS|GC|M|MI|T|SK|SM)_", RegexOptions.Compiled);
-        /// <summary>"m_currentHP" is current, hp.</summary>
+        /// <summary>"m_currentHP" is current, hp. The same names are asked about again and again, so the answer is kept; don't change it.</summary>
         public static string[] Words(string s)
+        {
+            if (string.IsNullOrEmpty(s))
+                return Array.Empty<string>();
+            if (Kept.Split.Count > 200000)
+                Kept.Split.Clear();
+            return Kept.Split.GetOrAdd(s, Splitting);
+        }
+        static string[] Splitting(string s)
         {
             if (s?.EndsWith("__DelegateSignature") == true)
                 return Array.Empty<string>(); /* what Unreal calls the shape of an event: nothing runs */
@@ -153,7 +166,7 @@ namespace PCEngine
         static string Low(string said) => said.Length > 1 && char.IsUpper(said[1]) ? said : char.ToLowerInvariant(said[0]) + said[1..];
 
         /// <summary>The cheats a game's own names suggest, best first.</summary>
-        public static List<Idea> Find(IEngine e, int most_ = 500, CancellationToken stop = default, bool x64 = true, Tagger tags = null, Roader roads = null, Func<string, bool> there = null)
+        public static List<Idea> Find(IEngine e, int most_ = 500, CancellationToken stop = default, bool x64 = true, Tagger tags = null, Roader roads = null, Func<string, string, bool> there = null)
         {
             if (e is OsirisView or RedView)
                 return (e is RedView red ? Every(red) : Every((OsirisView)e)).Select(x => { x.Ways = new() { x }; return x; }).OrderBy(x => Array.IndexOf(Groups, x.Group)).ThenByDescending(x => x.Score).ToList();
@@ -297,6 +310,10 @@ namespace PCEngine
             var functions = e.Functions(chosen.Select(x => x.c).ToList(), n => Split(n) is var w && (Hit(w) || w.Contains("cheat"))).Concat(e.Functions(chosen.Where(x => doors.Contains(x.c.Id)).Select(x => x.c).ToList(), n => true)).ToLookup(x => x.c.Id, x => x.m);
             told += $", functions {T()}";
             e.Load(chosen.Select(x => x.c.Id));
+            if (e is UnityView) // and what their fields hold: asked for one by one, each costs a trip into the game
+                e.Load(chosen.SelectMany(x => e.Get(x.c.Id).Fields).Where(f => f.Type != null).Select(f => Row(f.Type) ?? (Regex.Match(f.Type, @",\s*([\w.+]+)>$") is { Success: true } m ? m.Groups[1].Value : f.Type)).Distinct().Select(n => ByName(e, n)).Where(c => c != null && !e.Foreign(c.Module)).Select(c => c.Id).ToList());
+            (e as UnityView)?.Ready(chosen.Select(x => x.c.Id));
+            told += $", loaded {T()}";
             int sure = Math.Min(260, chosen.Count), wide = chosen.Count;
             for (int i = 0; i < chosen.Count; i++)
             {
@@ -323,6 +340,7 @@ namespace PCEngine
                 }
                 catch (Exception x) when (x is BadAddress or InvalidOperationException or NotSupportedException or TimeoutException) { Log.Write($"cheats of {c.Name}: {x.Message}"); }
             }
+            told += $", fields {T()}";
             try // things the game invented itself
             {
                 var had = o.Select(x => (x.Class?.Id, x.Member)).ToHashSet();
@@ -357,6 +375,7 @@ namespace PCEngine
                 }
             }
             catch (Exception x) when (x is BadAddress or InvalidOperationException or NotSupportedException or TimeoutException) { Log.Write("coined: " + x.Message); }
+            told += $", its own words {T()}";
             if (e is UnrealView ue)
                 try
                 {
@@ -375,6 +394,7 @@ namespace PCEngine
                     o.AddRange(Shaped(cpp));
                 }
                 catch (BadAddress x) { Log.Write("cheats by shape: " + x.Message); }
+            told += $", its engine's {T()}";
             if (roads != null)
                 try
                 {
@@ -385,7 +405,7 @@ namespace PCEngine
                 foreach (var x in o.Where(x => x.Class != null && x.Line.Contains("(" + Q(x.Class.Name) + ",")))
                     if (x.Class.Fields?.Any(f => f.Static) != true && own.Get(x.Class.Id).Fields.All(f => !f.Static) && !x.Line.Contains("\"others\"") && !x.Line.StartsWith("harm(") && own.Mine(x.Class.Id) is { } w)
                         x.Line = x.Line.Replace("(" + Q(x.Class.Name) + ",", "(" + Q(w.Place) + ",");
-            Log.Write($"cheats: {told}, fields {T()}");
+            Log.Write($"cheats: {told}, yours {T()}");
             // the same member seen from a class and from those built on it is one cheat: the one where most is alive, then the plainest name
             var set = o.Where(x => x.Line.StartsWith("hold(")).Select(x => (x.Class.Id, string.Join(" ", Split(x.Member)))).ToHashSet();
             o.RemoveAll(x => x.Member?.StartsWith("get_") == true && x.Line.EndsWith(", true)") && set.Contains((x.Class.Id, string.Join(" ", Split(x.Member[4..])))));
@@ -454,8 +474,8 @@ namespace PCEngine
                         continue;
                     if (f.Takes.Count == 0 && (Is(w, health) || Is(w, store) || w[0] is "heal"))
                         yield return Make(Is(w, store) ? "Never run out" : "Stay alive", Say(w) + ", over and over", $"keep({Q(place)}, {Q(f.Name)})", $"The game's own {f.Name}, called a few times a second.", part.Name + "." + f.Name, 13);
-                    else if (f.Takes.Count == 1 && Is(w, most) && e.Choices(f, 0) is { } list)
-                        foreach (var (name, x) in list.Values.Select(n => (n, Gauge(n, list.Values))).Where(x => x.Item2 != null).Take(12))
+                    else if (f.Takes.Count == 1 && Is(w, most) && e.Choices(f, 0) is { } list && list.Values.Where(n => Is(Words(n), most)).ToList() is var tops)
+                        foreach (var (name, x) in list.Values.Select(n => (n, Gauge(n, tops))).Where(x => x.Item2 != null).Take(12))
                         {
                             yield return Make(Is(x, health) ? "Stay alive" : "Never run out", Say(x) + " stays full", $"keep({Q(place)}, {Q(f.Name)}, {Q(name)})", $"The game's own {f.Name}, called for you a few times a second. Look whether it really fills it: some games use it to start anew.", part.Name + " " + name, 6 - 0.5 * x.Length);
                         }
@@ -678,14 +698,14 @@ namespace PCEngine
         }
         static readonly HashSet<string> dealt = W("deal deals dealt text number numbers popup sound effect vfx anim flash source type info ratio");
         static readonly HashSet<string> fill = W("recover recovery restore refill fill heal replenish full regain");
-        /// <summary>What a stat fills, null when it is no gauge: E_HEALTH_POINT_CURRENT beside E_HEALTH_POINT_MAX is health. Gauges of harm, which nobody wants full, don't count.</summary>
-        static string[] Gauge(string name, IEnumerable<string> all)
+        /// <summary>What a stat fills, null when it is no gauge: E_HEALTH_POINT_CURRENT beside E_HEALTH_POINT_MAX is health. Gauges of harm, which nobody wants full, don't count. Tops: the names of the list that speak of a most.</summary>
+        static string[] Gauge(string name, IEnumerable<string> tops)
         {
             string[] Bare(string n) => Words(n).Where(y => y.Length > 1 && y is not ("point" or "points" or "current" or "cur" or "value" or "stat")).ToArray();
             var w = Bare(name);
             if (w.Length is 0 or > 3 || Is(w, side) || Is(w, most) || Is(w, W("paralyze groggy poison burn abnormal stun freeze frost bleed curse debuff stagger shock tough poise rot break corruption fatigue weight load burden consume decrease reduce")))
                 return null;
-            return health.Contains(w[^1]) || store.Contains(w[^1]) || all.Any(n => n != name && Is(Words(n), most) && Bare(n).Where(y => !most.Contains(y)).SequenceEqual(w)) ? w : null;
+            return health.Contains(w[^1]) || store.Contains(w[^1]) || tops.Any(n => n != name && Bare(n).Where(y => !most.Contains(y)).SequenceEqual(w)) ? w : null;
         }
 
         /// <summary>Whether a class is the player's or the enemies' while the one it is built on is everyone's.</summary>
@@ -1278,7 +1298,7 @@ namespace PCEngine
                 if (again || ideas == null || ideasOf != e)
                 {
                     var clock = System.Diagnostics.Stopwatch.StartNew();
-                    ideas = PCEngine.Cheats.Find(e, x64: G.Is64, tags: Tags, roads: Roads, there: There);
+                    ideas = PCEngine.Cheats.Find(e, x64: G.Is64, tags: Tags, roads: Roads, there: There());
                     ideasOf = e;
                     Log.Write($"cheats: {ideas.Count} in {clock.Elapsed.TotalSeconds:0.0} s");
                 }

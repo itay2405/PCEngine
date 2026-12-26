@@ -155,7 +155,7 @@ namespace PCEngine
             {
                 byClass ??= walked.ToLookup(x => x.c.Id);
                 var l = cs.SelectMany(c => byClass[c.Id]).Where(x => x.name != null && wanted(x.name)).ToList();
-                var d = l.Count == 0 ? new() : Describe(l.Select(x => x.m).ToArray(), "");
+                var d = l.Count == 0 ? new() : Describe(l.Select(x => x.m).ToArray());
                 for (int i = 0; i < d.Count; i++)
                     d[i].Owner = l[i].c.Name[(l[i].c.Name.LastIndexOf('.') + 1)..];
                 return d.Select((m, i) => (l[i].c, m)).ToList();

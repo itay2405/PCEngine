@@ -32,8 +32,8 @@ namespace PCEngine
         static readonly string[] Usual = { "Health", "Money", "Ammo", "Experience", "Stamina" };
 
         readonly StackPanel one = new(), two = new(), three = new(); readonly Border[] cards = new Border[3]; readonly TextBlock[] marks = new TextBlock[3], heads = new TextBlock[3]; readonly Border[] rounds = new Border[3];
-        SearchPage find; bool bar, others, everyone, told; int wish; string loses = "1", gains = "2"; Kept k; (HitItem hit, byte[] was, string put)? trying; readonly HashSet<long> no = new(); List<(HitItem hit, byte[] was, byte[] put)> half; string shows; long before; int at; string said, typed = "", moved, born, nowhere;
-        Debugger.Point point; bool had; long pointAt; readonly Dictionary<long, AiTools.Writer> writers = new(); int looking; string trouble; SavedScript made; CancellationTokenSource way; string lasts; int beat; Action live;
+        SearchPage find; bool bar, others, everyone, told, asking; /* asked again what should happen, with the code already caught or the cheat on */ int wish; string loses = "1", gains = "2"; Kept k; (HitItem hit, byte[] was, string put)? trying; readonly HashSet<long> no = new(); List<(HitItem hit, byte[] was, byte[] put)> half; string shows; long before; int at; string said, typed = "", moved, born, nowhere;
+        Debugger.Point point; bool had; long pointAt; readonly Dictionary<long, AiTools.Writer> writers = new(); int looking; string trouble; SavedScript made; CancellationTokenSource way; (int, bool, bool, string, string) chosen; string lasts; int beat; Action live;
 
         public MakePage()
         {
@@ -173,7 +173,7 @@ namespace PCEngine
             Hook();
             live = null;
             bool have = k != null, done = made != null;
-            if (done || point != null)
+            if ((done || point != null) && !asking)
                 told = true;
             int step = !have ? 0 : told ? 2 : 1;
             for (int i = 0; i < 3; i++)
@@ -608,7 +608,7 @@ namespace PCEngine
             way?.Cancel();
             k = x;
             made = null;
-            told = false;
+            told = asking = false;
             trouble = null;
             lasts = null;
             moved = null;
@@ -645,7 +645,7 @@ namespace PCEngine
             }
             b.LostKeyboardFocus += (s, e) => Call();
             b.KeyDown += (s, e) => { if (e.Key == Key.Enter) Call(); };
-            var other = Ghost("Another number", "Go back to finding", () => { var keep = S.Scanner.Started; k = null; End(); made = null; told = false; way?.Cancel(); Draw(); });
+            var other = Ghost("Another number", "Go back to finding", () => { var keep = S.Scanner.Started; k = null; End(); made = null; told = asking = false; way?.Cancel(); Draw(); });
             one.Children.Add(Row(b, v, other));
             if (!told)
                 one.Children.Add(Row(Usual.Select(n => { var c = Ghost(n, "Call it " + n, () => { k.Name = Free(n); b.Text = k.Name; Draw(); }); c.Height = 26; c.FontSize = 12; c.Padding = new Thickness(10, 0, 10, 0); return (UIElement)c; }).ToArray()));
@@ -659,7 +659,15 @@ namespace PCEngine
             void On()
             {
                 if (hidden || Share() != null)
+                {
+                    asking = false;
+                    if (made != null)
+                    {
+                        Otherwise();
+                        return;
+                    }
                     told = true;
+                }
                 Draw();
             }
             two.Children.Add(Grid_(Wishes.Select((w, i) => (w, i)).Where(x => !hidden || x.i < 2).Select(x => (UIElement)Pick(x.w.Name, x.w.Says, x.w.Glyph, wish == x.i, "make.wish", () => { wish = x.i; Draw(); })).ToArray()));
@@ -678,7 +686,7 @@ namespace PCEngine
             }
             two.Children.Add(Gap(Text("Everyone else", "Section"), 10));
             two.Children.Add(Grid_(Pick("Stays as it is", "Only you are different", null, !others && !everyone, "make.others", () => { others = everyone = false; Draw(); }), Pick("Loses 10\u00D7 as much", "Enemies fall after a hit or two", null, others, "make.others", () => { others = true; everyone = false; Draw(); }), Pick("The same as me", "Also when PCEngine can't tell who you are", null, everyone, "make.others", () => { everyone = true; others = false; Draw(); })));
-            two.Children.Add(Gap(Row(Prime("Next", "The last step: let it change once", On)), 12));
+            two.Children.Add(Gap(made == null ? Row(Prime("Next", "The last step: let it change once", On)) : Row(Prime("Change it", "The same code, with the new choice", On), Ghost("Leave it as it is", "Back to the cheat", () => { asking = false; (wish, others, everyone, loses, gains) = chosen; trouble = null; Draw(); })), 12));
             static TextBlock Lab(string t)
             {
                 var l = Text(t, "Desc", 13);
@@ -690,15 +698,11 @@ namespace PCEngine
         /// <summary>The second step once it is answered: one line, and a way back.</summary>
         void Told()
         {
-            bool open = made == null && point == null;
             var t = Text(Wishes[wish].Name + (wish == 4 ? $": {loses} of each loss, {gains} of each gain" : "") + (k.Code is { Even: false } ? "" : others ? ". Everyone else loses 10\u00D7 as much." : everyone ? ", for everyone." : ". Everyone else stays as they are."), "Sub", 13);
             t.VerticalAlignment = VerticalAlignment.Center;
             t.Margin = new Thickness(0, 0, 12, 0);
             t.SetResourceReference(TextBlock.ForegroundProperty, "Text");
-            if (open)
-                two.Children.Add(Bits.Dock((Ghost("Change", "Back to what should happen", () => { told = false; trouble = null; Draw(); }), Dock.Right), (t, Dock.Left)));
-            else
-                two.Children.Add(t);
+            two.Children.Add(Bits.Dock((Ghost("Change", "Choose again what should happen", () => { asking = made != null || point != null; chosen = (wish, others, everyone, loses, gains); told = false; trouble = null; Draw(); }), Dock.Right), (t, Dock.Left)));
         }
         AiTools.Share? Share()
         {
@@ -874,7 +878,7 @@ namespace PCEngine
             no.Clear();
             writers.Clear();
             wish = 0;
-            others = everyone = told = false;
+            others = everyone = told = asking = false;
             if (S.Scanner?.Started == true)
                 find?.NewClick(null, null);
             Draw();
@@ -919,6 +923,29 @@ namespace PCEngine
             S.DropCheat(made.Text.Trim());
             made = null;
             Begin();
+        }
+        /// <summary>The cheat that is there does something else from now on. Its code was caught already, so nothing has to change in the game again.</summary>
+        void Otherwise()
+        {
+            var keys = made.Keys.ToList();
+            bool without = !made.Text.Contains("at={");
+            if (without && others)
+            {
+                trouble = "This cheat works without the code, so PCEngine can't tell you from others. Leave it as it is, then press \u201CWatch for more\u201D: that catches the code.";
+                asking = true;
+                Draw();
+                return;
+            }
+            made.On = false;
+            S.DropCheat(made.Text.Trim());
+            made = null;
+            Finish(without);
+            if (made == null || keys.Count == 0)
+                return;
+            foreach (var x in keys)
+                made.Keys.Add(x);
+            made.Keyed();
+            Draw();
         }
         void Delete()
         {
@@ -987,6 +1014,11 @@ namespace PCEngine
                 return;
             }
             End();
+            foreach (var x in S.OwnCheats.Where(x => x.On && x.Text.StartsWith($"steer{{{AiTools.Share.Q(k.Name)},")).ToList())
+            {
+                x.On = false; /* only one can decide about a number */
+                moved = $"\u201C{x.Name}\u201D is off now: it was about the same number, and only one cheat can decide about it.";
+            }
             var at = without ? null : writers.Values.Where(w => w.Problem == null).Select(w => w.Spelled).Distinct();
             made = S.Keep($"{k.Name} {Wishes[wish].Title}", share.Line(k.Name, at));
             made.Problem = null;
@@ -1042,7 +1074,7 @@ namespace PCEngine
             way?.Cancel();
             k = null;
             made = null;
-            told = false;
+            told = asking = false;
             trouble = null;
             said = null;
             nowhere = null;

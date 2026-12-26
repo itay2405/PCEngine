@@ -78,7 +78,7 @@ namespace PCEngine
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
             Open = true;
-            var tools = new AiTools(s);
+            var tools = s.Tools; // the window's and scripts' too: what one of them read of the game, all know
             spoke = Environment.TickCount64;
             Task.Run(async () =>
             {

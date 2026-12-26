@@ -2,6 +2,8 @@
 
 ## Next
 
+- *Cheats* opens three to five times faster in big games: 4 seconds instead of 14 to 24 in Slime Rancher, 4 instead of 11 to 22 in Megabonk, and 7 in Lies of P, where the names alone took 10.
+- *Make a cheat*: a finished cheat can be changed with one click, without finding its code again. An older cheat for the same number is switched off by itself instead of blocking the new one.
 - **Object** notices when the game threw the object away, for a new level or a new life, and opens the new one with a click.
 - The class list stays where it is when a level brings new classes. The timeline shows which range is chosen.
 - A copied signature says what its `|` means.

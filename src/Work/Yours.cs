@@ -40,24 +40,25 @@ namespace PCEngine
                     Living = living,
                     Score = score + 9 - 0.2 * order++
                 };
+                var tops = names.Values.Where(x => Is(Words(x), most)).ToList(); // looked for once: a list of items has hundreds of names, and each is compared with these
                 foreach (var n in names.Values)
                 {
                     var w = Rest(n);
                     if (w.Length is 0 or > 3)
                         continue;
-                    var top = names.Values.FirstOrDefault(x => x != n && Is(Words(x), most) && Rest(x).Where(y => !most.Contains(y)).SequenceEqual(w));
+                    var top = tops.FirstOrDefault(x => x != n && Rest(x).Where(y => !most.Contains(y)).SequenceEqual(w));
                     var at = $"{Q(c.Name)}, {Q(At(n))}";
                     var said = Say(w);
                     if (w.All(burden.Contains) && top != null)
                         yield return Make("Never run out", "You carry no weight", $"hold({at}, 0)", $"{n} stays 0, whatever you wear.", n);
-                    else if (Gauge(n, names.Values) != null)
+                    else if (Gauge(n, tops) != null)
                         yield return Make(Is(w, health) ? "Stay alive" : "Never run out", said + (top != null ? " stays full" : " never goes down"), top != null ? $"hold({at}, {Q(At(top))})" : $"hold({at})", top != null ? $"Filled up to {top} as soon as it falls." : $"{n} may rise, but what is lost comes back.", n);
                 }
             }
         }
 
         /// <summary>What many have, the player and the enemies alike, once more for the player alone: by the way that leads from them to it.</summary>
-        static void Yours(List<Idea> o, Roader roads, Func<string, bool> there, IEngine e, IEnumerable<long> players)
+        static void Yours(List<Idea> o, Roader roads, Func<string, string, bool> there, IEngine e, IEnumerable<long> players)
         {
             var many = o.Where(x => x.Class != null && x.Group != "Enemies" && x.Living > 1 && Lines.IsMatch(x.Line)).ToList();
             if (many.Count == 0)
@@ -93,7 +94,7 @@ namespace PCEngine
                 });
             }
             o.AddRange(fresh); /* a list that doesn't have the entry, although it is there */
-            o.RemoveAll(x => x.Living > 0 && Lines.Match(x.Line) is { Success: true } m && Regex.IsMatch(m.Groups[3].Value, @"\[[^\]\d]") && !there(m.Groups[2].Value + "." + m.Groups[3].Value));
+            o.RemoveAll(x => x.Living > 0 && Lines.Match(x.Line) is { Success: true } m && Regex.IsMatch(m.Groups[3].Value, @"\[[^\]\d]") && !there(m.Groups[2].Value, m.Groups[3].Value));
         }
         static readonly Regex Lines = new("^(hold|times|gain|add)\\(\"([^\"\\[]+)\", \"([^\"]+)\"(.*)$", RegexOptions.Compiled);
     }
@@ -160,13 +161,24 @@ namespace PCEngine
             Log.Write($"yours: {o.Count} of {wanted.Count} classes from {seen.Count} objects in {clock.Elapsed.TotalSeconds:0.0} s");
             return o;
         }
-        bool There(string place)
+        /// <summary>Whether a way leads somewhere right now. The object it starts at is looked for in all of the game's memory, so once for all ways from it.</summary>
+        Func<string, string, bool> There()
         {
-            try
+            var at = new Dictionary<string, long>();
+            long To(string place)
             {
-                return Place(place).at != 0;
+                try
+                {
+                    return Place(place).at;
+                }
+                catch (Exception x) when (x is BadAddress or InvalidOperationException or ArgumentException) { return 0; }
             }
-            catch (Exception x) when (x is BadAddress or InvalidOperationException or ArgumentException) { return false; }
+            return (root, path) =>
+            {
+                if (!at.TryGetValue(root, out var o))
+                    at[root] = o = To(root);
+                return To((o == 0 ? root : o.ToString("X")) + "." + path) != 0;
+            };
         }
         /// <summary>The place in a list whose entry says it is this: StatList[HEALTH], where each has a word from a list of names. -1 when none does, or when the entries have no such word.</summary>
         long Entry(Held h, string key)

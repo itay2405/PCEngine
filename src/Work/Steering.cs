@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading;
 using Moon = MoonSharp.Interpreter;
 
 namespace PCEngine
@@ -259,7 +260,10 @@ namespace PCEngine
                 };
                 On(() => S.Steering.Add(shown));
             }
-            if (On(() => S.Steering.Any(x => x.Place == place)))
+            bool Taken() => On(() => S.Steering.Any(x => x.Place == place));
+            for (int i = 0; i < 30 && Taken(); i++)
+                Thread.Sleep(50); /* one that was switched off a moment ago is still letting go */
+            if (Taken())
                 throw new InvalidOperationException($"Another cheat already decides about {place}. Switch that one off first, or set both things in one.");
             Put();
             // code nobody has seen may change it too. What never goes down, or never changes, is put back when that happens

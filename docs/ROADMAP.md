@@ -9,10 +9,8 @@ Size: **S** an evening, **M** some days, **L** weeks. ⭐ is a good place to sta
 | | Task | Size | Where |
 |---|---|:-:|---|
 | T-01 | Try *Make a cheat* in more real games, and fix what stops a newcomer: Unreal 5, Godot, plain C++ | M | `MakePage.cs`, `Owners.cs` |
-| T-02 | *Everyone else loses 10×* proven in a real Unreal game | S | `Steering.cs` |
 | T-03 | Godot: values kept in dictionaries and arrays, by name (`stats["hp"]`) | M | `GodotView.cs`, `Boxes.cs` |
 | T-04 | Unity: ways by names through lists of objects (which weapon in the bag) | M | `Ways.cs` |
-| T-06 | The first look at *Cheats* takes 10 to 40 seconds in big games. Show what is there while the rest is read | M | `Cheats.cs`, `CheatsPanel.cs` |
 
 ## A course: from zero to hero
 

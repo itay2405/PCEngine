@@ -148,11 +148,31 @@ namespace PCEngine
             Check("a way that lasts is found", await Until(() => k.Stable, 40000), k.Place);
             await Task.Delay(300);
             Check("and said", Seen().Contains("after a restart"), Seen());
+
+            // thought better of it: the same code, another choice
+            Press("Change");
+            Press("Goes down half as fast");
+            Press("Leave it as it is");
+            Check("left as it is, nothing is different", S.Scripts.Contains(c) && c.On && Seen().Contains("Never goes down. "), Seen());
+            c.Keys.Add(new Shortcut { Keys = Shortcut.Parse("F7"), Do = PCEngine.Press.Toggle });
+            c.Keyed();
+            Press("Change");
+            Press("Goes down half as fast");
+            Pic("make-change");
+            Fits("choosing again");
+            Press("Change it");
+            await Until(() => S.Steering.Count == 1 && S.Scripts.Any(x => x.Name == "Health falls half as fast" && x.On), 5000);
+            await Task.Delay(300);
+            var c2 = S.Scripts.FirstOrDefault(x => x.Name == "Health falls half as fast");
+            Check("the new choice took the old one's place", c2?.On == true && c2.Problem == null && !S.Scripts.Contains(c), c2?.Problem ?? Seen());
+            Check("and its key", c2?.Keys.Count == 1 && c2.KeyText == "F7", c2?.KeyText);
+            now = await Play("h10");
+            Check("and works without watching again", Num(now[2]) == had - 7, now[2]);
             Press("Delete it");
             await Task.Delay(300);
-            Check("deleted, it is gone", !S.Scripts.Contains(c) && S.Steering.Count == 0);
+            Check("deleted, it is gone", !S.Scripts.Contains(c2) && S.Steering.Count == 0);
             now = await Play("h5");
-            Check("and the game is itself", Num(now[2]) == had - 7, now[2]);
+            Check("and the game is itself", Num(now[2]) == had - 12, now[2]);
 
             // without the code, and a number that rises
             Press("Start over");

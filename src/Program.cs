@@ -9,6 +9,7 @@ namespace PCEngine
         [STAThread]
         public static int Main(string[] a)
         {
+            System.Text.RegularExpressions.Regex.CacheSize = 1000; // .NET keeps only 15 patterns and builds the others anew each time: finding cheats took ten times as long
             System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
             int di = Array.IndexOf(a, "--data");
             if (di >= 0 && di + 1 < a.Length)
