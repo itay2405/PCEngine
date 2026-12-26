@@ -67,7 +67,7 @@ namespace PCEngine
             head = W("meter amount count points point left remaining charge current value num number quantity total now stock balance reserve"),
             side = W("hot input gamepad keyboard min regen regeneration rate old previous last prev default init initial start starting color colour text label icon bar delay time timer duration percent percentage normalized ratio threshold multiplier mult modifier bonus scale prefab index id type level offset width height size radius event sound anim animation ui display visual visible required needed cost price per chance drop regain reward value visualizer smooth target interval count counter flag changed change color flash effect fx speed active users user spent snapshot threshold treshold baseline since mirror restore calculate calculated decrease increase scroll scrollbar at killing amount adjust reset factor drain users window");
         /// <summary>Building blocks many games buy: what they call health isn't the player's.</summary>
-        static readonly Regex Tools = new(@"^(System|Microsoft|Rewired|Discord|DG|TMPro|Steamworks|PlayFab|SuperTiled2Unity|Doozy|Com\.LuisPedroFonseca|DarkTonic|HutongGames|FMOD|Sirenix|Cinemachine|Photon|ExitGames|Zenject|BehaviorDesigner|Pathfinding|MoreMountains|Epic|Newtonsoft|Mono|Spine|AK|Fusion|Mirror|Beautify|SCPE|UnityWebSocketSharp|WebSocketSharp|Obi|UniRx|Cysharp|Coherence|Sentry|RootMotion|FIMSpace|FluffyUnderware|MeshCombineStudio|UnityMeshSimplifier|VolumetricFogAndMist|AmplifyImpostors|Ceto|Crest|UnityStandardAssets\.(ImageEffects|CinematicEffects|Water|Utility)|UnityEngine\.UI\.Extensions)\.|^(PostProcessing|EyeAdaptation|TouchStick|VertexJitter|VertexShake|VertexZoom|WarpTextExample|LTDescr|LeanTween|MatInterface|QFSW|IngameDebugConsole|SickDev|Zorro\.Core\.CLI|TextConsoleSimulator|UDW_|Ultra_Dynamic|PCG|Optimus)|Fluid2D|CameraShake|SplineData|CrowdFollowing|^Sentry(Subsystem|Unity)|^XStore|^rail\.|^XGaming|^Unity\.XGaming|Steam|^(WBP|UMG|ABP|AnimBP|NS|GC|M|MI|T|SK|SM)_", RegexOptions.Compiled);
+        static readonly Regex Tools = new(@"^(System|Microsoft|Rewired|Discord|DG|TMPro|Steamworks|PlayFab|SuperTiled2Unity|Doozy|Com\.LuisPedroFonseca|DarkTonic|HutongGames|FMOD|Sirenix|Cinemachine|Photon|ExitGames|Zenject|BehaviorDesigner|Pathfinding|MoreMountains|Epic|Newtonsoft|Mono|Spine|AK|Fusion|Mirror|Beautify|SCPE|UnityWebSocketSharp|WebSocketSharp|Obi|UniRx|Cysharp|Coherence|Sentry|RootMotion|FIMSpace|FluffyUnderware|MeshCombineStudio|UnityMeshSimplifier|VolumetricFogAndMist|AmplifyImpostors|Ceto|Crest|UnityStandardAssets\.(ImageEffects|CinematicEffects|Water|Utility)|UnityEngine\.UI\.Extensions)\.|^(PostProcessing|EyeAdaptation|TouchStick|VertexJitter|VertexShake|VertexZoom|WarpTextExample|LTDescr|LeanTween|MatInterface|QFSW|IngameDebugConsole|SickDev|Zorro\.Core\.CLI|TextConsoleSimulator|UDW_|Ultra_Dynamic|PCG|Optimus)|Fluid2D|CameraShake|SplineData|CrowdFollowing|^Sentry(Subsystem|Unity)|^XStore|^rail\.|^XGaming|^Unity\.XGaming|Steam|^(WBP|UMG|ABP|AnimBP|NS|GC|M|MI|T|SK|SM)_|^IniParser\.|\.(Serialization|Save)\.(.*\.)?\w*(Data|_v\d+)$", RegexOptions.Compiled);
         /// <summary>"m_currentHP" is current, hp. The same names are asked about again and again, so the answer is kept; don't change it.</summary>
         public static string[] Words(string s)
         {
@@ -315,6 +315,8 @@ namespace PCEngine
                 e.Load(chosen.SelectMany(x => e.Get(x.c.Id).Fields).Where(f => f.Type != null).Select(f => Row(f.Type) ?? (Regex.Match(f.Type, @",\s*([\w.+]+)>$") is { Success: true } m ? m.Groups[1].Value : f.Type)).Distinct().Select(n => ByName(e, n)).Where(c => c != null && !e.Foreign(c.Module)).Select(c => c.Id).ToList());
             (e as UnityView)?.Ready(chosen.Select(x => x.c.Id));
             told += $", loaded {T()}";
+            // where there is a most of it, fatigue is strength that is left, as in the Elder Scrolls
+            bool tires = e.Names().Any(x => x.name.Contains("atigue") && Split(x.name) is var w && w.Contains("fatigue") && Is(w, most));
             int sure = Math.Min(260, chosen.Count), wide = chosen.Count;
             for (int i = 0; i < chosen.Count; i++)
             {
@@ -337,7 +339,7 @@ namespace PCEngine
                         return false;
                     }
                     var ms = functions.Contains(c.Id) ? functions[c.Id] : e.Functions(new[] { c }, n => Hit(Split(n))).Select(x => x.m);
-                    o.AddRange(Of(e, x64, c, s + Alive(c.Id), live.GetValueOrDefault(c.Id), ms.Where(m => Mine(m.Owner, false)).ToList(), (n, shared) => Mine(n, !shared), live.GetValueOrDefault(c.Id) > 1 ? tags : null, fits).Where(x => i < sure || i >= wide || x.Score > -3) /* of what is less likely only what is good */);
+                    o.AddRange(Of(e, x64, c, s + Alive(c.Id), live.GetValueOrDefault(c.Id), ms.Where(m => Mine(m.Owner, false)).ToList(), (n, shared) => Mine(n, !shared), live.GetValueOrDefault(c.Id) > 1 ? tags : null, fits, tires).Where(x => i < sure || i >= wide || x.Score > -3) /* of what is less likely only what is good */);
                 }
                 catch (Exception x) when (x is BadAddress or InvalidOperationException or NotSupportedException or TimeoutException) { Log.Write($"cheats of {c.Name}: {x.Message}"); }
             }
@@ -816,7 +818,7 @@ namespace PCEngine
             o.Add(make(pay ? "Money and experience" : Is(w, health) ? "Stay alive" : "Never run out", $"More {Low(said)}", $"act({Q(c.Name + "." + f.Name + "." + more.Name)}, {(pay ? 1000 : 10)})", $"{f.Name}'s own {more.Name}, called once with the number you choose.", f.Name, of, 2));
             return o;
         }
-        static IEnumerable<Idea> Of(IEngine e, bool x64, ClassInfo c, double score, int living, List<GameMethod> ms, Func<string, bool, bool> own, Tagger tags, Func<GameMethod, bool> fits)
+        static IEnumerable<Idea> Of(IEngine e, bool x64, ClassInfo c, double score, int living, List<GameMethod> ms, Func<string, bool, bool> own, Tagger tags, Func<GameMethod, bool> fits, bool tires)
         {
             var name = Short(c.Name);
             var cw = Words(name);
@@ -928,7 +930,7 @@ namespace PCEngine
                     yield return clock;
                     continue;
                 }
-                if (Counts(f.Kind) && !foe && f.Names == 0 && w.Length <= 3 && ill.Contains(w.Length > 1 && w[^1] is "amount" or "level" ? w[^2] : w[^1]) && !Is(w, side) && !Is(w, most) && (mine || Is(cw, carrier) || w.Length <= 2 && Is(cw, W("model state status survival condition set"))))
+                if (Counts(f.Kind) && !foe && f.Names == 0 && w.Length <= 3 && !(tires && w.Contains("fatigue")) && ill.Contains(w.Length > 1 && w[^1] is "amount" or "level" ? w[^2] : w[^1]) && !Is(w, side) && !Is(w, most) && (mine || Is(cw, carrier) || w.Length <= 2 && Is(cw, W("model state status survival condition set"))))
                 {
                     yield return Make("Stay alive", "No " + Low(Say(w)), $"hold({At(f.Name)}, 0)", $"{f.Name} stays 0." + both, f.Name, of, plain + 2);
                     continue;
@@ -960,14 +962,14 @@ namespace PCEngine
                     yield return Make(feel.group, feel.title, feel.to < 0 ? $"hold({At(f.Name)}, 0)" : $"times({At(f.Name)}, {feel.to.ToString(CultureInfo.InvariantCulture)})", (feel.to < 0 ? $"{f.Name} stays 0." : $"{f.Name} is {feel.to.ToString(CultureInfo.InvariantCulture)} times what it was.") + both, f.Name, of, plain + 1);
                     continue;
                 }
-                bool top = Is(w, most), vital = Is(w, health), kept = Is(w, store) && Stored(w);
+                bool top = Is(w, most), vital = Is(w, health), strength = tires && w[^1] == "fatigue", kept = strength || Is(w, store) && Stored(w);
                 if (!top && w.Length > 1 && (vital || kept) && Is(w, W("use uses reduce reduces consume consumes consumption spend sub decrease expend lost lose loss drain bleeding")))
                 {
                     if (!foe && !Is(w, side) && !Is(w, W("time timer correction lost lose bleeding")))
                         yield return Make(vital ? "Stay alive" : "Never run out", "Costs nothing: " + Low(Say(w)), $"hold({At(f.Name)}, 0)", $"{f.Name} stays 0.", f.Name, of, plain);
                     continue;
                 } /* what is taken, not what is left */
-                if ((vital || kept) && !top && !Is(w, side) && !told && !(vital && Is(cw, W("shop product vendor preview"))) && Ends(w[^1] == "level" && w.Length > 1 && f.Kind is Kind.Float or Kind.Double ? w[..^1] : w, vital ? health : store)) /* a fuel level in decimals is how much there is */
+                if ((vital || kept) && !top && !Is(w, side) && !told && !(vital && Is(cw, W("shop product vendor preview"))) && (strength || Ends(w[^1] == "level" && w.Length > 1 && f.Kind is Kind.Float or Kind.Double ? w[..^1] : w, vital ? health : store))) /* a fuel level in decimals is how much there is */
                 {
                     var bare = w.Where(x => x is not ("current" or "cur")).ToArray();
                     bool Fits(string n)
