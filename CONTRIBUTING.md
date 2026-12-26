@@ -15,6 +15,8 @@ bash tools/test.sh            rem builds PCEngine and tests everything
 build\dev\PCEngine.exe        rem your PCEngine
 ```
 
+On another Windows or compiler than the maintainer's, the tests `asm`, `analysis` and `file` may fail before you changed anything: they take apart your own Windows files ([T-43](docs/ROADMAP.md#working-together)).
+
 If `bash` isn't found, use the *Git Bash* window. To keep your own installed PCEngine's saved games apart, start yours with `--data some\folder`.
 
 ## One change, from start to end
