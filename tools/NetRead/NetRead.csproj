@@ -3,7 +3,7 @@
   <PropertyGroup><PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))=/PCEngine/</PathMap>
     <OutputType>Exe</OutputType>
     <TargetFramework>net48</TargetFramework>
-    <LangVersion>latest</LangVersion>
+    <LangVersion>12</LangVersion>
     <DebugType>none</DebugType>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
