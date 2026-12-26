@@ -197,7 +197,8 @@ namespace PCEngine
                 for (var x = w; x != null; x = x.Too)
                     Game.Write(x.At, again ? x.Now : x.Was);
             }
-            catch (BadAddress e) { return e.Message; } (again ? undo : redo).Push(w);
+            catch (BadAddress e) { return e.Message; }
+            (again ? undo : redo).Push(w);
             foreach (var k in Kept)
                 if (k.At == w.At && k.Length == b.Length)
                     k.Wrote(b);
