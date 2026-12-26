@@ -48,7 +48,7 @@ Ways that last, which PCEngine shows with an `@` in front, can be used as they a
 
 ## Cheats
 
-`cheats` lists what the game's own names suggest, each as one line of Lua; `find=` shows more than the best. In C++ games without field names it lists guesses by what the numbers do (`int_EC` is the whole number at +EC): try them, most of the lower ones are wrong. `cheats do=steer name=Health at=<address> type=float lose=0 others_lose=10` makes one from any number, with nothing known about the game: it waits until the game changes the number (`seconds=`), so let it change meanwhile. `cheats do=make name=... line=...` keeps one and switches it on; off or detach puts everything back.
+`cheats` lists what the game's own names suggest, each as one line of Lua; `find=` shows more than the best. In C++ games without field names it lists guesses by what the numbers do (`int_EC` is the whole number at +EC): try them, most of the lower ones are wrong. `cheats do=steer name=Health at=<address> type=float lose=0 others_lose=10` makes one from any number, with nothing known about the game: it waits until the game changes the number (`seconds=`), so let it change meanwhile. `cheats do=make name=... line=...` keeps one and switches it on; off or detach puts everything back. `cheats do=submit name=...` answers with a link that offers the cheat to [PMod](https://github.com/itay2405/PMod); it sends nothing, the user does that in the browser.
 
 | Line | What it does |
 |---|---|

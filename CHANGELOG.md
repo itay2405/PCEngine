@@ -2,6 +2,7 @@
 
 ## Next
 
+- **Submit a cheat to PMod.** When a cheat works, *Submit to PMod* opens PMod's page in your browser with the game, its version and the cheat filled in. PCEngine sends nothing itself: you read it over and press Create, or don't.
 - **Things in lists have names.** A number in a bag, a purse or a list of weapons is found again by what it is called there, whatever the order: `slots[CARROT_VEGGIE].count`, `weapons[Sword].ammo`. The search says "Carrot veggie" instead of "? [0]". Unity, .NET and RE Engine.
 - **Far fewer places after the second number.** When you type 18 and then 17, a place that didn't go down can't be it. In Slime Rancher that leaves 6 to 400 places instead of 150,000, and the one with a name in the game is offered at once: two numbers, and the cheat is made.
 - Calls take the game's own words: `MaybeAddToSlot("CARROT_VEGGIE", null)`. A wrong word is answered with what it can be, and `class name=Identifiable.Id` lists them.

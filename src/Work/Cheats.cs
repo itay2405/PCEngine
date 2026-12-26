@@ -1346,6 +1346,10 @@ namespace PCEngine
                         throw new InvalidOperationException(why);
                     }
                     return name + (once ? it.On ? " is still at it." : " is done." : " is on.");
+                case "submit":
+                    var (title, body) = On(() => Submit.Text(S, new[] { it }));
+                    var (url, whole) = Submit.Url(title, body);
+                    return $"Nothing was sent. The user can read it over and send it here, with a GitHub account:\n{url}\n{(whole ? "" : "It is too long for the address, so it has to be pasted there. ")}The text:\n\n{title}\n\n{body}";
                 case "off":
                     On(() => it.On = false);
                     Task.WaitAny(it.Ended, Task.Delay(3000));
@@ -1355,7 +1359,7 @@ namespace PCEngine
                     Task.WaitAny(it.Ended, Task.Delay(3000));
                     return name + " is gone.";
                 default:
-                    throw new ArgumentException("do: find, make, on, off or remove.");
+                    throw new ArgumentException("do: find, make, steer, on, off, remove or submit.");
             }
         }
 

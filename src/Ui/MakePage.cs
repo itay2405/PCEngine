@@ -856,7 +856,7 @@ namespace PCEngine
                 tell.Text = !made.On ? "It is off, and the game is as it was." : x == null ? "Switching on\u2026" : code ? (mine + theirs == 0 ? "It is in place. Nothing has changed the number since." : $"Since it is on, your number was about to change {Times(mine)}" + (theirs > 0 ? $", and others' {Times(theirs)}" : "") + ".") + (x.Missed > 0 ? $" Other code changed it {Times(x.Missed)}, which was put right afterwards. \u201CWatch for more\u201D adds that code too." : "") + (x.Note == null ? "" : " " + x.Note) : x.Missed == 0 ? "It is on. The number hasn't changed since." : $"It is on, and has put the number right {Times(x.Missed)}.";
             };
             live();
-            three.Children.Add(Row(Prime("Make another", "Start with the next number", Again), Ghost("Watch for more", "Also catch other code that changes this number", More), Ghost("All cheats", "The list with every cheat of this game", () => W.Open("cheats")), Ghost("Delete it", "Takes the cheat away again", Delete)));
+            three.Children.Add(Row(Prime("Make another", "Start with the next number", Again), Ghost("Watch for more", "Also catch other code that changes this number", More), Ghost("All cheats", "The list with every cheat of this game", () => W.Open("cheats")), Ghost("Submit to PMod", "Opens PMod's page with this cheat filled in. Nothing is sent until you press Create there", () => Submit.Open(S, new[] { made })), Ghost("Delete it", "Takes the cheat away again", Delete)));
         }
 
         // ---- what the buttons do ----

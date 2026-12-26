@@ -137,6 +137,10 @@ namespace PCEngine
             now = await Play("h-3");
             Check("and may rise", Num(now[2]) == had + 3, now[2]);
             Check("it is a cheat of the user's", w.Session.OwnCheats.Contains(c));
+            var (title, body) = Submit.Text(S, new[] { c });
+            Check("it can be offered to PMod", Can("Submit to PMod") && title.EndsWith(": " + c.Name) && body.Contains(c.Text.Trim()) && body.Contains("Practice64.exe") && Submit.Url(title, body) is { whole: true } u && Uri.TryCreate(u.url, UriKind.Absolute, out var to) && to.Host == "github.com", title + "\n" + body);
+            Check("without anything about this computer", !body.Contains(Environment.UserName, StringComparison.OrdinalIgnoreCase) && !body.Contains(":\\"), body);
+            Check("a long one goes without its text", Submit.Url(title, new string('\n', 4000)) is { whole: false, url.Length: < 7500 });
             Press("Health never goes down");
             await Task.Delay(300);
             now = await Play("h5");

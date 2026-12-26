@@ -505,6 +505,8 @@ namespace PCEngine
             o.Add(Acts.Do("Show where it acts", "Enter", () => Show(r)));
             o.Add(Acts.Do("Open as a script", "", () => Edit(r)));
             o.Add(Acts.Do("Copy the line", "", () => { Clipboard.SetText(r.Line); W.Say("Copied."); }));
+            if (S.OwnCheats.FirstOrDefault(x => x.Text.Trim() == r.Line.Trim()) is { } own)
+                o.Add(Acts.Do("Submit to PMod\u2026", "", () => Submit.Open(S, new[] { own })));
             if (r.Group == Yours)
                 o.Add(Acts.Do("Delete", "Del", () => S.DropCheat(r.Line)));
             Ui.Menu(list, o);
