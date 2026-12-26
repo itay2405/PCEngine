@@ -52,7 +52,7 @@ About 40 short lessons, each checked by PCEngine in the practice game. Today the
 |---|---|:-:|---|
 | T-40 | Tests for Unity, Godot, Lua and JavaScript that anyone can run: scripts that fetch the free runtimes | M | `tools`, `practice` |
 | T-41 | The long expressions that are left: split them where you work anyway, not everywhere at once | | |
-| T-43 | The tests `asm`, `analysis` and `file` pass on Windows 11 with Visual Studio 17.14, but not on GitHub's Windows Server 2022: a few instructions, switches and library functions are read wrongly there. The output is kept with every automatic test | M | `Assembler.cs`, `Analysis.cs`, `Library.cs` |
+| T-43 | The tests `asm`, `analysis` and `file` pass on Windows 11 with Visual Studio 17.10, but not on GitHub's Windows Server 2022: a few instructions, switches and library functions are read wrongly there. The output is kept with every automatic test | M | `Assembler.cs`, `Analysis.cs`, `Library.cs` |
 | T-42 | ⭐ Known games: write down what you find | S each | `src/Library/known.txt`, [how](known-games.md) |
 
 ## Known limits
