@@ -1,6 +1,6 @@
 # For AIs working on PCEngine
 
-Several people and their AIs work on this repository at the same time. Read this, then [CONTRIBUTING.md](CONTRIBUTING.md) (how a change goes from start to end) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (how the parts work, and the traps). What is worth doing is in [docs/ROADMAP.md](docs/ROADMAP.md), why things are as they are in [docs/DESIGN.md](docs/DESIGN.md).
+Several people and their AIs work on this repository at the same time. Read this, then [CONTRIBUTING.md](CONTRIBUTING.md) (how a change goes from start to end) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (how the parts work, and the traps). What is worth doing is in [docs/ROADMAP.md](docs/ROADMAP.md), why things are as they are in [docs/DESIGN.md](docs/DESIGN.md). How good each part really is: [docs/ASSESSMENT.md](docs/ASSESSMENT.md).
 
 ## Before you start
 

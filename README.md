@@ -172,6 +172,9 @@ PCEngine runs beside the game and reads it from outside. It finds out which engi
 - 📐 [**Design**](docs/DESIGN.md): what the project is, for whom, and why it's built this way
 - ⚙️ [**How it works inside**](docs/ARCHITECTURE.md): every part, how it's implemented, a map of the code
 - 🗺️ [**Roadmap and to-do list**](docs/ROADMAP.md): what's next, what's open, known limits
+- 🔎 [**Where it stands**](docs/ASSESSMENT.md): strengths, weaknesses and a comparison with other tools, critically
+- 🎮 [**PMod's 90 games**](docs/COMPATIBILITY.md): what is proven in each, and what isn't
+- 🎓 [**The course**](docs/COURSE.md): the plan from zero to your own research
 - 📜 [**Changes**](CHANGELOG.md)
 
 ## Join in

@@ -1,0 +1,44 @@
+# What tools/matrix.py can't work out by itself. One game a line: class in PMod | engine | proof | what was done and found
+# engine: only where PMod's own description doesn't say it. proof, the highest that was really reached:
+#   5  a cheat made from a number the player sees, its effect seen in the running game
+#   4  offered cheats switched on, their effect seen in the running game
+#   3  offered cheats switched on and off in the running game: nothing broke, saves unchanged; effects not looked at one by one
+#   2  classes and objects read in the running game
+#   (1 = the exam over the game's own list of names, 0 = nothing: worked out by the script)
+Megabonk|Unity IL2CPP|5|Make a cheat from the number to the switch; stats ×2: damage 1 → 2, most health 131 → 262, and back. One switch refused: other functions share its code
+SlimeRancher|Unity Mono|5|Make a cheat, and found again by name after a restart of the game
+LiesOfP|Unreal 4|5|Make a cheat, also after a restart. No, half and 3× damage, full health, speed, frozen enemies; Blueprints read and changed
+Palworld|Unreal 5|5|Make a cheat, in a new world. Crashed once through PCEngine, fixed
+Cuphead|Unity Mono|4|No damage, health, super meter, free EX, speed, 5× coins
+EldenRing|FromSoftware (C++)|4|Offline without its anti-cheat: classes by RTTI, names from known.txt
+BaldursGate3|Larian, Osiris|4|Rules read back as script and changed, functions of the story called
+DeathMustDie|Unity Mono|3|
+AnotherCrabsTreasure|Unity Mono|3|
+Peak|Unity Mono|3|Alone, not in a lobby
+Repo|Unity Mono|3|Alone, not in a lobby
+PlagueInc|Unity Mono|3|Crashed once through PCEngine, fixed
+VampireSurvivors|Unity IL2CPP|2|Read during a run; freeze, speed and revivals not tried
+Blasphemous2|Unity IL2CPP|2|
+Terraria|.NET|2|17,700 classes, their living objects counted
+SaintsRow3|Volition, Lua 5.1|-|known.txt has its table of cheats
+GeometryDash|cocos2d-x|-|known.txt, for the build PMod names
+LegoWorlds|TT Games|-|known.txt, for the build PMod names
+Nightreign|FromSoftware (C++)|-|known.txt, classes by RTTI
+Gladius|Proxy Studios (C++, symbols)|-|known.txt; the exe names its functions, and PCEngine reads those
+WarhammerSurvivors|Unity IL2CPP|-|Its list of classes is there, not scored by itself: PMod's trainer is Vampire Survivors'
+BindingOfIsaac|Nicalis (C++, 32-bit)|-|known.txt, for the build PMod names
+Steelrising|Silk (C++)|-|Its table of properties with names isn't read: a gap
+CastleCrashers|Flash player (C++, 32-bit)|-|Its ActionScript isn't read: a gap
+DoomEternal|id Tech 7|-|Settings by name (`setting`), known.txt
+ShadowOfMordor|LithTech|-|known.txt; its tables of commands and records aren't read: a gap
+LegoDcVillains|TT Games|-|known.txt; its named list of unlocks isn't read: a gap
+MetalGearRising|PlatinumGames (C++, 32-bit)|-|known.txt
+NinjaGaiden4|PlatinumGames (C++)|-|Its services by type name aren't read: a gap
+DarkSouls3|FromSoftware (C++)|-|known.txt, classes by RTTI
+Sekiro|FromSoftware (C++)|-|known.txt, classes by RTTI
+CookieClicker|JavaScript|-|Reader proven on eight browsers, not in this game
+DevilMayCry5|RE Engine|-|Read, but functions can't be called: a gap
+MonsterHunterRise|RE Engine|-|Read, but functions can't be called: a gap
+Brotato|Godot 3|-|Reader proven on the practice game
+HallsOfTorment|Godot 4|-|Reader proven on the practice game. This copy starts as administrator, so it wasn't tried
+CodeVein|Unreal 4|-|Engine 4.18, older than any that was tried live

@@ -92,4 +92,5 @@ for n,x in (('learned from',[r for r in rows if r[1] not in held]),('held back',
     if x: print(f'{n}: {len(x)} games, {sum(r[2] for r in x)} of {sum(r[3] for r in x)}, {100*sum(r[2] for r in x)/sum(r[3] for r in x):.1f}%, of those {100*sum(r[5] for r in x)/sum(r[3] for r in x):.1f}% among the {sum(r[4] for r in x)//len(x)} shown first; {sum(r[6] for r in x)//len(x)} in all')
 print(f'ALL {len(rows)} games: {got} of {tot} cheats, {100*got/tot:.1f}%, {moved} of them only through the engine (fly, saved places, view)')
 json.dump([m for m in allmiss if m[0] not in held],open('build/corpus/miss.json','w'))
+json.dump({r[1]:[r[2],r[3]] for r in rows},open('build/corpus/rows.json','w'))
 if 'all' in verbose: print('no titles, left out:',', '.join(skipped))
