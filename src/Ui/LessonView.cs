@@ -61,6 +61,9 @@ namespace PCEngine
                         AutomationProperties.SetName(code, "Lines to copy");
                         yield return new Border { Background = Ui.Brush("Surface2"), CornerRadius = new CornerRadius(6), Padding = new Thickness(11, 8, 8, 8), Margin = new Thickness(0, 4, 0, 10), Child = code };
                         break;
+                    case Passage.Is.Table:
+                        yield return Table(b.Text);
+                        break;
                     case Passage.Is.Picture:
                         yield return Drawn(new Picture(b.Tongue, b.Text));
                         break;
@@ -422,6 +425,34 @@ namespace PCEngine
         }
 
         internal IEnumerable<string> Links => Course.All.SelectMany(l => l.Links).Distinct().Where(x => x.StartsWith("pce:")).Select(x => x[4..]);
+        /// <summary>A table: the first line is its heading.</summary>
+        FrameworkElement Table(string text)
+        {
+            var g = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
+            var rows = text.Split('\n').Select(r => r.Trim().Trim('|').Split('|').Select(c => c.Trim()).ToArray()).ToList();
+            for (int c = 0; c < rows.Max(r => r.Length); c++)
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            for (int r = 0; r < rows.Count; r++)
+            {
+                g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                var line = new Border { BorderBrush = Ui.Brush("Line"), BorderThickness = new Thickness(0, 0, 0, r == rows.Count - 1 ? 0 : 1) };
+                Grid.SetRow(line, r);
+                Grid.SetColumnSpan(line, g.ColumnDefinitions.Count);
+                g.Children.Add(line);
+                for (int c = 0; c < rows[r].Length; c++)
+                {
+                    var t = Words(rows[r][c]);
+                    t.MaxWidth = 330;
+                    t.Margin = new Thickness(0, 4, 26, 4);
+                    if (r == 0)
+                        t.Foreground = Ui.Brush("Muted");
+                    Grid.SetRow(t, r);
+                    Grid.SetColumn(t, c);
+                    g.Children.Add(t);
+                }
+            }
+            return new Border { Background = Ui.Brush("Surface2"), CornerRadius = new CornerRadius(6), Padding = new Thickness(13, 5, 0, 5), Margin = new Thickness(0, 4, 0, 12), HorizontalAlignment = HorizontalAlignment.Left, Child = g };
+        }
         static Lesson Titled(string title) => Course.All.First(l => l.Title == title);
         /// <summary>The lines a lesson gives to copy.</summary>
         internal string Lines(string title) => string.Join("\r\n", Titled(title)["Do"].Where(b => b.Kind == Passage.Is.Code).Select(b => b.Text.Replace("\n", "\r\n")));

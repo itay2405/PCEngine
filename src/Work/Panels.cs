@@ -283,6 +283,13 @@ namespace PCEngine
             if (S.Changes.FirstOrDefault(c => c.At == View.From && c.Method == null) is { } mine)
                 o.Add(Acts.Do("Make a cheat of it\u2026", "", () => W.MakeCheat(mine, Here)));
             o.Add(Acts.Do("Write a script that hooks this", "@hook", () => W.HookScript(View.From)));
+            if (f.start != 0)
+            {
+                var whole = new MenuItem { Header = "The whole function" };
+                foreach (var x in Acts.Whole(f.start))
+                    whole.Items.Add(x);
+                o.Add(whole);
+            }
             o.Add(new Separator());
             o.Add(Acts.Do(S.Debugger?.Points.Any(q => q.Kind == Watch.Run && q.At == View.From) == true ? "Don't stop here" : "Stop the game here", "@stop", () => W.ToggleStop(View.From)));
             o.Add(Acts.Do("Run to here", "@runto", () => W.RunTo(View.From)));

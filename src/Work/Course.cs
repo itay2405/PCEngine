@@ -16,7 +16,8 @@ namespace PCEngine
             Point,
             Picture,
             Code,
-            Note
+            Note,
+            Table
         }
     }
     /// <summary>Something to think about. With choices, or with an answer to type.</summary>
@@ -79,6 +80,14 @@ namespace PCEngine
                 }
                 else if (x.Trim() == "")
                     l.Sections[section].Add(null);
+                else if (x.StartsWith('|'))
+                {
+                    int end = i;
+                    while (end + 1 < lines.Length && lines[end + 1].StartsWith('|'))
+                        end++;
+                    l.Sections[section].Add(new(Passage.Is.Table, string.Join("\n", lines[i..(end + 1)].Where(t => t.Trim('|', '-', ' ', ':') != "" || t.Contains("  ")))));
+                    i = end;
+                }
                 else
                 {
                     var to = l.Sections[section];

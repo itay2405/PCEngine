@@ -632,6 +632,17 @@ namespace PCEngine
             }
             return null;
         }
+        /// <summary>The same for a function nobody told anything about: what it answers follows from what is typed. 5 is a whole number, 5.0 has a comma, yes is yes.</summary>
+        public string Always(long at, string value)
+        {
+            value = value?.Trim();
+            var c = System.Globalization.CultureInfo.InvariantCulture;
+            bool yes = value != null && Values.Yes(value) != null && !char.IsDigit(value[0]), real = !yes && value?.Contains('.') == true;
+            var (type, kind) = yes ? ("System.Boolean", Kind.Byte) : real ? ("System.Single", Kind.Float) : long.TryParse(value, c, out var n) && n is < int.MinValue or > uint.MaxValue ? ("System.Int64", Kind.Int64) : ("System.Int32", Kind.Int32);
+            return Always(new GameMethod { Name = Short(at), Owner = ModuleAt(at)?.Name ?? "Code", Returns = value == null ? "System.Void" : type, Gives = kind, Bare = true }, at, value);
+        }
+        /// <summary>What a function takes and gives, read out of its code; for NativeCall. Takes a moment, so not on the window's thread.</summary>
+        public static NativeCall.Shape ShapeOf(Proc g, Analysis a, long at, Known known) => NativeCall.Of(Pseudo.Of(g, a, at, known));
         /// <summary>Replaces the start of a function with "answer this and leave"; no value: only leave. Null when it was done, otherwise why not.</summary>
         public string Always(GameMethod m, long at, string value)
         {

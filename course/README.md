@@ -28,7 +28,7 @@ The **id** (the file's name without its number) is how progress is remembered. D
 
 - `*Name*` for what stands on a button, in a menu or in a game. `**word**` for a new word where it is explained. `` `code` `` for code and bytes.
 - `[Search](pce:search)` opens a panel, `[words](lesson:id)` a lesson, `https://` a page. `pce:search:A timer` also chooses what to look for.
-- `> ` begins a remark.
+- `> ` begins a remark. Lines that begin with `|` are a table, its first line the heading.
 
 A question has choices, each with its reason, or an answer to type:
 

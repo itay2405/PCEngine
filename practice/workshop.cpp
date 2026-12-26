@@ -161,6 +161,137 @@ static void LeakDraw() { Line("Four machines work on this tank, all the time. On
     Dial(0, "Water", F("%.0f l", tank->water), fullSince ? "it holds..." : "it is leaking", LeakOk()); Box(256, 262, 380, 14, RGB(45, 30, 36)); Box(256, 262, (int)(max(0.f, min(100.f, tank->water)) * 3.8f), 14, RGB(90, 150, 220)); }
 static void LeakKey(int k) { if (k == VK_SPACE) tank->water = 80; }
 
+// ==== part 4: reading code ====
+#define READ extern "C" __declspec(dllexport, noinline)
+#pragma optimize("", on)
+static int wants, tries; static bool right_;
+/// a room that asks for a number: digits, Enter, Delete
+static void TypeKey(int k) {
+    if (k >= VK_NUMPAD0 && k <= VK_NUMPAD9) k = '0' + k - VK_NUMPAD0;
+    if (k >= '0' && k <= '9' && typed.size() < 9) typed += (char)k;
+    if (k == VK_DELETE) typed.clear();
+    if (k == VK_RETURN && !typed.empty()) { if (atoi(typed.c_str()) == wants) right_ = true; else { tries++; typed.clear(); } } }
+static bool TypeOk() { return right_; }
+static void Asked(int n, const char* what) { Dial(n, what, typed.empty() ? "_" : typed, right_ ? "that is it" : tries ? F("wrong so far: %d", tries) : "type it, then Enter", right_); }
+static std::string At(const void* p) { return F("%llX", (unsigned long long)(size_t)p); }
+
+// ---- moves: a function that fetches one number out of an object ----
+struct Shelf { int kind; int which; int spare[2]; int jars[8]; }; static Shelf* shelf;
+READ int Fetch(Shelf* s) { return s->jars[s->which] + 12; }
+static void MovesIn() { shelf = New<Shelf>(); shelf->kind = 7; shelf->which = 1 + Rnd() % 6; for (int& j : shelf->jars) j = 100 + Rnd() % 800; wants = Fetch(shelf); right_ = false; tries = 0; g_spots[0] = shelf; }
+static void MovesDraw() { Line("The function Fetch looks into a shelf with eight jars and comes back with one number."); Line("Read Fetch in Code, look into the shelf in Object, and say which number it brings.");
+    Dial(0, "The shelf is at", At(shelf), "look there with Object", false); Asked(1, "Fetch brings"); }
+
+// ---- sums: whole numbers and numbers with a comma ----
+static int pieces; static float force;
+READ int Price(int n) { return n * 25 - 40; }
+READ float Strike(float f) { return f * 1.5f + 8.f; }
+static void SumsIn() { pieces = 30 + Rnd() % 60; force = (float)(20 + Rnd() % 40 * 2); wants = Price(pieces) + (int)Strike(force); right_ = false; tries = 0; g_spots[0] = &pieces; g_spots[1] = &force; }
+static void SumsDraw() { Line("Price is a sum with whole numbers, Strike one with numbers after a comma."); Line("Read both, work them out, and type the two results added together.");
+    Dial(0, "Price of this many", F("%d", pieces), "read Price", false); Dial(1, "Strike with this force", F("%.0f", force), "read Strike", false); Asked(2, "Both together"); }
+
+// ---- door: three questions, and a jump after each ----
+struct Visitor { int kind; int level; int key; unsigned char badges; }; static Visitor* visitor; static Visitor nobody;
+READ bool MayPass(const Visitor* v) { if (v->level < 40) return false; if (v->key != 0x1B7) return false; return (v->badges & 8) != 0; }
+static void DoorIn() { visitor = New<Visitor>(); visitor->level = 3; visitor->key = 17; visitor->badges = 0x25; g_spots[0] = visitor; }
+static bool DoorOk() { return MayPass(visitor) && !MayPass(&nobody); }
+static void DoorDraw() { Line("The function MayPass asks a visitor three questions. Three times yes, and the door opens."); Line("Leave the function as it is, and change the visitor until every answer is yes.");
+    Dial(0, "The visitor is at", At(visitor), "look there with Object", false); Dial(1, "The door", MayPass(visitor) ? "open" : "shut", MayPass(&nobody) ? "it lets anybody in now" : "read MayPass", DoorOk()); }
+
+// ---- gift: a function called with secret values ----
+static int given, from_, sort_;
+READ void Give(int who, int what, int amount, int sender) { given += (who ^ what) + (amount & 1) + (sender >> 3); }
+static void GiftIn() { wants = 1000 + Rnd() % 8000; from_ = 1 + Rnd() % 90; sort_ = 1 + Rnd() % 30; right_ = false; tries = 0; }
+static void GiftDraw() { Line("With G somebody calls Give(who, what, amount, sender). The amount isn't shown anywhere."); Line("Stop the game at the beginning of Give and read it where functions get their values.");
+    Dial(0, "Somebody gave you", "?", "press G", false); Asked(1, "How much was it?"); }
+static void GiftKey(int k) { if (k == 'G') Give(1, sort_, wants, from_); else TypeKey(k); }
+
+// ---- alarm: who called? ----
+static int rung;
+READ void Alarm(int loud) { rung += loud; }
+#define WATCH(n) READ void Watch##n(int x) { int keep[4 + n]; for (int i = 0; i < 4 + n; i++) keep[i] = x * (n + 2) + i; Alarm(keep[x & 3] + n); rung ^= keep[n & 3]; }
+WATCH(1) WATCH(2) WATCH(3) WATCH(4) WATCH(5) WATCH(6)
+static void (*const watches[])(int) = { Watch1, Watch2, Watch3, Watch4, Watch5, Watch6 };
+READ void Round_(int n) { watches[n](n + 3); rung++; }
+static void AlarmIn() { wants = 1 + Rnd() % 6; right_ = false; tries = 0; }
+static void AlarmDraw() { Line("Six watchmen, Watch1 to Watch6, and one of them rings the bell when you press G. Which one?"); Line("Stop at Alarm and look who called it. The way back lies on the stack.");
+    Dial(0, "The bell", "rings with G", "but who rings it?", false); Asked(1, "Number of the watchman"); }
+static void AlarmKey(int k) { if (k == 'G') Round_(wants - 1); else TypeKey(k); }
+
+// ---- secret: a number that is only ever in a register ----
+static unsigned seed; static int guess;
+READ bool Guess(int x) { unsigned s = seed; for (int i = 0; i < 9; i++) s = s * 0x41C64E6D + 0x3039 + (s >> 7); return (int)(s % 9000 + 1000) == x; }
+static void SecretIn() { seed = Rnd(); right_ = false; tries = 0; }
+static void SecretKey(int k) { if (k == VK_RETURN && !typed.empty()) { right_ = Guess(atoi(typed.c_str())); if (!right_) { tries++; typed.clear(); } } else if (k != VK_RETURN) TypeKey(k); }
+static void SecretDraw() { Line("This lock works its number out anew each time, compares it with yours, and forgets it. A search never finds it."); Line("Type any four digits and Enter. Stop the game in Guess, go on step by step, and look at the moment it compares.");
+    Asked(0, "Four digits"); }
+
+// ---- wish: what number does this function want? ----
+READ bool Wishes(int x) { if (x < 100 || x > 999) return false; if (x / 100 != 7) return false; if (x % 7 != 3) return false; return (x & 15) == 4; }
+static void WishIn() { right_ = false; tries = 0; }
+static void WishKey(int k) { if (k == VK_RETURN && !typed.empty()) { right_ = Wishes(atoi(typed.c_str())); if (!right_) { tries++; typed.clear(); } } else if (k != VK_RETURN) TypeKey(k); }
+static void WishDraw() { Line("The function Wishes says yes to exactly one number."); Line("Read it in Pseudocode, and find out which."); Asked(0, "The number"); }
+
+// ==== part 5: changing code ====
+// ---- guests: one after the other, and nearly all are sent away ----
+struct Guest { int kind; int age; int invited; int shoes; }; static Guest guest; static int row, came;
+READ bool MayEnter(const Guest* g) { if (!g->invited) return false; if (g->age < 21) return false; return g->shoes > 2; }
+static void GuestsIn() { row = came = 0; }
+static void GuestsTick() { static DWORD at; if (GetTickCount() - at < 60) return; at = GetTickCount(); guest = { 1, (int)(8 + Rnd() % 60), (int)(Rnd() % 3 == 0), (int)(Rnd() % 5) }; came++; row = MayEnter(&guest) ? row + 1 : 0; }
+static bool GuestsOk() { return row >= 20; }
+static void GuestsDraw() { Line("Sixteen guests a second ask MayEnter whether they may come in. Nearly all hear a no."); Line("They are new each time, so it doesn't help to change one of them. Let the function always say yes.");
+    Dial(0, "This guest", row ? "comes in" : "is sent away", F("number %d", came), false); Dial(1, "In a row", F("%d", row), "should be 20", GuestsOk()); }
+
+// ---- toll: a bridge that takes 3 coins ----
+struct Till { int kind; int coins; int visits; }; static Till* till; static bool paid, fair;
+READ void Pay(Till* t, int coins) { t->coins += coins; t->visits++; }
+READ void Refund(Till* t, int coins) { t->coins -= coins; t->visits--; }
+static void TollIn() { till = New<Till>(); till->coins = 10; paid = false; g_spots[0] = &till->coins; }
+static void TollKey(int k) { int was = till->coins; if (k == VK_SPACE) { Pay(till, 3); paid = till->coins == was + 15; } if (k == 'R') Refund(till, 3); }
+static bool TollOk() { return paid; }
+static void TollDraw() { Line("Everybody who crosses the bridge pays 3 coins: the game calls Pay(till, 3)."); Line("Put your own code in, so that each crossing brings five times as much: 15. The number 3 comes from outside, so change it on its way.");
+    Dial(0, "In the till", F("%d", till->coins), F("%d crossings", till->visits), false); Dial(1, "The last crossing", paid ? "brought 15" : "brought 3", "should bring 15", paid); }
+
+// ---- forge: more, less, and with a comma ----
+struct Anvil { int kind; float iron; int waits; int coins; }; static Anvil* anvil; static float hit_; static int wait_, coin_;
+READ void Hammer(Anvil* a, float force) { a->iron -= force; if (a->iron < 0) a->iron = 100; }
+READ void Rest(Anvil* a, int ms) { a->waits += ms; }
+READ void Reward(Anvil* a, int coins) { a->coins += coins; }
+static void ForgeIn() { anvil = New<Anvil>(); anvil->iron = 100; hit_ = 0; wait_ = coin_ = 0; g_spots[0] = anvil; }
+static void ForgeKey(int k) { if (k != VK_SPACE) return; anvil->iron = 100; int w = anvil->waits, c = anvil->coins; Hammer(anvil, 10.f); Rest(anvil, 800); Reward(anvil, 4); hit_ = 100 - anvil->iron; wait_ = anvil->waits - w; coin_ = anvil->coins - c; }
+static bool ForgeOk() { return hit_ > 19.9f && hit_ < 20.1f && wait_ == 400 && coin_ == 20; }
+static void ForgeDraw() { Line("One stroke with Space calls three functions: Hammer(anvil, 10.0), Rest(anvil, 800), Reward(anvil, 4)."); Line("Twice the force, half the rest, five times the reward.");
+    Dial(0, "The stroke", F("%.0f", hit_), "should be 20", hit_ > 19.9f && hit_ < 20.1f); Dial(1, "Rest after it", F("%d", wait_), "should be 400", wait_ == 400); Dial(2, "Reward", F("%d", coin_), "should be 20", coin_ == 20); }
+
+// ---- bell: a function nobody calls ----
+static DWORD window_; static int bells, strangers;
+READ void Ring(int times) { if (GetCurrentThreadId() == window_) bells += times; else strangers++; }
+static void BellIn() { bells = strangers = 0; }
+static bool BellOk() { return bells == 3; }
+static void BellDraw() { Line("There is a bell in this program, and a function that rings it: Ring(times). No key calls it, and nothing else does."); Line("Call it yourself, so that it rings three times.");
+    Dial(0, "The bell rang", F("%d", bells), "should be 3", BellOk()); Dial(1, "Rung by a stranger", F("%d", strangers), "from a thread that may not", false); }
+
+// ---- things: everything there is, by name ----
+struct Thing { int id; const char* name; int price; }; static int things[64];
+static const Thing all_[] = { { 3, "Copper coin", 1 }, { 7, "Bread", 2 }, { 12, "Torch", 4 }, { 18, "Rope", 5 }, { 21, "Healing potion", 30 }, { 26, "Iron sword", 80 }, { 33, "Silver key", 0 }, { 38, "Map of the cave", 45 }, { 41, "Glass eye", 9 }, { 47, "Winter coat", 60 } };
+READ const Thing* Look_(int id) { for (auto& t : all_) if (t.id == id) return &t; return 0; }
+READ void AddThing(int id, int n) { auto t = Look_(id); if (!t) return; things[id] += n; }
+static void ThingsIn() { memset(things, 0, sizeof things); AddThing(3, 1); }
+static void ThingsKey(int k) { if (k == 'G') AddThing(3, 1); }
+static bool ThingsOk() { return things[33] >= 1 && things[21] >= 5; }
+static void ThingsDraw() { Line("With G you find a copper coin: the game calls AddThing(id, how many). There are more things in this game than you can find."); Line("Give yourself the silver key and five healing potions.");
+    std::string l; for (auto& t : all_) if (things[t.id]) l += F("%s%d %s", l.empty() ? "" : ", ", things[t.id], t.name); Dial(0, "Silver key", F("%d", things[33]), "should be 1", things[33] >= 1); Dial(1, "Healing potion", F("%d", things[21]), "should be 5", things[21] >= 5); Say(28, 336, "In your bag: " + l, Silver, small_); }
+
+// ---- asnew: change something, and put it back ----
+READ int Quiet_(int x) { int s = x; for (int i = 0; i < 5; i++) s = s * 31 + i; return s; }
+static unsigned was_; static bool changed_, back_;
+static unsigned Look2() { unsigned s = 0; auto p = (const unsigned char*)Quiet_; for (int i = 0; i < 24; i++) s = s * 131 + p[i]; return s; }
+static void NewIn() { if (!was_) was_ = Look2(); changed_ = back_ = false; }
+static void NewTick() { bool now = Look2() != was_; if (now) changed_ = true; else if (changed_) back_ = true; }
+static bool NewOk() { return back_; }
+static void NewDraw() { Line("This room knows every byte of its function Quiet_, and sees when one is another."); Line("Change something in it. Then put everything back, so that it is as new.");
+    bool now = Look2() != was_; Dial(0, "Quiet_", now ? "changed" : "as new", changed_ ? now ? "now put it back" : "" : "change something", back_); }
+
 // ---- all rooms ----
 struct Plan { const char* id; const char* name; const char* keys; void (*in)(); void (*draw)(); bool (*ok)(); void (*key)(int); void (*tick)(); };
 static const Plan plans[] = {
@@ -176,6 +307,19 @@ static const Plan plans[] = {
     { "places", "Three kinds of places", "Space one more in each", PlacesIn, PlacesDraw, PlacesOk, PlacesKey },
     { "save", "A save that notices", "G find gold    S save    L load", SaveIn, SaveDraw, SaveOk, SaveKey },
     { "leak", "Four machines", "Space fill it up again", LeakIn, LeakDraw, LeakOk, LeakKey, LeakTick },
+    { "moves", "The shelf with eight jars", "digits, Enter", MovesIn, MovesDraw, TypeOk, TypeKey },
+    { "sums", "Two sums", "digits, Enter", SumsIn, SumsDraw, TypeOk, TypeKey },
+    { "door", "Three questions", "", DoorIn, DoorDraw, DoorOk },
+    { "gift", "A secret gift", "G somebody gives you something    digits, Enter", GiftIn, GiftDraw, TypeOk, GiftKey },
+    { "alarm", "Who rang?", "G ring    digits, Enter", AlarmIn, AlarmDraw, TypeOk, AlarmKey },
+    { "secret", "A number that is nowhere", "digits, Enter", SecretIn, SecretDraw, TypeOk, SecretKey },
+    { "wish", "One number of all", "digits, Enter", WishIn, WishDraw, TypeOk, WishKey },
+    { "guests", "You may not come in", "", GuestsIn, GuestsDraw, GuestsOk, 0, GuestsTick },
+    { "toll", "The bridge", "Space somebody crosses    R one gets it back", TollIn, TollDraw, TollOk, TollKey },
+    { "forge", "The forge", "Space one stroke", ForgeIn, ForgeDraw, ForgeOk, ForgeKey },
+    { "bell", "The bell nobody rings", "", BellIn, BellDraw, BellOk },
+    { "things", "More than you can find", "G find a copper coin", ThingsIn, ThingsDraw, ThingsOk, ThingsKey },
+    { "asnew", "As new", "", NewIn, NewDraw, NewOk, 0, NewTick },
 };
 static int in = -1;
 static const int Rooms_ = sizeof plans / sizeof *plans;
@@ -201,14 +345,21 @@ static LRESULT CALLBACK Proc_(HWND h, UINT m, WPARAM w, LPARAM l) {
     return DefWindowProc(h, m, w, l);
 }
 /// k71 presses G, r3 goes to a room, an empty line only looks: it always answers with the room, whether it is solved, and where its things are
+static void Answer() { Tick(); printf("%d %s %d", in, plans[in].id, g_rooms[in].done); for (int i = 0; i < 6; i++) printf(" %llx", g_spots[i].Real()); printf("\n"); fflush(stdout); }
+static LRESULT CALLBACK Unseen(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (m == WM_APP) { auto line = (const char*)l; int n = atoi(line + 1); if (line[0] == 'k') Key(n); if (line[0] == 'r') g_room = n; Answer(); return 0; }
+    if (m == WM_TIMER) Tick(); if (m == WM_CLOSE) { PostQuitMessage(0); return 0; } return DefWindowProc(h, m, w, l); }
+/// what is typed is read beside, and done on the window's thread, as keys are
+static DWORD WINAPI Reads(void* h) { char line[64]; while (fgets(line, sizeof line, stdin)) SendMessage((HWND)h, WM_APP, 0, (LPARAM)line); PostMessage((HWND)h, WM_CLOSE, 0, 0); return 0; }
 static int Quiet() {
-    char line[64]; for (;;) { Tick(); printf("%d %s %d", in, plans[in].id, g_rooms[in].done); for (int i = 0; i < 6; i++) printf(" %llx", g_spots[i].Real()); printf("\n"); fflush(stdout);
-        if (!fgets(line, sizeof line, stdin)) return 0; int n = atoi(line + 1); if (line[0] == 'k') Key(n); if (line[0] == 'r') { g_room = n; } }
+    WNDCLASSA c = {}; c.lpfnWndProc = Unseen; c.hInstance = GetModuleHandle(0); c.lpszClassName = "PCEngineUnseen"; RegisterClassA(&c);
+    HWND h = CreateWindowA("PCEngineUnseen", "", WS_POPUP, 0, 0, 0, 0, 0, 0, c.hInstance, 0); Answer(); SetTimer(h, 1, 33, 0); CreateThread(0, 0, Reads, h, 0, 0);
+    MSG m; while (GetMessage(&m, 0, 0, 0) > 0) DispatchMessage(&m); return 0;
 }
 int WINAPI WinMain(HINSTANCE i, HINSTANCE, LPSTR cmd, int show) {
     int here = 33; passing = &here;                  // the number that lives on the stack, for as long as the program runs
     g_count = Rooms_; for (int k = 0; k < Rooms_; k++) strcpy_s(g_rooms[k].id, plans[k].id);
-    Tick(); if (strstr(cmd, "--quiet")) return Quiet();
+    window_ = GetCurrentThreadId(); Tick(); if (strstr(cmd, "--quiet")) return Quiet();
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
     WNDCLASSA c = {}; c.lpfnWndProc = Proc_; c.hInstance = i; c.lpszClassName = "PCEngineWorkshop"; c.hCursor = LoadCursor(0, IDC_ARROW); RegisterClassA(&c);
     auto font = [](int size, int weight, const char* face) { return CreateFontA(-size, 0, 0, 0, weight, 0, 0, 0, 0, 0, 0, CLEARTYPE_QUALITY, 0, face); };

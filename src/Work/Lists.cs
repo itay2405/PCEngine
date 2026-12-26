@@ -21,7 +21,7 @@ namespace PCEngine
             Content = t;
             t.Empty = "Reading the game's code\u2026";
             t.Open += f => S.Go(f.At, this);
-            t.Menu = f => Acts.Address(f.At, true);
+            t.Menu = f => Acts.Address(f.At, true).Append(new Separator()).Concat(Acts.Whole(f.At));
             S.Studied += a => Reset();
             S.NamesChanged += () => { foreach (var f in t.All) f.Renamed(); t.List.Items.Refresh(); };
         }
@@ -178,6 +178,47 @@ namespace PCEngine
             m.Items.Add(new Separator());
             m.Items.Add(Ui.Item("A file\u2026", () => { var d = new Microsoft.Win32.SaveFileDialog { FileName = S.Game.Name + " bytes.bin", Filter = "Bytes|*.bin|Every file|*.*" }; if (d.ShowDialog(W) != true) return; try { System.IO.File.WriteAllBytes(d.FileName, get()); W.Say("Saved."); } catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { W.Say("It couldn't be saved: " + e.Message); } }));
             return m;
+        }
+        /// <summary>What can be done with a whole function, whoever made the game.</summary>
+        public static IEnumerable<Control> Whole(long at)
+        {
+            yield return Do("Call it\u2026", "", () => Call(at));
+            yield return Do("Always answer\u2026", "", () => W.Ask($"What should {S.Short(at)} always answer? yes, no, 5, or 5.0 with a comma", "yes", W.Toast, new Rect(), v => S.Always(at, v) is { } why ? why : Done(at, " always answers " + v.Trim() + " now.")));
+            yield return Do("Make it do nothing", "", () => { if (S.Always(at, null) is { } why) S.Say(why); else Done(at, " does nothing now."); });
+        }
+        static string Done(long at, string what)
+        {
+            W.ShowChanges();
+            W.Say(S.Short(at) + what);
+            return null;
+        }
+        static async void Call(long at)
+        {
+            var (g, a, name) = (S.Game, S.Study(at), S.Short(at));
+            var known = S.Known(at);
+            var shape = await System.Threading.Tasks.Task.Run(() => Session.ShapeOf(g, a, at, known));
+            if (S.Game != g)
+                return;
+            async void Now(string[] with)
+            {
+                try
+                {
+                    var said = await System.Threading.Tasks.Task.Run(() => NativeCall.Run(g, at, shape, with, t => S.Symbols?.Value(t)));
+                    W.Say($"{name}: {said}");
+                }
+                catch (Exception e) when (AiTools.Known(e)) { S.Say(e.Message); }
+            }
+            if (shape.Takes?.Count == 0)
+                Now(Array.Empty<string>());
+            else
+                W.Ask(shape.Takes == null ? $"What {name} takes, with spaces between" : $"{shape.Head}   its values, with spaces between", "", W.Toast, new Rect(), t =>
+                {
+                    var with = System.Text.RegularExpressions.Regex.Matches(t, "\"[^\"]*\"|\\S+").Select(m => m.Value).ToArray();
+                    if (shape.Takes != null && with.Length != shape.Takes.Count)
+                        return $"It takes {shape.Takes.Count}.";
+                    Now(with);
+                    return null;
+                });
         }
         /// <summary>Shows the bytes that stand there.</summary>
         public static MenuItem Memory(long at) => Do("Show in Memory", "", () => { W.Open("hex"); S.Go(at); }, at != 0);

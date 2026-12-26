@@ -59,14 +59,18 @@ namespace PCEngine
             int at = 0;
             void Plain(string x)
             {
-                var parts = x.Split('*');
+                var parts = x.Split('`');
+                bool bold = false; // a star inside code is a star
                 for (int i = 0; i < parts.Length; i++)
                 {
-                    var code = parts[i].Split('`');
-                    for (int k = 0; k < code.Length; k++)
+                    bool code = i % 2 == 1;
+                    var words = code ? new[] { parts[i] } : parts[i].Split('*');
+                    for (int k = 0; k < words.Length; k++)
                     {
-                        var r = new Run(code[k]) { FontWeight = i % 2 == 1 ? FontWeights.SemiBold : FontWeights.Normal };
-                        if (k % 2 == 1)
+                        if (k > 0)
+                            bold = !bold;
+                        var r = new Run(words[k]) { FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal };
+                        if (code)
                             r.FontFamily = (System.Windows.Media.FontFamily)Application.Current.FindResource("MonoFont");
                         t.Inlines.Add(r);
                     }

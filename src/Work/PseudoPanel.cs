@@ -898,6 +898,8 @@ namespace PCEngine
             o.Add(Acts.Do(S.Debugger?.Points.Any(q => q.Kind == Watch.Run && q.At == line) == true ? "Don't stop here" : "Stop the game here", "@stop", () => W.ToggleStop(line)));
             o.Add(Acts.Do("Run to here", "@runto", () => W.RunTo(line)));
             o.Add(new Separator());
+            o.AddRange(Acts.Whole(View.Code.Start));
+            o.Add(new Separator());
             if (View.From != View.To)
                 o.Add(Acts.Do("Copy lines", "Ctrl+C", () => Clipboard.SetText(View.Text(false))));
             o.Add(Acts.Do("Copy the function", View.From == View.To ? "Ctrl+C" : "", () => Clipboard.SetText(View.Text(true))));

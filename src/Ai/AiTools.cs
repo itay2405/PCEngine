@@ -711,9 +711,12 @@ namespace PCEngine
         string Call(Args a)
         {
             var with = a.List("with");
+            if (Plain(a.Must("function")) is { } code)
+            {
+                var known = On(() => S.Known(code));
+                return NativeCall.Run(G, code, Session.ShapeOf(G, Study(code), code, known), with, t => { try { return Spot(t); } catch (Exception e) when (Known(e)) { return null; } });
+            }
             var m = Method(a.Must("function"), with.Length);
-            if (m.Bare)
-                throw new InvalidOperationException("C++ doesn't say what a function takes or answers, so it can't be called. pseudocode shows what it does.");
             if (m.Abstract || m.Generic)
                 throw new InvalidOperationException(m.Name + " can't be called by itself.");
             if (with.Length != m.Takes.Count && with.Length != m.Asks && E is not RedView /* knows which can be left out */)
@@ -998,8 +1001,25 @@ namespace PCEngine
             On(() => { S.Replace(at, b, a.Str("name") ?? "AI change"); MainWindow.Now?.ShowChanges(); });
             return $"Changed {put} bytes{(b.Length > put ? $" and filled {b.Length - put} left over with nop" : "")}:\n" + On(() => string.Join("\n", Code.Decode(G, at, 32, b.Length).Select(i => $"{Hex((long)i.IP)}  {Code.Text(i, y => S.Label(y, (long)i.IP))}")));
         }
+        /// <summary>A function that is only machine code: an address or a name of the program itself. Null when it is a class's.</summary>
+        long? Plain(string s)
+        {
+            GameMethod m = null;
+            if (S.Shapes?.Engine != null)
+                try
+                {
+                    m = Method(s);
+                }
+                catch (Exception e) when (Known(e)) { }
+            if (m is { Bare: false })
+                return null;
+            long at = m?.Code ?? CodeAt(s), start = Study(at)?.Function(at).start ?? at;
+            return start == at ? at : throw new ArgumentException($"{Where(at)} is in the middle of a function. It begins at {Hex(start)}.");
+        }
         string Always(Args a)
         {
+            if (Plain(a.Must("function")) is { } code)
+                return On(() => S.Always(code, a.Str("answer"))) is { } bad ? throw new InvalidOperationException(bad) : $"{Where(code)} {(a.Str("answer") is { } x ? "always answers " + x : "does nothing")} now. patch do=undo at={Hex(code)} puts it back.";
             var m = Method(a.Must("function"));
             if (m.Written)
                 return Same(m).Select(x => E.Always(x, a.Str("answer"))).FirstOrDefault(x => x != null) is { } not ? throw new InvalidOperationException(not) : $"{m.Owner}.{m.Name} {(a.Str("answer") is { } w ? "always answers " + w : "does nothing")} now. change_source with restore puts it back.";
@@ -1262,8 +1282,8 @@ namespace PCEngine
             new("class", true, "One class: fields with offsets and types, static fields with their values, functions.", new[] { M("name", "Class name"), T("find", "Only fields and functions with these words"), I("max", "Lines of each kind, default 120") }, (t, a) => t.OneClass(a)),
             new("objects", true, "The living objects of a class, each with a few of its fields.", new[] { M("class", "Class name"), L("fields", "Which fields to show"), I("max", "Default 10") }, (t, a) => t.Objects(a)),
             new("object", true, "Everything in one object (or at any address) by name, with values and where pointers lead.", new[] { M("at", AnyPlace), T("find", "Only fields with these words"), I("size", "Bytes, when the object's size isn't known"), B("all", "Also empty unnamed places"), I("max", "Default 150") }, (t, a) => t.OneObject(a)),
-            new("call", false, "Calls one of the game's functions and says what it answered.", new[] { M("function", "Class.Function"), T("on", "The object it works on; without it, the first living one"), L("with", "Its values in order") }, (t, a) => t.Call(a)),
-            new("always", false, "Makes a function answer the same thing always, or do nothing.", new[] { M("function", "Class.Function"), T("answer", "What to answer; leave out for: do nothing") }, (t, a) => t.Always(a)),
+            new("call", false, "Calls one of the game's functions and says what it answered.", new[] { M("function", "Class.Function, or the address or name of any function: how it takes its values is then read from its code"), T("on", "The object it works on; without it, the first living one"), L("with", "Its values in order") }, (t, a) => t.Call(a)),
+            new("always", false, "Makes a function answer the same thing always, or do nothing.", new[] { M("function", "Class.Function, or the address or name of any function"), T("answer", "What to answer: yes, 5, or 5.0 for a float; leave out for: do nothing") }, (t, a) => t.Always(a)),
             new("source", true, "The game's own script text, in games that carry it (Lua, Godot, JavaScript), or read back from what was compiled (Unreal's Blueprints, REDengine, Larian).", new[] { M("class", "Class or script name; on Unreal and REDengine also Class.Function, or ?words for every function that says so. In Larian's story: a goal, a database or a function (every rule that has to do with it), or * for everything, with find"), T("find", "Only lines with these words"), I("from", "First line"), I("lines", "How many, default 200") }, (t, a) => t.Source(a)),
             new("change_source", false, "Replaces a piece of the game's script while it runs. On Unreal and REDengine: numbers, texts, names, comparisons, arithmetic, if (true), and // in front of a line to skip it.", new[] { M("class", "Class or script name"), T("old", "Text that is there exactly once"), T("new", "What to put there"), B("restore", "Instead: put the game's own version back") }, (t, a) => t.ChangeSource(a)),
             new("console", false, "Runs a line in the game's own script language and shows the answer. On REDengine: you.GetWorldPosition(), Class.Function(1, Items.money), it.field = 5; several with ;. On Unreal: me.Function(1), it.field = 5, or the engine's own console commands: t.MaxFPS 60", new[] { M("code", "The line"), T("it", "An object to be called \"it\" in the line") }, (t, a) => t.Console_(a)),
