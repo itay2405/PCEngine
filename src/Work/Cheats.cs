@@ -155,6 +155,7 @@ namespace PCEngine
         /// <summary>What a person would call a field: E_HEALTH_POINT_CURRENT is Health, goldInt is Gold.</summary>
         internal static string Nice(string field)
         {
+            field = Regex.Replace(field, @"(?<=[^.])\.(m_?)?(raw_?|current_?)?value$", "", RegexOptions.IgnoreCase); /* HP.Value: a number type of the game's own */
             var w = Words(Last(Regex.Replace(field, @"\[\d*\]", ""))).Where((x, i) => i == 0 || x is not ("int" or "float" or "runtime" or "amount")).ToList();
             for (int i = w.Count - 1; i > 0; i--)
                 if (w[i] is "point" or "points" && w[i - 1] is "health" or "life" or "stamina" or "mana" or "magic" or "armor" or "shield" or "guard")

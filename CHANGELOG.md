@@ -2,6 +2,9 @@
 
 ## Next
 
+- Games that hide their threads from debuggers, as some copy protections do, crashed at *Watch it change* (Palworld). Watching, stopping, stepping, traces and *Find by doing* work there now.
+- *Make a cheat* looks for a number the game counts in thousandths among everything that is yours, also when it stands in millions of places: typing 500 once in Palworld finds the health. Its rows say what a number is, "HP", before where it is, and places the game has used for something else meanwhile aren't offered.
+- A cheat can sit in a small function that serves every number of a game: it looks at who called it, so health doesn't bring stamina along.
 - *Cheats* opens three to five times faster in big games: 4 seconds instead of 14 to 24 in Slime Rancher, 4 instead of 11 to 22 in Megabonk, and 7 in Lies of P, where the names alone took 10.
 - *Make a cheat*: a finished cheat can be changed with one click, without finding its code again. An older cheat for the same number is switched off by itself instead of blocking the new one.
 - **Object** notices when the game threw the object away, for a new level or a new life, and opens the new one with a click.

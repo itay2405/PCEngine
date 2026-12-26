@@ -71,7 +71,7 @@ namespace PCEngine
         /// <summary>The words of a cheat that change a game's own scripts, in games written in Lua and in Godot's language.</summary>
         static void WordsTest()
         {
-            foreach (var (field, nice) in new[] { ("E_HEALTH_POINT_CURRENT", "Health"), ("goldInt", "Gold"), ("currHealth", "Health"), ("currency", "Currency"), ("SkillPoints", "Skill points"), ("PlayerHP", "Player HP"), ("maxAmmo", "Max ammo"), ("value", "value"), ("Stats[3]", "Stats"), ("Stamina", "Stamina") })
+            foreach (var (field, nice) in new[] { ("E_HEALTH_POINT_CURRENT", "Health"), ("goldInt", "Gold"), ("currHealth", "Health"), ("currency", "Currency"), ("SkillPoints", "Skill points"), ("PlayerHP", "Player HP"), ("maxAmmo", "Max ammo"), ("value", "value"), ("Stats[3]", "Stats"), ("Stamina", "Stamina"), ("SaveParameter.Hp.Value", "HP"), ("Health.CurrentValue", "Health") })
                 Check($"{field} is called {nice}", Cheats.Nice(field) == nice, Cheats.Nice(field));
             var there = Path.GetFullPath(Built);
             var lua = Path.Combine(there, "lua");

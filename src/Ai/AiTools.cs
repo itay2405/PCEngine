@@ -497,7 +497,7 @@ namespace PCEngine
             if (n == 0)
                 return "0 places. " + (step == "new" ? "The game may keep it as another type, scaled (a bar often counts to 1.0), or scrambled (match hidden)." : "It was ruled out, or it moved. step=undo goes back.");
             var hits = Owners.Sort(S.Shapes, G, sc, max);
-            return $"{n:N0} places, {t.Elapsed.TotalSeconds:0.0} s\n" + string.Join("\n", hits.Select(x => { var h = x.hit; var c = sc.How(h); if (c is { How: Coder.Way.Plus, Key: 0 }) c = null; string W(byte[] x) => c != null ? c.Show(BitConverter.ToInt32(x)) : Values.Show(h.Kind, x); return $"{(On(() => S.Shapes.Place(h.At)) is { } p ? p : Hex(h.At))}  {Word(h.Kind)}  {(G.TryRead(h.At, h.Before.Length, out var now) ? W(now) : "gone")}{(x.own is { } w ? $"  {w.Name}{(w.Way != null ? $"  yours: {w.Way}" : "")}" : "")}{(c != null ? "  hidden: " + c : "")}"; })) + (n > max ? $"\n\u2026 {n - max:N0} more" : "");
+            return $"{n:N0} places, {t.Elapsed.TotalSeconds:0.0} s\n" + string.Join("\n", hits.Select(x => { var h = x.hit; var c = x.own?.Code ?? sc.How(h); if (c is { How: Coder.Way.Plus, Key: 0 }) c = null; string W(byte[] x) => c != null ? c.Show(BitConverter.ToInt32(x)) : Values.Show(h.Kind, x); return $"{(On(() => S.Shapes.Place(h.At)) is { } p ? p : Hex(h.At))}  {Word(h.Kind)}  {(G.TryRead(h.At, h.Before.Length, out var now) ? W(now) : "gone")}{(x.own is { } w ? $"  {w.Name}{(w.Way != null ? $"  yours: {w.Way}" : "")}" : "")}{(c != null ? "  hidden: " + c : "")}"; })) + (n > max ? $"\n\u2026 {n - max:N0} more" : "");
         }
         string ReadAt(Args a)
         {

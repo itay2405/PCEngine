@@ -6,7 +6,7 @@ using System.Linq;
 namespace PCEngine
 {
     /// <summary>Whose a place in memory is: the object it lies in and the field, or for C++ how far in. Way leads there from the game's own file, for what hangs from the player. Score: how likely a player wants it.</summary>
-    public sealed record Owned(string Name, string Class, string Field, Address Way, double Score, long Object = 0);
+    public sealed record Owned(string Name, string Class, string Field, Address Way, double Score, long Object = 0, Coder Code = null);
 
     /// <summary>A number stands in memory a hundred times by chance. The one that lies in an object of the player's is the one meant.</summary>
     public static class Owners
@@ -85,10 +85,18 @@ namespace PCEngine
             bool all = sc.Mode != Match.Group && e != null && sc.Count <= most;
             var hits = sc.Take(all ? most : max);
             var near = all && e is not (CppView or JsView) ? Near(e, p, hits) : null;
-            var mine = all ? Belongings.Of(s, p) : null;
+            double? said = sc.Mode == Match.Exact && double.TryParse(sc.Typed, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var typed) ? typed : null;
+            var mine = all || said != null ? Belongings.Of(s, p) : null;
             if (mine != null)
                 Log.Write($"yours: {mine.Count} objects and lists in {mine.Took} ms");
             var l = hits.Select((h, i) => (h, i)).AsParallel().AsOrdered().Select(x => { try { return (x.h, mine?.At(x.h.At) ?? Of(s, p, x.h.At, near?[x.i])); } catch (Exception y) when (y is BadAddress or InvalidOperationException) { return (x.h, null); } /* a paused game can't be asked for names */ }).ToList();
+            // what is yours is looked through by itself: it shows among millions of places, and when the game counts in thousandths
+            if (mine != null && said is { } v0)
+            {
+                var like = mine.Like(v0).Where(x => !all || x.own.Code != null).ToList();
+                var there = like.Select(x => x.hit.At).ToHashSet();
+                l = like.Concat(l.Where(x => !there.Contains(x.Item1.At))).ToList();
+            }
             if (all)
                 l = l.Select((x, i) => (x, i)).OrderByDescending(x => x.x.Item2?.Score ?? 0).ThenBy(x => /* 1234 was typed: 1234.81 fits too, but less */ x.x.h.Kind is Kind.Float or Kind.Double && Values.Number(x.x.h.Kind, x.x.h.Before) is var v && Math.Abs(v - Math.Round(v)) > 1e-3 ? 1 : 0).ThenBy(x => x.i).Select(x => x.x).ToList();
             if (all && u != null)

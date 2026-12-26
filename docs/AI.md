@@ -41,7 +41,7 @@ The session stays between calls.
 | `act("Inventory.AddItem", "Sword", 1)` | Unity: a thing by the name its makers gave it, `"every"` for each one there is; a wrong name answers with the list |
 | `times("Class.Function", 2)` | what the function answers is multiplied, for numbers a game works out each time |
 | `hold("Class", "field")` | may rise, never falls; with a number, `true`/`false` or `"maxField"` it stays there; a choice takes its name: `hold("PlayerLoadout", "weapon", "bow")` |
-| `steer{"Health", lose=0, gain=1, others_lose=10, others_gain=1, at={...}}` | any kept number in any game, decided in the code that changes it: how much of each loss and gain counts, for you and for everyone who shares that code |
+| `steer{"Health", lose=0, gain=1, others_lose=10, others_gain=1, at={...}}` | any kept number in any game, decided in the code that changes it: how much of each loss and gain counts, for you and for everyone who shares that code. A place in `at` may be `{"bytes", into, up=0, from={"bytes"}}`: only changes made by those callers count |
 | `gain("Class", "gold", 5)` | what is earned counts five times |
 | `times("Class", "speed", 1.5)`, `limit("Class", "health", 1)` | half as much again; never above |
 | `always("Class.Function"[, answer])` | does nothing, or always answers this |

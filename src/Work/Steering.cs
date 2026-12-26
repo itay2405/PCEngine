@@ -50,12 +50,13 @@ namespace PCEngine
         /// <summary>A line of the game's code that was seen changing a number, and whether a cheat can sit there.</summary>
         public sealed class Writer
         {
-            public Steer.Line Line; public string Where, Spelled, Problem; public int Count; /// <summary>The place this line takes the number from, when what it writes is only a copy.</summary>
+            public Steer.Line Line; public string Where, Problem; public int Count; public string Sign; public Touch Seen; internal Func<Writer, string> Spell; public string Spelled => Spell?.Invoke(this) ?? Sign; /// <summary>The place this line takes the number from, when what it writes is only a copy.</summary>
             public long Source;
         }
         /// <summary>What the debugger caught, as something a cheat can be made of.</summary>
-        public Writer WriterOf(long ip, Registers last, long at, Kind kind, ICollection<long> same = null)
+        public Writer WriterOf(Touch t, long at, Kind kind, ICollection<long> same = null)
         {
+            var (ip, last) = (t.Ip, t.Last);
             var i = Code.Before(G, ip, last, at);
             if (i.Length == 0)
                 return new()
@@ -71,8 +72,10 @@ namespace PCEngine
                 start = whole;
             if (start == 0)
                 start = On(() => S.FunctionMade(l.At, true)?.start ?? 0); /* code made while the game runs, and its name with it */
-            var w = new Writer { Line = l, Where = On(() => S.InFunction(l.At) ?? S.Short(l.At)), Problem = Steer.Problem(G, l, kind, a => On(() => S.Study(a))) };
-            if (w.Problem == null && (w.Spelled = SpellCode(l)) == null)
+            /* a helper's name says nothing: who called it does */
+            long shown = t.Up >= 0 && !t.From.IsEmpty ? t.From.Keys.Min() : l.At;
+            var w = new Writer { Line = l, Seen = t, Spell = Through, Where = On(() => S.InFunction(shown) ?? S.Short(shown)), Problem = Steer.Problem(G, l, kind, a => On(() => S.Study(a))) };
+            if (w.Problem == null && (w.Sign = SpellCode(l)) == null)
                 w.Problem = "This code can't be told apart from other code, so it wouldn't be found again.";
             if (same?.Contains(at) == true && start != 0)
             {
@@ -81,6 +84,17 @@ namespace PCEngine
             return w;
         }
 
+        /// <summary>The line with those who called it, when it serves more numbers than this one: {"48 89 01", 0, up=0, from={"..."}}.</summary>
+        string Through(Writer w)
+        {
+            if (w.Sign == null || w.Seen is not { Up: >= 0 } t)
+                return w.Sign;
+            var from = t.From.Keys.OrderBy(x => x).Select(x => SpellCode(new(x, 0))).Where(x => x != null).ToList();
+            if (from.Count == 0)
+                return w.Sign;
+            var line = w.Sign.StartsWith('{') ? w.Sign[1..^1] : w.Sign + ", 0";
+            return $"{{{line}, up={t.Up}, from={{{string.Join(", ", from)}}}}}";
+        }
         /// <summary>From a value to a cheat in one go: watches what writes it while the game changes it, and puts the cheat there.</summary>
         string SteerNow(Args a, string name)
         {
@@ -122,7 +136,7 @@ namespace PCEngine
                                 break;
                         }
                         var same = On(() => S.Scanner?.Started == true ? S.Scanner.Take(300).Select(h => h.At).ToHashSet() : null);
-                        l = p.Touches.Values.Select(t => { var w = WriterOf(t.Ip, t.Last, k.At, k.Kind, same); w.Count = t.Count; return w; }).ToList();
+                        l = p.Touches.Values.Select(t => { var w = WriterOf(t, k.At, k.Kind, same); w.Count = t.Count; return w; }).ToList();
                     }
                     finally { d.Remove(p); if (!had) On(S.StopDebug); }
                     if (l.Count == 0)
@@ -190,6 +204,17 @@ namespace PCEngine
             return found != 0 ? new(found, into) : throw new InvalidOperationException("The code that writes this number isn't there: this is another version of the game, or another cheat has changed it. Make the cheat again from its value.");
         }
 
+        readonly record struct Written_(string Sign, int Into, string File)
+        {
+            public List<Written_> From
+            {
+                get; init;
+            }
+            public int Up
+            {
+                get; init;
+            }
+        }
         /// <summary>steer{"Health", lose=0, others_lose=10, at={"F3 0F 11 41 0C"}}: how much of every change to a number counts, decided where the game writes it.</summary>
         void SteerWord(Jobs j, Action<string, Func<Moon.CallbackArguments, Moon.DynValue>> fn) => fn("steer", a =>
         {
@@ -200,7 +225,12 @@ namespace PCEngine
             double Of(string n) => t.Get(n) is var v && v.IsNil() ? 1 : v.Type == Moon.DataType.Number && v.Number is >= 0 and <= 1e9 ? v.Number : throw new ArgumentException($"{n} is how many times as much counts: 0 is nothing, 1 as ever, 5 five times.");
             bool all = t.Get("everyone").CastToBool();
             var share = new Share(Of("lose"), Of("gain"), all ? Of("lose") : Of("others_lose"), all ? Of("gain") : Of("others_gain"), all);
-            var spelled = t.Get("at").Type == Moon.DataType.Table ? t.Get("at").Table.Values.Select(v => v.Type == Moon.DataType.String ? (sign: v.String, into: 0, file: (string)null) : v.Type == Moon.DataType.Table ? (sign: v.Table.Get(1).CastToString() ?? "", into: (int)(v.Table.Get(2).CastToNumber() ?? 0), file: v.Table.Get(3).CastToString()) : throw new ArgumentException("at is a list of places in the code.")).ToList() : new();
+            var spelled = t.Get("at").Type == Moon.DataType.Table ? t.Get("at").Table.Values.Select(v => Code_(v) with
+            {
+                From = v.Type == Moon.DataType.Table && v.Table.Get("from") is { Type: Moon.DataType.Table } by ? by.Table.Values.Select(Code_).ToList() : null,
+                Up = v.Type == Moon.DataType.Table && (v.Table.Get("up").CastToNumber() is >= 0 and < 0x1000) ? (int)v.Table.Get("up").CastToNumber().Value : 0
+            }).ToList() : new();
+            static Written_ Code_(Moon.DynValue v) => v.Type == Moon.DataType.String ? new(v.String, 0, null) : v.Type == Moon.DataType.Table ? new(v.Table.Get(1).CastToString() ?? "", (int)(v.Table.Get(2).CastToNumber() ?? 0), v.Table.Get(3).CastToString()) : throw new ArgumentException("at is a list of places in the code.");
             if (spelled.Count == 0 && !all && (share.OthersLose != 1 || share.OthersGain != 1))
                 throw new ArgumentException("at is missing: only the code that writes the number knows about others. Make a cheat finds it for you.");
             var p = G;
@@ -219,7 +249,7 @@ namespace PCEngine
             var (first, kind) = Now();
             if (kind == Kind.Auto)
                 throw new InvalidOperationException($"{place} isn't there right now. Try again while you play.");
-            List<Steer.Line> Lines() => spelled.Select(s => Spelled(s.sign, s.file, s.into)).ToList();
+            List<Steer.Line> Lines() => spelled.Select(s => Spelled(s.Sign, s.File, s.Into) with { Up = s.Up, From = s.From?.Select(x => Spelled(x.Sign, x.File).At).ToArray() }).ToList();
             Steer s = null;
             List<Steer.Line> put = null;
             Session.Steered shown = null;

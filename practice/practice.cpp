@@ -126,13 +126,20 @@ __declspec(noinline) void Draw_(Hud* h) { int n = (int)Shown(h->of); if (n == h-
 static void Coins(int n, bool hud) { if (!g_purse) { g_purse = (Purse*)calloc(1, sizeof(Purse)); g_hud = (Hud*)calloc(1, sizeof(Hud)); g_hud->of = g_purse; } Pay(g_purse, n); Draw_(g_hud); g_shown = hud ? &g_hud->last : &g_purse->shown; }
 /* fuel is counted in thousandths, so the number that is shown stands nowhere */
 struct Tank { void* pad; long long fuel; }; static Tank* g_tank; __declspec(noinline) void Burn(Tank* t, int n) { t->fuel += n * 1000ll; }
+/* one small function takes from every kind of number, as a game's own number type does: only who called it says what was meant */
+struct Dummy { int life, breath, moves[24]; }; extern "C" __declspec(dllexport) Dummy g_dummies[2] = { { 100, 100 }, { 100, 100 } };
+__declspec(noinline) void Take(int* a, int n) { *a -= n; }
+__declspec(noinline) void Wound(Dummy* d, int n) { for (int i = 0; i < 24; i += 2) d->moves[i] = d->moves[i + 1] * 3 + n; Take(&d->life, n); if (d->life < 0) d->life = 0; for (int i = 1; i < 23; i++) d->moves[i] ^= d->moves[i + 1]; }
+__declspec(noinline) void Tire(Dummy* d, int n) { for (int i = 1; i < 24; i += 2) d->moves[i] = d->moves[i - 1] * 5 - n; Take(&d->breath, n); if (d->breath < 0) d->breath = 100; for (int i = 23; i > 1; i--) d->moves[i] += d->moves[i - 1]; }
+/* some copy protections hide the game's thread from debuggers: Windows then gives its breakpoints to the game itself */
+static void Hide() { typedef LONG(WINAPI* Set)(HANDLE, int, void*, ULONG); ((Set)GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtSetInformationThread"))(GetCurrentThread(), 17, 0, 0); }
 /* a busy game: threads come and go and messages are written all the time */
 static volatile int g_busy; static DWORD WINAPI Short(void*) { return 0; }
 static DWORD WINAPI Busy(void*) { while (g_busy) { OutputDebugStringA("busy"); if (HANDLE h = CreateThread(0, 0, Short, 0, 0, 0)) CloseHandle(h); Sleep(1); } return 0; }
 static int Quiet() {   // k75 presses the key K
     char line[64]; auto say = [] { auto p = g_world->player; printf("%llx %llx %g %d %d %llx\n", (unsigned long long)(size_t)&g_world, (unsigned long long)(size_t)p, p->health, p->weapon->ammo, g_tank ? (int)(g_tank->fuel / 1000) : g_shown ? *g_shown : p->gold, (unsigned long long)(size_t)&p->weapon->ammo); fflush(stdout); };
     say(); while (fgets(line, sizeof line, stdin)) { int n = atoi(line + 1); auto p = g_world->player;
-        switch (line[0]) { case 'h': p->Hurt(n); break; case 'f': Fire(p); break; case 'g': Earn(p, n); break; case 'u': if (!g_tank) { g_tank = (Tank*)calloc(1, sizeof(Tank)); g_tank->fuel = 137; } Burn(g_tank, n); break; case 'n': g_shown = 0; g_tank = 0; NewWorld(); break; case 'm': Copies(n); break; case 'w': Coins(n, false); break; case 'v': Coins(n, true); break; case 'x': *(volatile int*)0x10 = n; break; case 'b': { static void* big; if (big) VirtualFree(big, 0, MEM_RELEASE); big = n ? VirtualAlloc(0, (size_t)n << 20, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) : 0; break; } case 'y': Look((float)n); break; case 'j': Gem(p, n); break; case 'c': OpenChest(n); break; case 'k': Key(n); break; case 'o': if (!g_busy && n) { g_busy = 1; CloseHandle(CreateThread(0, 0, Busy, 0, 0, 0)); } else g_busy = n; break; case 'q': return 0; } say(); }
+        switch (line[0]) { case 'h': p->Hurt(n); break; case 'f': Fire(p); break; case 'g': Earn(p, n); break; case 'u': if (!g_tank) { g_tank = (Tank*)calloc(1, sizeof(Tank)); g_tank->fuel = 137; } Burn(g_tank, n); break; case 'n': g_shown = 0; g_tank = 0; NewWorld(); break; case 'm': Copies(n); break; case 'w': Coins(n, false); break; case 'v': Coins(n, true); break; case 'x': *(volatile int*)0x10 = n; break; case 'b': { static void* big; if (big) VirtualFree(big, 0, MEM_RELEASE); big = n ? VirtualAlloc(0, (size_t)n << 20, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) : 0; break; } case 'y': Look((float)n); break; case 'j': Gem(p, n); break; case 'c': OpenChest(n); break; case 'k': Key(n); break; case 'i': Hide(); break; case 't': (n & 2 ? Tire : Wound)(&g_dummies[n & 1], 10); break; case 'o': if (!g_busy && n) { g_busy = 1; CloseHandle(CreateThread(0, 0, Busy, 0, 0, 0)); } else g_busy = n; break; case 'q': return 0; } say(); }
     return 0;
 }
 int WINAPI WinMain(HINSTANCE i, HINSTANCE, LPSTR cmd, int show) {

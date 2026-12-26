@@ -273,8 +273,10 @@ namespace PCEngine
                 }
                 return;
             }
+            foreach (var h in find.Found.Where(Junk))
+                no.Add(h.Hit.At);
             var l = find.Found.Where(h => !no.Contains(h.Hit.At)).ToList();
-            bool whole = find.Found.Count == sc.Count;
+            bool whole = find.Found.Count(h => h.Own?.Code == null) == sc.Count;
             long n = whole ? l.Count : sc.Count;
             bool few = n > 0 && n <= 8 && l.Count > 0, exact = sc.Mode != Match.Unknown && !bar, deep = sc.Mode == Match.Hidden;
             if (half != null)
@@ -297,15 +299,8 @@ namespace PCEngine
             else
             {
                 // the names of the game often tell at once: then nothing has to be narrowed down
-                var likely = l.Where(h => h.Own?.Score >= 4.5).ToList();
-                likely = likely.Where(h => h.Own.Score == likely.Max(x => x.Own.Score)).Take(4).ToList();
-                if (likely.Count > 0)
-                {
-                    one.Children.Add(new TextBlock { Text = likely.Count == 1 ? "This is most likely it" : "Most likely it is one of these", FontSize = 17, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
-                    one.Children.Add(Says("Going by the names, this belongs to the player. Try it: PCEngine changes it a little, and you look whether the game shows that."));
-                    Rows(likely);
+                if (Likely(l))
                     one.Children.Add(Gap(Text("Otherwise narrow it down", "Section"), 8));
-                }
                 one.Children.Add(new TextBlock { Text = n >= 1000000 ? $"{n / 1e6:0.#} million places could be it" : $"{n:N0} places could be it", FontSize = 17, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
                 one.Children.Add(Says(deep ? "Everything is remembered. Now make the number change in the game and type what it shows. PCEngine keeps what moved along with it, however it is stored." : exact ? "Now make it change in the game: get hurt, spend a little, shoot once. Then type what the game shows." : "Now make it change in the game, then say what happened. While nothing happens, \u201CIt stayed the same\u201D helps too."));
                 if (exact && n >= 1000000 && !sc.CanUndo && typed is "0" or "1")
@@ -350,10 +345,29 @@ namespace PCEngine
             return p;
         }
 
+        /// <summary>What belongs to the player going by its name, when there is something like that.</summary>
+        bool Likely(List<HitItem> l)
+        {
+            var likely = l.Where(h => h.Own?.Score >= 4.5 || h.Own?.Code != null).ToList();
+            likely = likely.Where(h => h.Own.Score == likely.Max(x => x.Own.Score)).Take(4).ToList();
+            if (likely.Count == 0)
+                return false;
+            one.Children.Add(new TextBlock { Text = likely.Count == 1 ? "This is most likely it" : "Most likely it is one of these", FontSize = 17, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
+            one.Children.Add(Says("Going by the names, this belongs to the player" + (likely[0].Code is { How: Coder.Way.Times, Key: var k } ? $". The game counts it in {(k == 1000 ? "thousandths" : k == 100 ? "hundredths" : "tenths")}, PCEngine shows it as you see it" : "") + ". Try it: PCEngine changes it a little, and you look whether the game shows that."));
+            Rows(likely);
+            return true;
+        }
         /// <summary>The number isn't kept the way it is shown. Nobody has to know why: the next thing to try is right there.</summary>
         void Nowhere(string title, string v)
         {
             var sc = S.Scanner;
+            if (trying != null)
+            {
+                Few(find.Found.Where(h => !no.Contains(h.Hit.At)).ToList());
+                return;
+            }
+            if (Likely(find.Found.Where(h => !no.Contains(h.Hit.At)).ToList()))
+                title = "Otherwise it may be hidden";
             one.Children.Add(new TextBlock { Text = title, FontSize = 17, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap });
             one.Children.Add(Says("Some games hide their numbers: they scramble them, or count in thousandths. PCEngine finds those too: it remembers the whole memory while the game shows this number. Then you make it change and type what the game shows, two or three times."));
             TextBox b = null;
@@ -405,7 +419,18 @@ namespace PCEngine
                 var t = h == l[0] ? Prime("Try it", "Changes it a little, so that you can look at the game", () => Try(h)) : Ghost("Try it", "Changes it a little, so that you can look at the game", () => Try(h));
                 buttons.Children.Add(t);
                 buttons.Children.Add(Gap2(Ghost("Take it", "I know that this is the one", () => { Undo(); Keep(h); })));
-                var says = Text(h.Own?.Name ?? h.KindName, "Desc");
+                var says = Text("", "Desc");
+                if (h.Own is { Field: { } field } own)
+                {
+                    var name = new System.Windows.Documents.Run(Cheats.Nice(field)) { FontWeight = FontWeights.SemiBold };
+                    name.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Text");
+                    says.Inlines.Add(name);
+                    says.Inlines.Add(new System.Windows.Documents.Run("   " + own.Name));
+                }
+                else
+                    says.Text = h.Own?.Name ?? h.KindName;
+                says.TextWrapping = TextWrapping.NoWrap;
+                says.TextTrimming = TextTrimming.CharacterEllipsis;
                 says.Margin = new Thickness(0, 0, 10, 0);
                 says.VerticalAlignment = VerticalAlignment.Center;
                 says.ToolTip = h.Where;
@@ -498,10 +523,21 @@ namespace PCEngine
                 to = 200;
             return to.ToString("0.###", CultureInfo.InvariantCulture);
         }
+        /// <summary>The game has used this memory for something else since it was found: what stands there now can't be the number that was typed.</summary>
+        bool Junk(HitItem h)
+        {
+            if (bar || h.Hit.Kind is Kind.Text or Kind.Bytes || trying?.hit == h || S.Game is not { } g)
+                return false;
+            if (!g.TryRead(h.Hit.At, h.Hit.Before.Length, out var b))
+                return true;
+            double Of(byte[] x) => h.Code?.Decode(BitConverter.ToInt32(x)) ?? Values.Number(h.Hit.Kind, x);
+            double now = Of(b), then = Of(h.Hit.Before);
+            return !double.IsFinite(now) || Math.Abs(now) > 1000 * Math.Max(Math.Abs(then), 1000) || now < 0 && then > 0 && now < -10 * then;
+        }
         async void Try(HitItem h)
         {
             var g = S.Game;
-            if (!g.TryRead(h.Hit.At, h.Hit.Before.Length, out var was))
+            if (Junk(h) || !g.TryRead(h.Hit.At, h.Hit.Before.Length, out var was))
             {
                 no.Add(h.Hit.At);
                 Draw();
@@ -994,7 +1030,7 @@ namespace PCEngine
                     Problem = "Being looked at\u2026",
                     Line = new(t.Ip, 0)
                 };
-                Task.Run(() => S.Tools.WriterOf(t.Ip, t.Last, at, kind, same)).ContinueWith(r => Dispatcher.BeginInvoke(() => { if (S.Game != g || !writers.ContainsKey(t.Ip)) return; if (r.IsFaulted) Log.Write("make: " + r.Exception); writers[t.Ip] = r.IsFaulted ? new() { Where = wait.Where, Line = wait.Line, Problem = r.Exception.InnerException.Message } : r.Result; writers[t.Ip].Count = t.Count; if (me != looking) return; if (writers[t.Ip].Source is var real and not 0 && find.Found.FirstOrDefault(h => h.Hit.At == real) is { } better) Instead(better); else Draw(); }));
+                Task.Run(() => S.Tools.WriterOf(t, at, kind, same)).ContinueWith(r => Dispatcher.BeginInvoke(() => { if (S.Game != g || !writers.ContainsKey(t.Ip)) return; if (r.IsFaulted) Log.Write("make: " + r.Exception); writers[t.Ip] = r.IsFaulted ? new() { Where = wait.Where, Line = wait.Line, Problem = r.Exception.InnerException.Message } : r.Result; writers[t.Ip].Count = t.Count; if (me != looking) return; if (writers[t.Ip].Source is var real and not 0 && find.Found.FirstOrDefault(h => h.Hit.At == real) is { } better) Instead(better); else Draw(); }));
             }
         }
         void Finish(bool without)

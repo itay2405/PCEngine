@@ -104,6 +104,8 @@ namespace PCEngine
         /// <summary>Notices the first run of each of these places from now on; what was watched before is let go.</summary>
         public Traps Trap(IEnumerable<long> places) => Ask(() =>
         {
+            if (places != null)
+                AllHeard();
             var held = new List<IntPtr>();
             foreach (var h in threads.Values)
                 if (N.SuspendThread(h) != uint.MaxValue)

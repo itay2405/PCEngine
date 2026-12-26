@@ -19,7 +19,7 @@ namespace PCEngine
             this.s = s;
             Hit = h;
             Own = own;
-            Code = s.Scanner.How(h);
+            Code = own?.Code ?? s.Scanner.How(h);
             if (Code is { How: Coder.Way.Plus, Key: 0 })
                 Code = null;
             var p = s.Shapes.Place(h.At);
@@ -331,6 +331,8 @@ namespace PCEngine
                 : n > 20 ? (first ? "Many places hold this by chance. Change the value in the game and search for the new number: only the real ones follow." : $"Down from {before:N0}. Change it in the game again and narrow once more.")
                 : n > 1 ? "A few left. Games keep copies: one is the real value, others only draw it on screen. Change one by typing over it, and see which one the game listens to."
                 : "Found. Double-click to see what's around it, or right-click to keep it.";
+            if (n == 0 && hits.FirstOrDefault(h => h.Own?.Code != null) is { } parts)
+                Lead.Text = $"Nothing holds just this number, but {parts.Own.Name} of yours fits: the game counts it in {(parts.Code.Key == 1000 ? "thousandths" : parts.Code.Key == 100 ? "hundredths" : "tenths")}. Type over it to see.";
             if (none = n == 0 && first)
             {
                 Sc.Reset();

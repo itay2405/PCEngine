@@ -231,6 +231,32 @@ namespace PCEngine
                 Hold(100);
                 Check($"a blow that would kill: {name}", own && same && lives && falls && Lives(30) && !Lives(500), $"own {own}, same {same}, lives {lives}, others fall at once {falls}");
             }
+            // one small function takes from everything: only who called it tells a wound from being out of breath
+            long d0 = p.Export(p.Main, "g_dummies"), d1 = d0 + 104;
+            Steer.Line shared;
+            Touch seen;
+            using (var d = new Debugger(p))
+            {
+                var w = d.Add(d0, 4, Watch.Write);
+                g.Do("t0");
+                g.Do("t0");
+                seen = w.Touches.Values.FirstOrDefault(t => t.Up >= 0);
+                Check("a function that serves all says who called", seen != null && seen.From.Count == 1, string.Join(" ", w.Touches.Values.Select(t => $"{t.Ip:X} up {t.Up} from {string.Join(",", t.From.Keys.Select(x => x.ToString("X")))}")));
+                if (seen == null)
+                    return;
+                shared = new Steer.Line((long)Code.Before(p, seen.Ip, seen.Last, d0).IP, 0) { Up = seen.Up.Value, From = seen.From.Keys.ToArray() };
+            }
+            int Of4(long a) => p.I32(a);
+            foreach (long one4 in new[] { d0, d0 + 4, d1, d1 + 4 })
+                p.Write(one4, BitConverter.GetBytes(100));
+            var t3 = new Steer(p, new[] { shared }, Kind.Int32);
+            t3.Mine(d0);
+            t3.Take(0, 1, 5, 1);
+            t3.Set(true);
+            for (int i = 0; i < 4; i++)
+                g.Do("t" + i);
+            Check("and only such changes count", Of4(d0) == 100 && Of4(d1) == 50 && Of4(d0 + 4) == 90 && Of4(d1 + 4) == 90, $"life {Of4(d0)} {Of4(d1)}, breath {Of4(d0 + 4)} {Of4(d1 + 4)}");
+            t3.Set(false);
             try
             {
                 _ = new Steer(p, new[] { new Steer.Line(p.Main.Base + 0x10, 0) }, Kind.Int32);

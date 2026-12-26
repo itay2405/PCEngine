@@ -83,7 +83,7 @@ The first search reads all writable memory in blocks on every core. A result is 
 - **`Steer`** decides how much of each change to a number stays. The breakpoint in step 3 tells which instructions write it. At each, the code jumps to a few added instructions: note the old value, let the game write, compare the address with yours, put back a part of the difference. A register that holds the new number is corrected too, because games often ask that one whether somebody died.
 - **`Hits`, `Answers`, `always`** change what a function is given, answers, or does.
 - **`Lasting`, `Journal`:** every change to code is written to disk with the old bytes *before* it is made. If PCEngine is killed, the next one to open that game puts everything back.
-- **`Debugger`** uses the processor's four watchpoints and one-byte breakpoints.
+- **`Debugger`** uses the processor's four watchpoints and one-byte breakpoints. A thread can hide from debuggers; Windows then gives its breakpoints to the game, which crashes. For those, `Relay` puts a handler into the game before the debugger enters: it notes the breakpoint in a table and waits for the answer, or goes on by itself when PCEngine is gone.
 
 ## Cheats
 

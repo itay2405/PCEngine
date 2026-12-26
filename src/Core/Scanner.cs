@@ -38,7 +38,7 @@ namespace PCEngine
         }
         sealed class Set : IDisposable
         {
-            public Block[] Blocks; public long Count; public SafeFileHandle File; long end; public Match Mode; public double Said; ILookup<long, Block> by; public ILookup<long, Block> By => by ??= Blocks.ToLookup(b => b.Base);
+            public Block[] Blocks; public long Count; public SafeFileHandle File; long end; public Match Mode; public double Said; public string Typed; ILookup<long, Block> by; public ILookup<long, Block> By => by ??= Blocks.ToLookup(b => b.Base);
             public bool Dense => File != null;
             public long Put(ReadOnlySpan<byte> b)
             {
@@ -59,6 +59,8 @@ namespace PCEngine
         }
         /// <summary>What the last search was, so the next one can go on the same way.</summary>
         public Match Mode => now?.Mode ?? Match.Exact;
+        /// <summary>The number that was looked for last, as it was typed.</summary>
+        public string Typed => now?.Typed;
         /// <summary>Which search "went up" and the like compare with: null the last one, "" the first one, or the name of a saved one.</summary>
         public string Versus; public IEnumerable<string> Saved => saved.Keys;
         /// <summary>Keeps the results as they are now under a name, to compare with later.</summary>
@@ -143,7 +145,7 @@ namespace PCEngine
                 for (long o = 0; o < r.Size; o += Chunk)
                     jobs.Add((r.Base + o, (int)Math.Min(Chunk, r.Size - o)));
             var found = new List<Block>[jobs.Count];
-            var set = new Set { Mode = match, Said = said };
+            var set = new Set { Mode = match, Said = said, Typed = match == Match.Exact ? a : null };
             int done = 0;
             byte[] pattern = null;
             bool[] mask = null;
@@ -214,7 +216,7 @@ namespace PCEngine
                 versus = null;
             var from = now;
             var found = new List<Block>[from.Blocks.Length];
-            var set = new Set { Mode = match == Match.Hidden || from.Mode == Match.Hidden ? Match.Hidden : match, Said = from.Said };
+            var set = new Set { Mode = match == Match.Hidden || from.Mode == Match.Hidden ? Match.Hidden : match, Said = from.Said, Typed = match == Match.Exact ? a : null };
             int done = 0;
             if (match == Match.Hidden)
             {

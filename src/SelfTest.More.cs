@@ -8,7 +8,7 @@ namespace PCEngine
 {
     public static partial class SelfTest
     {
-        static IEnumerable<(string, Action<Proc, Practice>)> More() => new (string, Action<Proc, Practice>)[] { ("shapes", Shape), ("layouts", LayoutTest), ("table", TableTest), ("paths", PathTest), ("debug", Debug), ("stops", Stops), ("code", CodeTest), ("flow", FlowTest), ("pseudo", PseudoTest), ("pseudoall", PseudoAll), ("together", Together) };
+        static IEnumerable<(string, Action<Proc, Practice>)> More() => new (string, Action<Proc, Practice>)[] { ("shapes", Shape), ("layouts", LayoutTest), ("table", TableTest), ("paths", PathTest), ("debug", Debug), ("hides", Hides), ("stops", Stops), ("code", CodeTest), ("flow", FlowTest), ("pseudo", PseudoTest), ("pseudoall", PseudoAll), ("together", Together) };
 
         /// <summary>Several calls on the game's own thread between two frames, and one alone: what they answer, and that the game goes on as before.</summary>
         static void Together(Proc p, Practice g)
@@ -265,6 +265,23 @@ namespace PCEngine
             Check("a path survives a restart", kept.Any(a => a.Steps.Length == 3), $"{kept.Count} of {l.Count}; ammo moved {old:X} > {g2.AmmoAt:X}; {kept.FirstOrDefault()}");
         }
 
+        /// <summary>The same with a game whose thread hides from debuggers, as some copy protections do. Its breakpoints would go to the game and crash it.</summary>
+        static void Hides(Proc p, Practice g)
+        {
+            g.Do("i");
+            using (var d = new Debugger(p))
+            {
+                var w = d.Add(g.AmmoAt, 4, Watch.Write);
+                Check("the thread is known to hide", d.Hidden == 1, $"{d.Hidden}");
+                var c = Stopwatch.StartNew();
+                for (int i = 0; i < 10; i++)
+                    g.Do("f");
+                Check("and is heard, each time", w.Hits == 10 && p.Alive, $"{w.Hits} in {c.ElapsedMilliseconds} ms");
+            }
+            Debug(p, g);
+            Stops(p, g);
+            HuntTest(p, g);
+        }
         static void Debug(Proc p, Practice g)
         {
             using (var d = new Debugger(p))
@@ -441,6 +458,8 @@ namespace PCEngine
             g.Do("o0");
             using (var d = new Debugger(p))
             {
+                if (d.Hidden > 0)
+                    return; /* its crashes go to the game alone */
                 var w = System.Threading.Tasks.Task.Run(() => { try { g.Do("x"); } catch (Exception) { } });
                 Check("a crash is caught where it happens", Wait(() => d.PausedAt != null) && d.Why?.Contains("write 10,") == true, d.Why);
                 d.Run();

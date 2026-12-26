@@ -30,6 +30,8 @@ namespace PCEngine
     public class Touch
     {
         public long Ip; public int Count; public Registers Last; public int Thread;
+        /// <summary>For a write by a small piece of code that serves many: how far up the stack its caller stands (-1: it isn't such code), and who called.</summary>
+        public int? Up; public readonly ConcurrentDictionary<long, bool> From = new();
     }
 
     /// <summary>
@@ -322,6 +324,7 @@ namespace PCEngine
                 }
                 if (!p.TryRead(x.At, 1, out _))
                     throw new BadAddress(x.At);
+                AllHeard();
                 x.Soft = true;
                 soft[x.At] = x;
                 gone.Remove(x.At);
@@ -353,8 +356,10 @@ namespace PCEngine
 
         void Loop()
         {
+            Listen();
             if (!N.DebugActiveProcess(p.Process.Id))
             {
+                Unlisten();
                 var e = Marshal.GetLastWin32Error();
                 failed = new InvalidOperationException(e == 5 || e == 87 ? "Windows didn't let the debugger in. Another debugger may be attached, or the game protects itself." : new Win32Exception(e).Message);
                 ended.Set();
@@ -368,8 +373,9 @@ namespace PCEngine
             {
                 while (work.TryTake(out var w))
                     w();
-                if (N.WaitForDebugEvent(ev, 15))
+                if (N.WaitForDebugEvent(ev, Doze()))
                     alive = Handle(ev);
+                Hear();
                 if (first && threads.Count > 0)
                 {
                     first = false;
@@ -393,14 +399,20 @@ namespace PCEngine
                 Arm();
                 // breakpoints that were hit before they were taken out are still on their way; a busy game's own threads and messages never end, so they don't count
                 for (long began = Environment.TickCount64, calm = began; alive && Environment.TickCount64 - calm < 90 && Environment.TickCount64 - began < 2000;)
-                    if (N.WaitForDebugEvent(ev, 30))
+                {
+                    if (Hear())
+                        calm = Environment.TickCount64;
+                    if (N.WaitForDebugEvent(ev, table == 0 ? 30u : 1))
                     {
                         if (*(uint*)ev == 1 && *(uint*)(ev + 16) is 0x80000003 or 0x80000004 or 0x4000001E or 0x4000001F)
                             calm = Environment.TickCount64;
                         alive = Handle(ev);
                     }
+                }
                 if (alive && !N.DebugActiveProcessStop(p.Process.Id))
                     Log.Write("the debugger couldn't let go: " + new Win32Exception(Marshal.GetLastWin32Error()).Message);
+                if (alive)
+                    Unlisten();
             }
             foreach (var t in threads.Values)
                 N.CloseHandle(t);
@@ -533,6 +545,8 @@ namespace PCEngine
         }
         void Arm(int tid, IntPtr h)
         {
+            if (!Heard(tid, h))
+                return;
             N.SuspendThread(h);
             try
             {
@@ -577,6 +591,8 @@ namespace PCEngine
         byte* Ctx(IntPtr h, uint what)
         {
             new Span<byte>(ctx, CtxSize).Clear();
+            if (FromRecord(h))
+                return ctx;
             if (p.Is64)
             {
                 *(uint*)(ctx + 0x30) = 0x100000 | what;
@@ -593,6 +609,8 @@ namespace PCEngine
         }
         void Put(IntPtr h, byte* c)
         {
+            if (ToRecord(h, c))
+                return;
             if (p.Is64)
                 N.SetThreadContext(h, c);
             else
@@ -645,10 +663,14 @@ namespace PCEngine
                 if (s.Line != null && s.Hits > s.After && Lines.Count < 20000)
                     Lines.Enqueue(s.Line(at));
             }
-            var t = s.Touches.GetOrAdd(r.Ip, ip => new Touch { Ip = ip });
+            if (!s.Touches.TryGetValue(r.Ip, out var t))
+                t = new Touch { Ip = r.Ip };
             t.Count++;
             t.Last = r;
             t.Thread = tid;
+            if (s.Kind == Watch.Write && (t.Up ??= Steer.Through(p, r, s.At)) is >= 0 and var up && t.From.Count < 8 && p.TryRead(r.Sp + up, p.PtrSize, out var by))
+                t.From.TryAdd(p.Is64 ? BitConverter.ToInt64(by) : BitConverter.ToUInt32(by), true);
+            s.Touches[r.Ip] = t; /* only now: others read it at once */
             return s.Pause && s.Hits > s.After;
         }
         public void SetCondition(Point s, string text) => s.If = string.IsNullOrWhiteSpace(text) ? null : Expr.Parse(text, p.Is64);
@@ -880,9 +902,11 @@ namespace PCEngine
             go.Reset();
             PausedAt = r; /* last: whoever sees it may answer at once */
             Changed?.Invoke();
+            var others = Hush(tid);
             while (!go.WaitOne(50) && !stop)
-            {
-            }
+                Beat();
+            foreach (var h in others)
+                N.ResumeThread(h);
             lock (work)
             {
                 PausedAt = null;

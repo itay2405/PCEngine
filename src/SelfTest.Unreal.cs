@@ -114,6 +114,17 @@ namespace PCEngine
                 var own = Belongings.Of(new Shapes(p, e), p);
                 string Said(long a) => own.At(a) is { } o ? $"{o.Name} {o.Field} {o.Way} {o.Score:0.0}" : "nobody's";
                 Check("what hangs from the player", own.Count > 3, own.Count + "");
+                {
+                    long worn = at + Off("Stamina"), rich = at + Off("Gold");
+                    int w0 = p.I32(worn), r0 = p.I32(rich);
+                    p.Write(worn, BitConverter.GetBytes(321400));
+                    p.Write(rich, BitConverter.GetBytes(777));
+                    var near = own.Like(321).FirstOrDefault();
+                    Check("a number the game counts in thousandths", near.own != null && near.hit.At == worn && near.own.Code is { How: Coder.Way.Times, Key: 1000 } c && (int)c.Decode(p.I32(worn)) == 321, $"{near.own?.Name} {near.own?.Code}");
+                    Check("and one kept as it is shown", own.Like(777).FirstOrDefault() is var plain && plain.own != null && plain.hit.At == rich && plain.own.Code == null, plain.own?.Name);
+                    p.Write(worn, BitConverter.GetBytes(w0));
+                    p.Write(rich, BitConverter.GetBytes(r0));
+                }
                 Check("a field of the player's", Said(at + Off("Health")) is var s1 && s1.EndsWith("Health @me.Health 6.5"), s1);
                 {
                     var sheet = e.Holds(at + Off("Sheet"), Fd("Sheet"));

@@ -143,6 +143,44 @@ namespace PCEngine
             double person = Cheats.Person(x.Class);
             return new($"{x.Class}.{f.Name}", x.Class, f.Name, x.Sure ? new Address { Module = $"@{x.Road}.{f.Name}" } : null, Owners.Worth(person < 0 ? -1 : Math.Max(3, person), f, f.Name), x.From);
         }
+        /// <summary>The player's own numbers the game may show as this one, the likeliest first: as they are, or counted in tenths, hundredths or thousandths when the name says it is something a player watches.</summary>
+        internal List<(Hit hit, Owned own)> Like(double said)
+        {
+            int ptr = p.PtrSize;
+            bool whole = said == Math.Floor(said);
+            bool Fits(double v) => whole ? Math.Abs(v - said) < 1 : Math.Abs(v - said) < 0.051;
+            var o = new System.Collections.Concurrent.ConcurrentBag<(Hit hit, Owned own)>();
+            System.Threading.Tasks.Parallel.ForEach(parts, x =>
+            {
+                try
+                {
+                    long size = x.To - x.From;
+                    if (size is <= 0 or > 1 << 20 || !p.TryRead(x.From, (int)size, out var all))
+                        return;
+                    var fields = x.Held?.Parts ?? s.Fields(x.Id).Where(f => !f.Static && f.Via == 0);
+                    foreach (var f in fields.Where(f => f.Kind is Kind.Int16 or Kind.Int32 or Kind.Int64 or Kind.Float or Kind.Double && f.Bit < 0))
+                    {
+                        int n = Values.Size(f.Kind, ptr);
+                        for (long off = f.Offset; off >= 0 && off + n <= size; off += x.Held?.Size ?? size)
+                        {
+                            var v = Values.Number(f.Kind, all.AsSpan((int)off, n));
+                            bool counted = f.Kind is Kind.Int32 or Kind.Int64 && said > 0 && Math.Abs(v) < int.MaxValue;
+                            int k = Fits(v) ? 1 : !counted ? 0 : Fits(v / 1000) ? 1000 : Fits(v / 100) ? 100 : Fits(v / 10) ? 10 : 0;
+                            if (k == 0 || At(x.From + off) is not { Field: not null, Score: >= 4.5 } own || k > 1 && (own.Score < 5.5 || !Cheats.Watched(own.Field)))
+                                continue;
+                            var hit = new Hit { At = x.From + off, Kind = k > 1 ? Kind.Int32 : f.Kind, Before = all.AsSpan((int)off, k > 1 ? 4 : n).ToArray() };
+                            o.Add((hit, k > 1 ? own with
+                            {
+                                Code = new Coder(Coder.Way.Times, k),
+                                Score = own.Score - 0.1
+                            } : own));
+                        }
+                    }
+                }
+                catch (Exception y) when (y is BadAddress or InvalidOperationException) { }
+            });
+            return o.GroupBy(x => x.hit.At).Select(g => g.First()).OrderByDescending(x => x.own.Score).ThenBy(x => x.hit.At).Take(100).ToList();
+        }
         /// <summary>The word that says which each entry is, for lists of a kind and its number.</summary>
         string[] Tags(Held h)
         {

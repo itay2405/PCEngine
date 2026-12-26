@@ -14,13 +14,39 @@ namespace PCEngine
     public sealed class Steer
     {
         /// <summary>An instruction that writes the number, and how far into what it writes the number lies.</summary>
-        public readonly record struct Line(long At, int Into);
+        public readonly record struct Line(long At, int Into)
+        {
+            /// <summary>For a small piece of code that gets the number's address handed to it and serves all kinds of numbers: who has to have called it for a change to count as others' number of this kind, and how far up the stack that stands.</summary>
+            public long[] From
+            {
+                get; init;
+            }
+            public int Up
+            {
+                get; init;
+            }
+            public bool Equals(Line o) => At == o.At && Into == o.Into && Up == o.Up && (From ?? Array.Empty<long>()).SequenceEqual(o.From ?? Array.Empty<long>());
+            public override int GetHashCode() => HashCode.Combine(At, Into);
+        }
+        const int Small = 0x60;
+        /// <summary>How far up the stack the first caller of some size stands, when the code at a write is such a small one; -1 when it is code for this number alone.</summary>
+        internal static int Through(Proc p, Registers r, long at)
+        {
+            var i = Code.Before(p, r.Ip, r, at);
+            if (i.Length == 0 || i.MemoryBase == Register.None || i.IsIPRelativeMemoryOperand || i.MemoryIndex != Register.None || i.MemoryDisplacement64 != 0 || Code.Address(i, r) != at || !Little((long)i.IP))
+                return -1;
+            foreach (var (f, _) in Code.Frames(p, r, 6).Skip(1))
+                if (!Little(f.Ip))
+                    return f.Sp - p.PtrSize - r.Sp is >= 0 and < 0x1000 and var up && p.TryRead(r.Sp + up, p.PtrSize, out var b) && (p.Is64 ? BitConverter.ToInt64(b) : BitConverter.ToUInt32(b)) == f.Ip ? (int)up : -1;
+            return -1;
+            bool Little(long ip) => Code.Function(p, ip) is var (s, e) && s != 0 && e - s < Small;
+        }
         // the numbers the added code reads: +0 whose number is the user's, +8 what counts of a loss and +16 of a gain, +24 and +32 the same for others,
         // +40 who else came by last, +48 and +64 how often each changed, +72 to +103 nothing, +104 the most a whole number holds
         const int Room = 0x100, Cave = 0x1000;
         sealed class Window
         {
-            public Flow.Block B; public int From, To; public readonly Dictionary<long, int> Ours = new(); /* the empty bytes near by that a jump of two bytes goes through, when there is no room for five */ public long Hop; public long At => (long)B.Lines[From].IP; public int Length => (int)((long)B.Lines[To].NextIP - At);
+            public Flow.Block B; public int From, To; public readonly Dictionary<long, Line> Ours = new(); /* the empty bytes near by that a jump of two bytes goes through, when there is no room for five */ public long Hop; public long At => (long)B.Lines[From].IP; public int Length => (int)((long)B.Lines[To].NextIP - At);
         }
         sealed class Buffer : CodeWriter
         {
@@ -52,7 +78,7 @@ namespace PCEngine
                 for (int i = w.From; i <= w.To; i++)
                 {
                     var line = w.B.Lines[i];
-                    var code = w.Ours.TryGetValue((long)line.IP, out int into) ? Around(w.B, i, into, put) : Move(line, put);
+                    var code = w.Ours.TryGetValue((long)line.IP, out var one) ? Around(w.B, i, one, put) : Move(line, put);
                     p.Write(put, code);
                     put += code.Length;
                     if (put > to + Cave - 0x300)
@@ -103,7 +129,7 @@ namespace PCEngine
                 var w = windows.FirstOrDefault(x => x.B == b && k >= x.From && k <= x.To);
                 if (w != null)
                 {
-                    w.Ours[l.At] = l.Into;
+                    w.Ours[l.At] = l;
                     continue;
                 }
                 // the jump takes five bytes. What it covers moves along; nothing may jump into the middle of it, which the edges of a block make sure of
@@ -132,7 +158,7 @@ namespace PCEngine
                 }
                 else
                     windows.Add(w);
-                w.Ours[l.At] = l.Into;
+                w.Ours[l.At] = l;
             }
             if (windows.Count == 0)
                 throw new ArgumentException("No code that writes it is given.");
@@ -176,8 +202,9 @@ namespace PCEngine
         }
 
         /// <summary>One writing instruction with what stands before and after it. What it notes lies on the stack, so several threads don't disturb each other.</summary>
-        byte[] Around(Flow.Block b, int n, int into, long at) => Asm.Marked(at, (c, to, mark) =>
+        byte[] Around(Flow.Block b, int n, Line one, long at) => Asm.Marked(at, (c, to, mark) =>
         {
+            int into = one.Into;
             var i = b.Lines[n];
             void I(string line) => c.Raw(Assembler.Line(line, 0, p.Is64));
             void Jump(byte cc, string name) => c.Rel(to(name), 0x0F, cc);
@@ -240,6 +267,18 @@ namespace PCEngine
             I($"mov {C}, 0x{cell:X}");
             I($"cmp {A}, [{C}]");
             Jump(Same, "mine");
+            if (one.From is { Length: > 0 })
+            { // somebody else's, or another kind of number altogether: only who called says that
+                foreach (var f in one.From)
+                {
+                    I($"mov {C}, 0x{f:X}");
+                    I($"cmp {C}, [{S}+0x{slot + 16 + one.Up:X}]");
+                    Jump(Same, "theirs");
+                }
+                c.Jmp(to("done"));
+                mark("theirs");
+                I($"mov {C}, 0x{cell:X}");
+            }
             I($"mov [{C}+0x28], {A}");
             I($"add {C}, 0x10");
             mark("mine");
@@ -301,7 +340,7 @@ namespace PCEngine
             I($"pop {C}");
             I($"pop {A}");
             I($"lea {S}, [{S}+0x10]");
-            foreach (var x in into == 0 ? Again(b, n, size) : new())
+            foreach (var x in one.Into == 0 ? Again(b, n, size) : new())
                 c.Raw(Move(x, at + c.Length));
         }).Bytes(at);
         static int Written(in Instruction i) => i.MemorySize.GetSize();
