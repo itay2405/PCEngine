@@ -721,7 +721,13 @@ namespace PCEngine
                 two.Children.Add(Row(Lab("Of each loss"), a, Lab("Of each gain"), c));
             }
             two.Children.Add(Gap(Text("Everyone else", "Section"), 10));
-            two.Children.Add(Grid_(Pick("Stays as it is", "Only you are different", null, !others && !everyone, "make.others", () => { others = everyone = false; Draw(); }), Pick("Loses 10\u00D7 as much", "Enemies fall after a hit or two", null, others, "make.others", () => { others = true; everyone = false; Draw(); }), Pick("The same as me", "Also when PCEngine can't tell who you are", null, everyone, "make.others", () => { everyone = true; others = false; Draw(); })));
+            if (S.Shapes?.Engine is { Interprets: true } e && e.Same(k.At) == null)
+            {
+                others = everyone = false;
+                two.Children.Add(Says("Everyone else stays as they are. This game writes all its numbers with the same code, so PCEngine can't tell which are theirs.", 8));
+            }
+            else
+                two.Children.Add(Grid_(Pick("Stays as it is", "Only you are different", null, !others && !everyone, "make.others", () => { others = everyone = false; Draw(); }), Pick("Loses 10\u00D7 as much", "Enemies fall after a hit or two", null, others, "make.others", () => { others = true; everyone = false; Draw(); }), Pick("The same as me", "Also when PCEngine can't tell who you are", null, everyone, "make.others", () => { everyone = true; others = false; Draw(); })));
             two.Children.Add(Gap(made == null ? Row(Prime("Next", "The last step: let it change once", On)) : Row(Prime("Change it", "The same code, with the new choice", On), Ghost("Leave it as it is", "Back to the cheat", () => { asking = false; (wish, others, everyone, loses, gains) = chosen; trouble = null; Draw(); })), 12));
             static TextBlock Lab(string t)
             {

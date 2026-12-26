@@ -390,6 +390,24 @@ namespace PCEngine
                 l.Add(d.At);
             return l.Select(Home).ToList();
         }
+        /// <summary>The same number of everyone else: what other tables keep under the same name, as the same kind of number.</summary>
+        public List<long> Same(long at)
+        {
+            var (o, k) = Owners.Before(this, p, at, null);
+            if (k == 0 || (k & (Whole | ListOnly)) != 0 || ById(k) is not { } d || M.Read(d.At) is not { } t || t.Nodes != o)
+                return null;
+            var mine = M.Entries(t).FirstOrDefault(e => at - o - e.At is >= 0 and var in_ && in_ < M.Shape.Node);
+            if (mine.Key.Kind != LuaKind.Text || M.Text(mine.Key.To) is not { } name)
+                return null;
+            Fresh(3); /* who came since */
+            var l = new List<long>();
+            foreach (var x in byTable.Values)
+                if (x.At != d.At && M.Read(x.At) is { } other)
+                    foreach (var e in M.Entries(other))
+                        if (e.Key.Kind == LuaKind.Text && e.Value.Kind == mine.Value.Kind && e.Value.Whole == mine.Value.Whole && (e.Key.To == mine.Key.To || M.Text(e.Key.To) == name))
+                            l.Add(other.Nodes + e.At + (at - o - mine.At));
+            return l;
+        }
         static bool Under(Def d, Def what)
         {
             for (int n = 0; d != null && n++ < 32; d = d.Base)

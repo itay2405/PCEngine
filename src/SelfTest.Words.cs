@@ -101,13 +101,9 @@ namespace PCEngine
                         me = Convert.ToInt64(ai.Do("objects", "class=" + cls).Split('\n').First(l => l.Contains("title=\"Knight")).Split(' ')[0], 16);
                         health = me.ToString("X") + ".health";
                     }
-                    double Life()
-                    {
-                        var t = ai.Do("console", "code=" + (me == 0 ? health : "it.health"), me == 0 ? "find=" : "it=" + me.ToString("X"));
-                        if (t.StartsWith("ERROR"))
-                            t = ai.Do("console", "code=" + health);
-                        return double.TryParse(t.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : double.NaN;
-                    }
+                    string Told(string code) => me == 0 ? ai.Do("console", "code=" + code) : ai.Do("console", "code=" + code, "it=" + me.ToString("X"));
+                    double Of(string what) => double.TryParse(Told(what).Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : double.NaN;
+                    double Life() => Of(me == 0 ? health : "it.health");
                     string Hit() => ai.Do("call", "function=" + f, "with=[" + two + "]", me == 0 ? "on=G.player" : "on=" + me.ToString("X"));
                     double a = Life();
                     var r = Hit();
@@ -142,6 +138,18 @@ namespace PCEngine
                     Is("a line it doesn't have", on, "has no line with that");
                     ai.Off();
                     Is("nothing is left", ai.Do("change_source", "class=" + cls, "restore=true"), "own version already");
+                    // everything loses a little with every frame: does "everyone else" mean others, or all numbers the interpreter writes?
+                    Told(me == 0 ? "local u = update; update = function() G.player.health = G.player.health - 0.01; G.boss.health = G.boss.health - 0.01; G.player.gold = G.player.gold - 1; u() end" : "var h = it\nEngine.get_main_loop().process_frame.connect(func(): h.health -= 0.01; h.target.health -= 0.01; h.gold -= 1)");
+                    var steer = ai.Do("cheats", "do=steer", "name=c", "at=" + health, "lose=0", "others_lose=10", "seconds=5");
+                    Is("others, where an interpreter writes", steer, "c is on");
+                    Thread.Sleep(700);
+                    var (h1, b1, g1) = (Life(), Of(me == 0 ? "G.boss.health" : "it.target.health"), Of(me == 0 ? "G.player.gold" : "it.gold"));
+                    Thread.Sleep(700);
+                    var (h2, b2, g2) = (Life(), Of(me == 0 ? "G.boss.health" : "it.target.health"), Of(me == 0 ? "G.player.gold" : "it.gold"));
+                    // both are read at slightly different frames, so the ratio is only about right
+                    double per = (b1 - b2) / (g1 - g2);
+                    Check($"{name}: mine stays, the other loses ten times, gold what it always lost", h1 == h2 && per is > 0.08 and < 0.12, $"mine {h1} {h2}, other {b1} {b2}, gold {g1} {g2}: {per:0.000} for each frame");
+                    ai.Off();
                 }
                 finally { try { q.Kill(); } catch (InvalidOperationException) { } }
             }
