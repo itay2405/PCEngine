@@ -60,6 +60,9 @@ namespace PCEngine
                     if (e == null)
                         continue;
                     Likely(p, e, "100", "Hero.health", (n, ok, more) => Is(n, ok, more));
+                    Likely(p, e, "321", "game.stats[hp]", (n, ok, more) => Is("in a dictionary: " + n, ok, more));
+                    Likely(p, e, "654", "game.team[0][hp]", (n, ok, more) => Is("in one in an array: " + n, ok, more));
+                    Likely(p, e, "777", "game.team[1][bag][2]", (n, ok, more) => Is("deeper still: " + n, ok, more));
                     var hero = e.Classes().First(c => c.Name == "Hero");
                     var k = e.Get(hero.Id);
                     Field F(string n) => k.Fields.FirstOrDefault(f => f.Name == n);
@@ -78,6 +81,39 @@ namespace PCEngine
                     Is("the object as it is shown", seen.StartsWith("health=100 gold=250 guarded=0 mood=0 title=\"Knight\" place.x=10 place.y=20 bag=") && seen.Contains(" target=Boss hits=0 speed=2.5"), seen);
                     var game = roots.First(r => r.name == "Game").at;
                     var gk = e.Get(e.ClassAt(e.Home(game)));
+                    {
+                        long all_ = e.Home(game);
+                        string In(string n)
+                        {
+                            var f = gk.Fields.First(x => x.Name == n);
+                            var h = e.Holds(all_ + f.Offset, f);
+                            return h == null ? "no list" : string.Join(" ", h.All(20).Select(x => x.name + "=" + (h.Part(x.at) is var y && y.Prop != 0 && y.Kind == Kind.Auto ? y.Type : sh.Said(x.at + y.Offset, y) ?? (y.Type == "bool" ? p.U8(x.at + 8) + "" : y.Kind == Kind.Pointer ? y.Type : Values.Show(y.Kind, p.Read(x.at + y.Offset, 8))))));
+                        }
+                        Is("what a dictionary holds", In("stats") == "hp=321 max_hp=400 coins=1234 speed=1.5 alive=1 name=\"Ann\" home=(3, 4) 7=70", In("stats"));
+                        long At_(params string[] w)
+                        {
+                            var f = gk.Fields.First(x => x.Name == w[0]);
+                            long to = all_ + f.Offset;
+                            foreach (var n in w.Skip(1))
+                            {
+                                var h = e.Holds(to, f);
+                                to = h.At(h.Find(n));
+                                f = h.Part(to);
+                                to += f.Offset;
+                            }
+                            return to;
+                        }
+                        long[] Near_(long a) => e.Same(a)?.OrderBy(x => x).ToArray();
+                        Is("the same number of others", Near_(at + F("health").Offset) is [var bh] && bh == boss + F("health").Offset && Near_(At_("team", "0", "hp")) is [var ch] && ch == At_("team", "1", "hp") && Near_(At_("stats", "hp")) is [] && Near_(p.Main.Base) == null, $"{Near_(at + F("health").Offset)?.Length} {Near_(At_("team", "0", "hp"))?.Length} {Near_(At_("stats", "hp"))?.Length}");
+                        Is("arrays", (In("team"), In("waves"), In("nothing")) == ("0=Dictionary 1=Dictionary", "0=11 1=22 2=33", "") && (three || In("marks") == "0=4 1=5 2=6"), In("team") + " | " + In("waves") + " | " + In("nothing") + (three ? "" : " | " + In("marks")));
+                        e.Talk("it.waves.append(44)\nit.waves.append(55)\nit.stats[\"new\"] = 9\nit.stats.erase(\"max_hp\")", all_);
+                        Is("after they grew", In("waves") == "0=11 1=22 2=33 3=44 4=55" && In("stats").StartsWith("hp=321 coins=") && In("stats").EndsWith("7=70 new=9"), In("waves") + " | " + In("stats"));
+                        e.Talk("it.stats[\"max_hp\"] = 400", all_);
+                        var st = gk.Fields.First(x => x.Name == "stats");
+                        var inside = sh.Read(all_, sh.SizeOf(all_)).First(x => x.Name == "stats");
+                        var rows = sh.Read(inside.Target, sh.SizeOf(inside.Target));
+                        Is("opened like an object", inside.Value == "9 by name" && string.Join(" ", rows.Select(x => x.Name + "=" + x.Value)).StartsWith("[hp]=321 [coins]=1234 [speed]=1.5 [alive]=1 [name]=\"Ann\" [home]=(3, 4)") && p.I64(inside.Target + rows[1].Offset) == 1234, inside.Value + ": " + string.Join(" ", rows.Select(x => x.Name + "=" + x.Value)));
+                    }
                     Is("from the shared object to the hero", p.I64(e.Home(game) + gk.Fields.First(f => f.Name == "score").Offset) == 7 && e.Home(p.ReadPtr(e.Home(game) + gk.Fields.First(f => f.Name == "player").Offset)) == at);
                     p.Write(at + F("gold").Offset, 999L);
                     Is("what is written is what the game sees", Wait(() => last.Split(' ')[1] == "999"), last);

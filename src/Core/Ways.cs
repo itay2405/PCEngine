@@ -27,11 +27,18 @@ namespace PCEngine
             string Static(Field f) => f == null || Odd(f.Owner) ? null : e.Classes().Where(c => c.Name == f.Owner || c.Name.EndsWith("." + f.Owner)).FirstOrDefault(c => e.Get(c.Id)?.Fields?.Any(x => x.Static && x.At == f.At && x.Name == f.Name) == true) is { } its ? $"{its.Name}.{f.Name}" : null;
             if (Static(e.StaticAt(at)) is { } own)
                 return Named(own);
-            var (o, k) = Owners.Before(e, p, at, null);
+            var deepIn = (e as GodotView)?.Inside(at);
+            var (o, k) = deepIn != null ? (deepIn.O, deepIn.K) : Owners.Before(e, p, at, null);
             if (k == 0)
                 return null;
             End first;
-            if (s.Box(o) is { } b)
+            if (deepIn != null)
+            {
+                if (deepIn.Tail == null)
+                    return null;
+                first = new(at, deepIn.Tail, false);
+            }
+            else if (s.Box(o) is { } b)
             {
                 if (at < b.First || at >= b.First + b.Count * b.Size)
                     return null;
@@ -62,6 +69,12 @@ namespace PCEngine
                             return Named(root + end.Tail);
                         if (Entry(e, where, st, end) is { } nth)
                             return Named(root + nth);
+                        continue;
+                    }
+                    if (!end.Open && (e as GodotView)?.Inside(where) is { Tail: { } way } q)
+                    {
+                        if (seen.Add(q.O))
+                            next[q.O] = new(where, way + end.Tail, false);
                         continue;
                     }
                     var (h, hk) = Owners.Before(e, p, where, null);

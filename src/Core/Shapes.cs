@@ -110,6 +110,10 @@ namespace PCEngine
         bool Searches => false; /* the name of the smallest script around a line */ string Within(long id, int line) => null; /* makes a function written in the game's language answer one thing, or nothing */ string Always(GameMethod m, string value, bool undo = false) => Early.Always(this, m, value, undo);
         string Source(long id) => null; /* why there is none; after a change, what else it did */ string SourceWhy => null; string Rewrite(long id, string text) => "This game's scripts can't be changed."; string Original(long id) => null; /* a script by a name that is no class: a function whose text is told apart from its class */ ClassInfo Script(string name) => null; /* runs lines in the game's own language; null name: it has none */ string Tongue => null; string Talk(string code, long it) => throw new NotSupportedException(); /* the address of the object an answer speaks of */ long Meant(string answer) => 0;
         /* what a list holds: f is the field at that address, or null when an object starts there; and the names in a list of names */
+        /* its scripts are run by an interpreter, so the code that writes one number writes all of them */
+        bool Interprets => false;
+        /* where other objects keep the number that stands at this place in this one; null when that isn't known */
+        List<long> Same(long at) => null;
         Held Holds(long at, Field f) => null; /* a value only the engine can read, as text: f.Prop says what it is */ string Said(long at, Field f) => null; /* what to write where so that such a text says something else; null when it is no text */ (long at, byte[] now)[] Spell(long at, Field f, string text) => null; Dictionary<long, string> Listed(long id) => null; /* a field without a name, by what it holds and where */ Field Unnamed(string name) => null; string OwnerOf(long function) => null; long Virtual(long id, int number) => 0;
     }
 
@@ -260,6 +264,8 @@ namespace PCEngine
             var bits = new Dictionary<int, List<Field>>();
             if (Box(at) is { } h)
             {
+                if (h.Each != null)
+                    return Spread(at, h);
                 if (h.First - at is > 0 and < 0x40 and var head)
                     known[(int)head - ptr] = new Field { Name = "Length", Type = "System.Int32", Kind = Kind.Int32, Owner = "The array" };
                 for (long k = 0; k < h.Count && h.First - at + k * h.Size < n; k++)
@@ -308,6 +314,23 @@ namespace PCEngine
                 var g = Guess(b, i, Math.Min(n, next) - i, ptr);
                 o.Add(g);
                 i += g.Size;
+            }
+            return o;
+        }
+
+        /// <summary>A list whose entries may each be something else, and lie anywhere: each by itself, however far it is.</summary>
+        List<Slot> Spread(long at, Held h)
+        {
+            var o = new List<Slot>();
+            for (long i = 0; i < Math.Min(h.Count, 1000); i++)
+            {
+                if (h.Name(i) is not { } name || h.Part(h.At(i)) is not { } f || h.At(i) + f.Offset is var spot && spot - at is < int.MinValue or > int.MaxValue || !p.TryRead(spot, 16, out var b))
+                    continue;
+                if (Known(spot, b, 0, 16, Held.As(f, "[" + name + "]", 0)) is not { } s)
+                    continue;
+                s.Offset = (int)(spot - at);
+                s.Why = f.Type;
+                o.Add(s);
             }
             return o;
         }

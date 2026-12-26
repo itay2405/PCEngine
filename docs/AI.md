@@ -30,6 +30,22 @@ The session stays between calls.
 - `--data DIR` uses another folder for saved lists, and a line of its own: for tests.
 - `PCEngine.exe --unseen` runs the real window off screen, so `window` can look at it as text; `window do=check` lists text that is cut off or overlaps.
 
+## How a place is written
+
+Wherever a tool takes `at`:
+
+| | |
+|---|---|
+| `1F00A0`, `game.exe+4A10`, `[game.exe+4A10]+8` | addresses, hex |
+| `Health` | a kept value, a label or a function by its name |
+| `Player.instance.health`, `1F00A0.health` | fields, from a static one or from an object |
+| `Player.health` | on the first object of that class |
+| `me.Stats.Health` | your body in the game (Unreal, C++) |
+| `/root/Main/Player.health` | Godot: a place in the scene |
+| `...bag[3].count`, `...stats[hp]` | what lists and dictionaries hold |
+
+Ways that last, which PCEngine shows with an `@` in front, can be used as they are.
+
 ## Cheats
 
 `cheats` lists what the game's own names suggest, each as one line of Lua; `find=` shows more than the best. In C++ games without field names it lists guesses by what the numbers do (`int_EC` is the whole number at +EC): try them, most of the lower ones are wrong. `cheats do=steer name=Health at=<address> type=float lose=0 others_lose=10` makes one from any number, with nothing known about the game: it waits until the game changes the number (`seconds=`), so let it change meanwhile. `cheats do=make name=... line=...` keeps one and switches it on; off or detach puts everything back.

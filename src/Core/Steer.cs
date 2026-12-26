@@ -43,7 +43,8 @@ namespace PCEngine
         }
         // the numbers the added code reads: +0 whose number is the user's, +8 what counts of a loss and +16 of a gain, +24 and +32 the same for others,
         // +40 who else came by last, +48 and +64 how often each changed, +72 to +103 nothing, +104 the most a whole number holds
-        const int Room = 0x100, Cave = 0x1000;
+        // then who else came by lately, and the places that count as others', when only some do
+        const int Ring = 0x100, Rings = 64, Listed = 0x300, Places_ = 1024, Spill = 128, Room = Listed + (Places_ + Spill) * 8, Cave = 0x1000;
         sealed class Window
         {
             public Flow.Block B; public int From, To; public readonly Dictionary<long, Line> Ours = new(); /* the empty bytes near by that a jump of two bytes goes through, when there is no room for five */ public long Hop; public long At => (long)B.Lines[From].IP; public int Length => (int)((long)B.Lines[To].NextIP - At);
@@ -53,13 +54,16 @@ namespace PCEngine
             public readonly List<byte> L = new(); public override void WriteByte(byte v) => L.Add(v);
         }
 
+        /* only places that were named count as others' */
+        readonly bool listed;
         readonly Proc p; readonly Kind kind; readonly long cell; readonly List<(long at, byte[] was, byte[] now)> sites = new(); bool on;
         string A => p.Is64 ? "rax" : "eax"; string C => p.Is64 ? "rcx" : "ecx"; string S => p.Is64 ? "rsp" : "esp"; int W => p.PtrSize;
         public static bool Can(Kind k, bool x64) => k is Kind.Float or Kind.Double or Kind.Int32 or Kind.Int16 or Kind.Byte || k == Kind.Int64 && x64;
 
-        public Steer(Proc p, IEnumerable<Line> lines, Kind kind, Func<long, Analysis> known = null)
+        public Steer(Proc p, IEnumerable<Line> lines, Kind kind, Func<long, Analysis> known = null, bool listed = false)
         {
             this.p = p;
+            this.listed = listed;
             this.kind = kind;
             var windows = Plan(p, lines, kind, known);
             cell = p.Alloc(Room, 0, true);
@@ -279,7 +283,32 @@ namespace PCEngine
                 mark("theirs");
                 I($"mov {C}, 0x{cell:X}");
             }
+            if (listed)
+            {
+                I($"mov {C}, {A}");
+                I($"shr {C}, 3");
+                I($"and {C}, 0x{Places_ - 1:X}");
+                I($"shl {C}, {(p.Is64 ? 3 : 2)}");
+                I($"mov {A}, 0x{cell + Listed:X}");
+                I($"add {C}, {A}");
+                I($"mov {A}, [{S}+0x{slot:X}]");
+                mark("look");
+                I($"cmp {(p.Is64 ? "qword" : "dword")} ptr [{C}], 0");
+                Jump(Same, "done");
+                I($"cmp {A}, [{C}]");
+                Jump(Same, "listed");
+                I($"add {C}, {W}");
+                c.Jmp(to("look"));
+                mark("listed");
+                I($"mov {C}, 0x{cell:X}");
+            }
             I($"mov [{C}+0x28], {A}");
+            I($"mov eax, dword ptr [{C}+0x40]");
+            I($"and eax, 0x{Rings - 1:X}");
+            I($"lea {C}, [{C}+{A}*{W}+0x{Ring:X}]");
+            I($"mov {A}, [{S}+0x{slot:X}]");
+            I($"mov [{C}], {A}");
+            I($"mov {C}, 0x{cell:X}");
             I($"add {C}, 0x10");
             mark("mine");
             I($"ucomisd xmm1, qword ptr [{C}+0x50]");
@@ -429,6 +458,29 @@ namespace PCEngine
         public void Mine(long at) => p.Write(cell, p.Is64 ? BitConverter.GetBytes(at) : BitConverter.GetBytes((int)at));
         /// <summary>How often the user's number and those of others were about to change since this was put in, and where the last other one lies.</summary>
         public (int mine, int others, long last) Seen => (p.I32(cell + 48), p.I32(cell + 64), p.ReadPtr(cell + 40));
+        /// <summary>The last places others' numbers were written to.</summary>
+        public List<long> Lately
+        {
+            get
+            {
+                var b = p.Read(cell + Ring, Rings * W);
+                return Enumerable.Range(0, Rings).Select(i => p.Is64 ? BitConverter.ToInt64(b, i * W) : BitConverter.ToUInt32(b, i * W)).Where(x => x != 0).Distinct().ToList();
+            }
+        }
+        /// <summary>Whose numbers count as others', when only some do. Each stands where its address says, or right after, so that the game finds it at once.</summary>
+        public void Others(IEnumerable<long> places)
+        {
+            var t = new long[Places_ + Spill];
+            foreach (var a in places.Distinct().Take(Places_ / 2))
+            {
+                int i = (int)(a >> 3 & Places_ - 1);
+                while (i < t.Length - 1 && t[i] != 0)
+                    i++;
+                if (i < t.Length - 1)
+                    t[i] = a;
+            }
+            p.Write(cell + Listed, t.SelectMany(x => p.Is64 ? BitConverter.GetBytes(x) : BitConverter.GetBytes((int)x)).ToArray());
+        }
         public int Places => sites.Count; public bool Meets(long at, int length) => sites.Any(e => at < e.at + e.now.Length && e.at < at + length);
         public void Set(bool now)
         {

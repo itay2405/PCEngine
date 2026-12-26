@@ -486,8 +486,17 @@ namespace PCEngine
             var b = parts == null ? default : Ways.Begin(s, p, parts);
             long to = b.at;
             var f = b.f;
-            for (int i = b.used; to != 0 && i < parts.Length && parts[i][0] != '['; i++)
+            for (int i = b.used; to != 0 && i < parts.Length; i++)
             {
+                if (parts[i][0] == '[')
+                {
+                    if (f == null || e.Holds(to, f) is not { Each: not null } h || h.Find(parts[i][1..^1]) is not (>= 0 and var n_))
+                        break;
+                    to = h.At(n_);
+                    f = h.Part(to);
+                    to += f.Offset;
+                    continue;
+                }
                 if (f != null)
                     to = p.ReadPtr(to);
                 to = e.Home(to);

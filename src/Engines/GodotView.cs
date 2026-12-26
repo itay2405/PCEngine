@@ -266,7 +266,7 @@ return JSON.stringify(out)";
                     yield return m;
         }
         string TypeName(int type, string cls) => cls is { Length: > 0 } ? cls : type >= 0 && type < Types.Length ? Types[type] : "Variant";
-        Kind KindOf(int type) => type switch { 1 => Kind.Byte, 2 => Kind.Int64, 3 => Kind.Double, 0 => Kind.Auto, _ => type < Types.Length && Parts.ContainsKey(Types[type]) ? Kind.Auto : Kind.Pointer };
+        Kind KindOf(int type) => type switch { 1 => Kind.Byte, 2 => Kind.Int64, 3 => Kind.Double, 0 => Kind.Auto, _ => PropOf(type) != 0 ? Kind.Auto : type < Types.Length && Parts.ContainsKey(Types[type]) ? Kind.Auto : Kind.Pointer };
         static int N(JsonElement e) => e.ValueKind == JsonValueKind.Number ? (int)e.GetDouble() : 0; GameMethod MethodOf(Def d, string name, int flags, JsonElement args, int back, string backCls, int usage) => new() { Id = (long)d.Index << 32 | (uint)(d.Methods.Count + 1), Owner = d.Name, Name = name, Static = !three && (flags & 32) != 0, Written = d.Script, Returns = back == 0 && !three && (usage & 131072) == 0 ? "void" : TypeName(back, backCls), Gives = KindOf(back), Takes = args.EnumerateArray().Select((a, i) => (a[0].GetString() is { Length: > 0 } an ? an : "a" + (i + 1), TypeName(N(a[1]), a[2].GetString()), KindOf(N(a[1])))).ToList() };
 
         // ---- objects ----
@@ -516,7 +516,7 @@ return JSON.stringify(out)";
                     long Now(int at) => now == null || BitConverter.ToInt32(now, i * 24) != Obj /* an empty variable leaves rubbish behind */ ? 0 : BitConverter.ToInt64(now, i * 24 + at);
                     int late = !obj || three && (Now(8) != 0 || Now(16) == 0 && !(byName.TryGetValue(name, out var od) && Is(od, byName.GetValueOrDefault("Reference")))) ? 8 : 16; // an object's number comes before its address; in 3 a record does, unless it is counted
                     c.Skip.Add((i * 24, late)); // which kind it is, before the value; an object's number comes before its address
-                    c.Fields.Add(new Field { Name = v.name, Type = name, Kind = KindOf(type), Offset = i * 24 + late, Owner = of.Name, Target = obj && byName.ContainsKey(name) ? name : null, Names = v.list ? ListOf(name) : 0 });
+                    c.Fields.Add(new Field { Name = v.name, Type = name, Kind = KindOf(type), Offset = i * 24 + late, Prop = PropOf(type), Length = PropOf(type) != 0 ? 16 : 0, Owner = of.Name, Target = obj && byName.ContainsKey(name) ? name : null, Names = v.list ? ListOf(name) : 0 });
                     int full = obj ? 8 : Parts.TryGetValue(name, out var ps) ? ps.parts.Length * 4 : type == 1 ? 1 : 8;
                     int end = late + full;
                     if (end < 24)
@@ -557,7 +557,7 @@ return JSON.stringify(out)";
                         bool obj = said[k].type == Obj;
                         var name = TypeName(said[k].type, v.cls);
                         int off = k * 24 + (obj ? 16 : 8);
-                        o.Add(new Field { Name = v.name, Type = name, Kind = KindOf(said[k].type), Offset = off, Static = true, At = q + off, Owner = d.Name, Target = obj && byName.ContainsKey(name) ? name : null });
+                        o.Add(new Field { Name = v.name, Type = name, Kind = KindOf(said[k].type), Prop = PropOf(said[k].type), Length = PropOf(said[k].type) != 0 ? 16 : 0, Offset = off, Static = true, At = q + off, Owner = d.Name, Target = obj && byName.ContainsKey(name) ? name : null });
                     }
                     break;
                 }

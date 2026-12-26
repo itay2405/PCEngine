@@ -2,6 +2,8 @@
 
 ## Next
 
+- **Godot: numbers in dictionaries and arrays** (`stats["hp"]`, `team[0].hp`) have names, are found first when you type them, and are found again after a restart (`@/root/Game.stats[hp]`). Godot 3.5 to 4.8.
+- "Everyone else loses 10×" could change every number of a game whose scripts are run by an interpreter, because they are all written by the same code. In Godot it now means the same number of others, like the `hp` of every enemy; in Lua and JavaScript PCEngine says that it can't tell. Elsewhere it is watched: when the code turns out to change other numbers too, everyone else is left alone, and *Make a cheat* says so.
 - Games that hide their threads from debuggers, as some copy protections do, crashed at *Watch it change* (Palworld). Watching, stopping, stepping, traces and *Find by doing* work there now.
 - *Make a cheat* looks for a number the game counts in thousandths among everything that is yours, also when it stands in millions of places: typing 500 once in Palworld finds the health. Its rows say what a number is, "HP", before where it is, and places the game has used for something else meanwhile aren't offered.
 - A cheat can sit in a small function that serves every number of a game: it looks at who called it, so health doesn't bring stamina along.

@@ -33,7 +33,7 @@ namespace PCEngine
             Walk();
         }
         public static LuaView For(Proc p) => LuaMemory.Likely(p) && LuaMemory.For(p) is { } m ? new LuaView(m) : null;
-        public string Title => M.Shape.Name; public string Tongue => "Lua"; public bool Foreign(string module) => module == Lib;
+        public string Title => M.Shape.Name; public string Tongue => "Lua"; public bool Interprets => true; public bool Foreign(string module) => module == Lib;
 
         string Nice(string source)
         {

@@ -64,7 +64,7 @@ The first search reads all writable memory in blocks on every core. A result is 
 |---|---|
 | **Unity** | The runtime (`GameAssembly.dll` or Mono) exports functions that list classes and fields; they are called in the game. Objects are told by the pointer to their class. |
 | **Unreal** | The tables of names and objects are found by their shape, then everything is read from outside. Blueprints are bytecode that reads back as text (`UnrealSource.cs`) and is changed in place (`UnrealEdit.cs`). |
-| **Godot** | The engine's extension interface is found in the exe; a small script in the game answers questions. Script variables lie in blocks of 24 bytes each. |
+| **Godot** | The engine's extension interface is found in the exe; a small script in the game answers questions. Script variables lie in blocks of 24 bytes each; what arrays and dictionaries hold is read from memory too (`GodotLists.cs`), because games keep whole characters in them. |
 | **.NET** | A small helper (`tools/NetRead`, built on ClrMD) reads the runtime's own records. .NET moves objects, so only static fields count as a fixed start. |
 | **RE Engine, REDengine, Larian** | Their type databases, compiled scripts and stories are read from memory and written back as script. |
 | **Lua, JavaScript** | Lua is asked through its hook; JavaScript through the browser's own debugger, on this computer only. |
@@ -80,7 +80,7 @@ The first search reads all writable memory in blocks on every core. A result is 
 
 ## Changing the game
 
-- **`Steer`** decides how much of each change to a number stays. The breakpoint in step 3 tells which instructions write it. At each, the code jumps to a few added instructions: note the old value, let the game write, compare the address with yours, put back a part of the difference. A register that holds the new number is corrected too, because games often ask that one whether somebody died.
+- **`Steer`** decides how much of each change to a number stays. The breakpoint in step 3 tells which instructions write it. At each, the code jumps to a few added instructions: note the old value, let the game write, compare the address with yours, put back a part of the difference. A register that holds the new number is corrected too, because games often ask that one whether somebody died. Where an interpreter writes every number with the same code (`IEngine.Interprets`), only the same number of others (`Same`) counts as theirs.
 - **`Hits`, `Answers`, `always`** change what a function is given, answers, or does.
 - **`Lasting`, `Journal`:** every change to code is written to disk with the old bytes *before* it is made. If PCEngine is killed, the next one to open that game puts everything back.
 - **`Debugger`** uses the processor's four watchpoints and one-byte breakpoints. A thread can hide from debuggers; Windows then gives its breakpoints to the game, which crashes. For those, `Relay` puts a handler into the game before the debugger enters: it notes the breakpoint in a table and waits for the answer, or goes on by itself when PCEngine is gone.

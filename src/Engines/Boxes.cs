@@ -10,6 +10,8 @@ namespace PCEngine
     public sealed class Held
     {
         public long First, Count; public int Size; /* what one of them is made of; a plain one has a single part without a name */ public List<Field> Parts = new(); /* what a place is called: null when they are only numbered, and null for a place nothing is in */ public Func<long, string> Key;
+        /* where each entry is, when they don't lie side by side; and what the one at a place is, when every entry may be something else */
+        public long[] Spots; public Func<long, Field> Each; public long At(long i) => Spots == null ? First + i * Size : Spots[i]; public Field Part(long at) => Each?.Invoke(at) ?? Parts[0];
         /* the part that says which an entry is, in a list of a kind and its number */
         public Field Tag => Parts.Where(f => f.Names != 0).OrderByDescending(f => Cheats.Tagging(f.Name)).FirstOrDefault();
         public bool Plain => Parts.Count == 1 && Parts[0].Name == ""; public string Name(long i) => Key == null ? i.ToString() : Key(i);
@@ -29,7 +31,7 @@ namespace PCEngine
                 if (Name(i) is { } s)
                 {
                     n++;
-                    yield return (s, First + i * Size);
+                    yield return (s, At(i));
                 }
         }
 

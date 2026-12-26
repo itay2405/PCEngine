@@ -89,7 +89,7 @@ namespace PCEngine
             link.Dispose();
         }
         static bool Usual(Exception e) => e is TimeoutException or NotSupportedException or BadAddress or FormatException;
-        public string Title => link.Title; public string Tongue => "JavaScript"; public bool Foreign(string module) => module != "game";
+        public string Title => link.Title; public string Tongue => "JavaScript"; public bool Interprets => true; public bool Foreign(string module) => module != "game";
 
         // ---- talking to the page ----
 

@@ -116,7 +116,7 @@ namespace PCEngine
         /// <summary>A place the way an AI writes it: an address, a name, game.exe+10, [a+10]+8, a saved value, me (your body, in Unreal and C++ games), or fields: Class.staticField.field, 1F00A0.field, Class.field on the first live object.</summary>
         (long at, Field field) Place(string s)
         {
-            s = s.Trim();
+            s = s.Trim().TrimStart('@'); /* as ways that last are written */
             _ = G;
             if (Regex.IsMatch(s, "^0x[0-9A-Fa-f]+$"))
                 return (Convert.ToInt64(s, 16), null);
@@ -138,7 +138,7 @@ namespace PCEngine
             }
             if (S.Shapes?.Engine is { } en && en.Classes().FirstOrDefault(x => x.Name == s) is { } whole)
                 return (en.Instances(whole.Id, 1).FirstOrDefault() is var one and not 0 ? one : throw new InvalidOperationException($"No {whole.Name} exists right now."), null);
-            if (S.Shapes?.Engine is not { } e || parts.Length < 2)
+            if (S.Shapes?.Engine is not { } e || parts.Length < 2 && s[0] != '/')
                 throw new ArgumentException($"\"{s}\" leads nowhere: {why ?? "it is 0"}");
             long obj = 0;
             Field f = null;
@@ -147,6 +147,8 @@ namespace PCEngine
                 for (int k = parts.Length - 1; k > 0 && obj == 0; k--)
                     if ((obj = red.EntryAt(string.Join(".", parts.Take(k)))) != 0)
                         i = k;
+            if (parts[0][0] == '/' && e is GodotView scene && (obj = scene.Node(parts[0])) == 0)
+                throw new InvalidOperationException($"Nothing stands at {parts[0]} in the scene right now.");
             if (obj != 0)
             {
             }
@@ -198,12 +200,12 @@ namespace PCEngine
                         n = Entry(h, key);
                     if (n < 0)
                         throw new ArgumentException($"There is no [{key}] {(f == null ? "" : "in " + f.Name + " ")}right now. " + (h.Count == 0 ? "It is empty." : h.Key == null ? $"It goes from 0 to {h.Count - 1}." : "It has " + string.Join(", ", h.All(40).Select(x => x.name)) + "."));
-                    at = h.First + n * h.Size;
+                    at = h.At(n);
                     i++;
                     start = false;
                     if (h.Plain)
                     {
-                        f = Held.As(h.Parts[0], name);
+                        f = Held.As(h.Part(at), name);
                         at += f.Offset;
                     }
                     else
@@ -359,7 +361,7 @@ namespace PCEngine
                 v = v == Hex(x.Target) ? v : $"{v} @{Hex(x.Target)}";
             return $"+{x.Offset:X} {x.Name ?? "?"} = {v}" + (x.Type != null && x.Look is not (Look.Object or Look.Text) ? $"  ({x.Type})" : x.Name == null ? $"  ({Word(x.Kind)})" : "");
         }
-        string Show(long at, Field f) => S.Shapes.Said(at, f) ?? S.Shapes.Show(f, G.Read(at, f.Kind == Kind.Auto ? 4 : Values.Size(f.Kind, G.PtrSize)));
+        string Show(long at, Field f) => f.Prop != 0 && f.Kind == Kind.Auto && S.Shapes.Engine?.Holds(at, f) is { } h ? h.Key == null ? $"{h.Count:N0} in a row" : $"{h.All(100000).Count():N0} by name" : S.Shapes.Said(at, f) ?? S.Shapes.Show(f, G.Read(at, f.Kind == Kind.Auto ? 4 : Values.Size(f.Kind, G.PtrSize)));
 
         // ---- games ----
 
@@ -691,12 +693,12 @@ namespace PCEngine
             if (h == null || of == null && h.First >= at && h.First - at < 0x40)
                 return "";
             var l = h.All(100000).ToList();
-            var o = l.Where(x => Has(x.name, find) || find == null).Take(max).Select(x => $"[{x.name}] " + (h.Plain ? Show(x.at + h.Parts[0].Offset, h.Parts[0]) : string.Join(", ", h.Parts.Where(f => f.Kind != Kind.Auto).Select(f => f.Name + " " + Show(x.at + f.Offset, f)))) + $"  @{Hex(Own(x.at))}").ToList();
+            var o = l.Where(x => Has(x.name, find) || find == null).Take(max).Select(x => $"[{x.name}] " + (h.Plain ? Show(x.at + h.Part(x.at).Offset, h.Part(x.at)) : string.Join(", ", h.Parts.Where(f => f.Kind != Kind.Auto).Select(f => f.Name + " " + Show(x.at + f.Offset, f)))) + $"  @{Hex(Own(x.at))}").ToList();
             long Own(long at)
             { /* a list of objects: the object itself, which can be asked for next, not the place in the list */
                 try
                 {
-                    return h.Plain && h.Parts[0].Kind == Kind.Pointer && e.Plain(G.ReadPtr(at + h.Parts[0].Offset)) is > 0x10000 and var to ? to : at;
+                    return h.Plain && h.Part(at) is { Kind: Kind.Pointer } f && e.Plain(G.ReadPtr(at + f.Offset)) is > 0x10000 and var to ? to : at;
                 }
                 catch (BadAddress) { return at; }
             }

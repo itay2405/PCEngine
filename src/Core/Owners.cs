@@ -56,6 +56,11 @@ namespace PCEngine
             if (e is JsView)
                 return null;
             int ptr = p.PtrSize;
+            if (e is GodotView g && g.Inside(at) is { } q)
+            {
+                var whose = e.Get(q.K).Name;
+                return new($"{Cheats.Last(whose)}{q.Tail ?? "." + q.Name}", whose, q.Name, null, Worth(Math.Max(Math.Max(-1, Cheats.Person(whose)), Cheats.Person(q.Var)), q.F, q.Name), q.O);
+            }
             var (o, k) = near ?? Before(e, p, at, null);
             if (k == 0)
                 return null;

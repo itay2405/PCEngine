@@ -13,7 +13,7 @@ namespace PCEngine
         /// <summary>A number whose changes are being decided right now, for the panel that shows how often that happened.</summary>
         public sealed class Steered
         {
-            public string Place; public Steer At; /* changes that came some other way, and were put right afterwards */ public int Missed;
+            public string Place; public Steer At; /* changes that came some other way, and were put right afterwards */ public int Missed; /* what the user should know about everyone else */ public string Note;
         }
         public readonly List<Steered> Steering = new();
     }
@@ -250,9 +250,45 @@ namespace PCEngine
             if (kind == Kind.Auto)
                 throw new InvalidOperationException($"{place} isn't there right now. Try again while you play.");
             List<Steer.Line> Lines() => spelled.Select(s => Spelled(s.Sign, s.File, s.Into) with { Up = s.Up, From = s.From?.Select(x => Spelled(x.Sign, x.File).At).ToArray() }).ToList();
+            var e = S.Shapes?.Engine;
+            // an interpreter writes every number of the game with the same code: there only the same number of others may count as theirs
+            bool split = !all && (share.OthersLose != 1 || share.OthersGain != 1), only = e?.Interprets == true && (split || all), judged = !split || only;
+            var theirs = (lose: share.OthersLose, gain: share.OthersGain);
+            if (only && spelled.Count > 0 && e.Same(first) == null)
+                throw new InvalidOperationException($"All numbers of this game are written by the same code, and PCEngine can't tell which of them are others' {place}. Choose that everyone else stays as they are.");
             Steer s = null;
-            List<Steer.Line> put = null;
             Session.Steered shown = null;
+            System.Threading.Tasks.Task looking = null;
+            /* who else came by: when it was another kind of number, this code serves everything, and what others lose must not be more of that */
+            void Judge(Steer at, long mine)
+            {
+                if (only)
+                {
+                    if (e.Same(mine) is { } l)
+                        at.Others(l);
+                    return;
+                }
+                string Called(long a) => Owners.Of(S.Shapes, p, a)?.Field is { } f ? Cheats.Nice(f) : null;
+                if (judged || Called(mine) is not { } name)
+                {
+                    if (!judged)
+                        at.Take(share.Lose, share.Gain, theirs.lose, theirs.gain);
+                    judged = true;
+                    return;
+                }
+                var seen = at.Lately.Select(Called).Where(x => x != null).Distinct().ToList();
+                if (seen.FirstOrDefault(x => x != name) is { } other)
+                {
+                    judged = true;
+                    theirs = (1, 1);
+                    at.Take(share.Lose, share.Gain, 1, 1);
+                    if (shown is { } to)
+                        to.Note = $"The same code also changes other numbers, like {other}, so everyone else stays as they are.";
+                }
+                else if (at.Lately.Count > 0)
+                    at.Take(share.Lose, share.Gain, theirs.lose, theirs.gain); /* and it goes on being looked at */
+            }
+            List<Steer.Line> put = null;
             void Put()
             {
                 if (spelled.Count == 0)
@@ -274,11 +310,13 @@ namespace PCEngine
                 if (shown != null)
                     On(() => S.Steering.Remove(shown));
                 s = null;
-                var made = new Steer(p, now, kind, at => On(() => S.Study(at)));
+                var made = new Steer(p, now, kind, at => On(() => S.Study(at)), only);
                 if (On(() => S.Changes.Any(c => made.Meets(c.At, c.Length))))
                     throw new InvalidOperationException("The code that writes this number is already changed. Put that back first.");
-                made.Take(share.Lose, share.Gain, share.OthersLose, share.OthersGain);
+                made.Take(share.Lose, share.Gain, judged ? theirs.lose : 1, judged ? theirs.gain : 1);
                 made.Mine(first);
+                if (only)
+                    Judge(made, first);
                 made.Set(true);
                 s = made;
                 put = now;
@@ -300,6 +338,7 @@ namespace PCEngine
             double? last = null;
             long where = 0;
             var next = DateTime.UtcNow.AddSeconds(1);
+            var look = DateTime.UtcNow;
             var number = new Field { Name = place, Kind = kind };
             j.Each(() =>
             {
@@ -322,6 +361,11 @@ namespace PCEngine
                     }
                     if (at == 0)
                         return;
+                    if (s is { } now && (only || !judged) && looking?.IsCompleted != false && DateTime.UtcNow > look)
+                    {
+                        look = DateTime.UtcNow.AddMilliseconds(only ? 500 : 200);
+                        looking = System.Threading.Tasks.Task.Run(() => { try { Judge(now, at); } catch (Exception x) when (x is BadAddress or InvalidOperationException) { } });
+                    }
                     double v = j.Get(at, number);
                     if (last is { } was && v != was && (v < was ? share.Lose : share.Gain) is var part && (part == 0 || s == null && part != 1 && !(part > 1 && was == 0)))
                     {

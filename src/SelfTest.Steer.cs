@@ -257,6 +257,18 @@ namespace PCEngine
                 g.Do("t" + i);
             Check("and only such changes count", Of4(d0) == 100 && Of4(d1) == 50 && Of4(d0 + 4) == 90 && Of4(d1 + 4) == 90, $"life {Of4(d0)} {Of4(d1)}, breath {Of4(d0 + 4)} {Of4(d1 + 4)}");
             t3.Set(false);
+            // and when no caller tells them apart, only named places count
+            foreach (long one5 in new[] { d0, d0 + 4, d1, d1 + 4 })
+                p.Write(one5, BitConverter.GetBytes(100));
+            t3 = new Steer(p, new[] { shared with { From = null } }, Kind.Int32, null, true);
+            t3.Mine(d0);
+            t3.Take(0, 1, 5, 1);
+            t3.Others(new[] { d1, d1 + 4 * 5, 0x7FFF0000L });
+            t3.Set(true);
+            for (int i = 0; i < 4; i++)
+                g.Do("t" + i);
+            Check("only the named ones count as others", Of4(d0) == 100 && Of4(d1) == 50 && Of4(d0 + 4) == 90 && Of4(d1 + 4) == 90 && t3.Lately is [var late] && late == d1, $"life {Of4(d0)} {Of4(d1)}, breath {Of4(d0 + 4)} {Of4(d1 + 4)}, lately {string.Join(" ", t3.Lately.Select(x => x.ToString("X")))}");
+            t3.Set(false);
             try
             {
                 _ = new Steer(p, new[] { new Steer.Line(p.Main.Base + 0x10, 0) }, Kind.Int32);
