@@ -1,7 +1,7 @@
 """Makes the class lists the exam reads (build/corpus/games) out of dumps and decompiled sources. Private: they never leave this PC."""
 import re,os,glob,sys,shutil
 S=sys.argv[1]; R='build/corpus/raw/'; O='build/corpus/games/'
-dumps={'EscapeTheBackrooms':['backrooms-dump2'],'BallXPit':['bxp-dump.cs'],'Kakarot':['dbz-dump'],'GolfWithYourFriends':['dec-golf.dump'],'OriDE':['dec-ori.dump'],'DeepRockGalactic':['drg-dump'],'FarFarWest':['ffw-dump'],'HighOnLife':['hol-dump','hol-dump2'],'MonsterTrain2':['mt2-dump'],'Palworld':['pak-dump'],'CodeVein':['pmod-cv-dump'],'Wuchang':['wu-dump','wu-dump2'],'Khazan':['pmod-wk-dump','pmod-wk-dump2','pmod-wk-dump3'],'RvThereYet':['rv-dump'],'Satisfactory':['satis-dump'],'SerpentsGaze':['sg-dump'],'Sifu':['sifu-dump'],'Subnautica2':['sn2-dump'],'Zomborg':['zomborg-dump']}
+dumps={'EscapeTheBackrooms':['backrooms-dump2'],'BallXPit':['bxp-dump.cs'],'Kakarot':['dbz-dump'],'GolfWithYourFriends':['dec-golf.dump'],'OriDE':['dec-ori.dump'],'DeepRockGalactic':['drg-dump'],'FarFarWest':['ffw-dump'],'HighOnLife':['hol-dump','hol-dump2'],'MonsterTrain2':['mt2-dump'],'CodeVein':['pmod-cv-dump'],'Wuchang':['wu-dump','wu-dump2'],'RvThereYet':['rv-dump'],'Satisfactory':['satis-dump'],'SerpentsGaze':['sg-dump'],'Sifu':['sifu-dump'],'Subnautica2':['sn2-dump'],'Zomborg':['zomborg-dump']}
 src={'ArtisanTD':'atd-src','CarMechanicSimulator2018':'cms-src cmsu-src','CloneDrone':'cd-src','HowToFish':'fish-src','Furi':'furi-src','HouseFlipper':'hf-src','Muck':'muck-src','MyFriendPedro':'pedro-src','RiskOfRain2':'ror-src','TerraTech':'tt-src','TrainValley':'tv-src','Ultrakill':'uk-src','Deathbulge':'','Silksong':'dec/silk','StickFight':'dec/StickFightTheGame','Deisim':'dec/Deisim'}
 def path(n):
     for e in ('','.txt'):
@@ -43,3 +43,11 @@ for g,ds in src.items():
                         s='static ' if 'static' in q[2] else ''; b+= [f'  {s}{ty(q[3])} get_{q[4]}(0: )']+([f'  {s}System.Void set_{q[4]}(1: {ty(q[3])} value)',f'  {s}{ty(q[3])} <{q[4]}>k__BackingField @0x10'] if 'get;' in l else [])
                 for k in order: o.write('\n'.join(bodies[k])+'\n'); n+=1
     print(g,n,end=' | ')
+# Monster Hunter Rise, in the RE Engine's own way: "81645 snow.player.PlayerData : System.Object", then "    System.Int32 _vitalMax @8"
+if path('mhr-dump'):
+    out=[]; keep=False
+    for l in open(path('mhr-dump'),encoding='utf-8',errors='replace'):
+        m=re.match(r'\d+ ([\w.+`<>\[\],]+) : (\S*)',l)
+        if m: keep=m[1].startswith('snow.') and '`' not in m[1] and '<' not in m[1]; keep and out.append(f'class {m[1]} : {m[2] or "System.Object"} [application]\n')
+        elif keep and (f:=re.match(r'    (static )?(\S+) (\S+) @(\w+)',l)): out.append(f'  {f[1] or ""}{f[2]} {f[3]} @0x{f[4]}\n')
+    open(O+'MonsterHunterRise.txt','w',encoding='utf-8').writelines(out)

@@ -1,0 +1,29 @@
+# Builds PCEngine from a fresh copy and runs the self-tests that need neither a screen nor the exact clock of a quiet computer
+name: Test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Layout
+        shell: bash
+        run: bash tools/format.sh check
+      - name: Practice programs
+        shell: cmd
+        run: practice\build.cmd
+      - name: Helpers
+        shell: bash
+        run: bash tools/build.sh
+      - name: Tests
+        shell: bash
+        run: JOBS=2 bash tools/test.sh words text shapes layouts table paths flow code asm scan unknown clever analysis file laid steer re unreal

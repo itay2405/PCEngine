@@ -16,7 +16,11 @@ namespace PCEngine
         public abstract long Method(long klass, string name, int argc = -1);
         /// <summary>The native code of every overload of a method with argc arguments, optionally only those whose first
         /// parameter is of type param0 (e.g. "System.String"). IL2CPP; elsewhere the first overload only.</summary>
-        public virtual long[] Methods(long klass, string name, int argc, string param0 = null) { var m = Method(klass, name, argc); return m == 0 ? new long[0] : new[] { m }; }
+        public virtual long[] Methods(long klass, string name, int argc, string param0 = null)
+        {
+            var m = Method(klass, name, argc);
+            return m == 0 ? new long[0] : new[] { m };
+        }
         /// <summary>The address of a static field, 0 when missing.</summary>
         public abstract long StaticAddress(long klass, string name);
         /// <summary>The value (8 bytes) of a static field or enum constant.</summary>

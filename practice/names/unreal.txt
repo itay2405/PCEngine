@@ -1,0 +1,27 @@
+class FixedNumber : ScriptStruct [/Script/Demo]
+  Int64Property Value @0x0
+class DemoBody : Object [/Script/Demo]
+  Int64Property SaveParameter.Hp.Value @0x40
+  Int64Property SaveParameter.MaxHp.Value @0x48
+  Int64Property SaveParameterMirror.Hp.Value @0x80
+  Int64Property SaveParameter.Exp @0x50
+  BoolProperty HasFallDamage @0x58 mask 01
+  fn AddMoney__DelegateSignature(IntProperty Money)
+class WBP_PlayerHealth_C : UserWidget [/Game/UI/WBP_PlayerHealth]
+  IntProperty Health @0x40
+class CommonPlayerInputKey : UserWidget [/Script/CommonUI]
+  FloatProperty Health @0x40
+class DemoWorldSettings :  [/Script/Demo]
+  FloatProperty ExpRate @0x0
+  FloatProperty PlayerDamageRateDefense @0x4
+  FloatProperty PlayerDamageRateAttack @0x8
+  FloatProperty PlayerStaminaDecreaceRate @0xC
+  FloatProperty EquipmentDurabilityDamageRate @0x10
+  FloatProperty EnemyDropItemRate @0x14
+  FloatProperty DayTimeSpeedRate @0x18
+  FloatProperty EggHatchingTime @0x1C
+class DemoOptionSubsystem : Object [/Script/Demo]
+  StructProperty DemoWorldSettings OptionWorldSettings @0x40
+  StructProperty DemoWorldSettings OptionWorldSettingsCache @0x80
+class DemoTimeManager : Object [/Script/Demo]
+  fn SetGameTime_FixDay(IntProperty NextHour)

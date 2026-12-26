@@ -21,9 +21,10 @@ struct Entity {
     virtual void Hurt(int n);
     int id; float health; float maxHealth; float pos[3]; float yaw; int team; Weapon* weapon; char name[16];
 };
-struct Player : Entity { int gold; double xp; unsigned secret; };   // secret: gold stored scrambled (gold ^ 0x5A5A5A5A)
+struct Player : Entity { int gold; double xp; unsigned secret; unsigned gems; };   // secret: gold stored scrambled (gold ^ 0x5A5A5A5A). gems are kept only scrambled
 struct Enemy : Entity { int bounty; };
-struct World { int level; Player* player; Entity* entities[16]; int count; float gravity; };
+struct Setting { void* first; void* none; int whole; float real; void* more[3]; const char* name; Setting(const char* n, int v) : none(0), whole(v), real((float)v), more(), name(n) { first = &none; } }; static Setting g_count("g_countShots", 1), g_kick("g_weaponkick", 1);   // as id Tech keeps its settings
+struct World { int level; Player* player; Entity* entities[16]; int count; float gravity; int chest, tried, found, hits; };   // chest: open, the last code tried, whether the key nobody mentions was pressed, and how often H was
 
 extern "C" __declspec(dllexport) World* g_world = nullptr;          // the static pointer everything starts from
 int g_shots = 0;
@@ -31,8 +32,23 @@ int g_shots = 0;
 // exported so PCEngine's missions know the right answer
 extern "C" __declspec(dllexport) __declspec(noinline) void HurtEntity(Entity* e, int n) { e->health -= (float)n; if (e->health < 0) e->health = 0; }
 __declspec(noinline) void Entity::Hurt(int n) { HurtEntity(this, n); }
-__declspec(noinline) void Fire(Player* p) { if (p->weapon->ammo > 0) { p->weapon->ammo -= 1; g_shots++; } }
-__declspec(noinline) void Earn(Player* p, int n) { p->gold += n; p->secret = (unsigned)p->gold ^ 0x5A5A5A5Au; p->xp += n * 1.5; }
+#ifdef LATER   // the version after that: a shot costs more, experience is worth more, and one function is gone
+#define COST 3
+#define WORTH 2.25
+#else
+#define COST 1
+#define WORTH 1.5
+#endif
+__declspec(noinline) void Fire(Player* p) { if (p->weapon->ammo > 0) { if (g_count.whole) p->weapon->ammo -= COST; g_shots++; } }
+__declspec(noinline) void Earn(Player* p, int n) { p->gold += n; p->secret = (unsigned)p->gold ^ 0x5A5A5A5Au; p->xp += n * WORTH; }
+
+#define GEMS 0x3C6EF35Fu
+__declspec(noinline) void Gem(Player* p, int n) { p->gems = ((p->gems ^ GEMS) + n) ^ GEMS; }
+static const char* g_note = ""; static char g_typed[5]; static int g_digits = -1;
+// the decision a mission is about: the text leads here, one jump decides, and the code can be worked out
+__declspec(noinline) void OpenChest(int code) {
+    auto w = g_world; w->tried = code; if (code * 3 - 1500 != 13314) { g_note = "Wrong code"; return; }
+    if (!w->chest) { w->chest = 1; Earn(w->player, 1000); } g_note = "The chest is open"; }
 
 static Weapon* Gun(const char* n, int ammo, int dmg) { auto r = new Rifle(); r->ammo = ammo; r->damage = dmg; r->recoil = .35f; strcpy_s(r->name, n); return r; }
 static void Fill(Entity* e, int id, const char* n, float hp, int team, float x, float y) {
@@ -42,11 +58,11 @@ static void NewWorld() {
     // noise first, so addresses differ on every run like in a real game
     srand(GetTickCount()); for (int i = 0, n = 50 + rand() % 200; i < n; i++) memset(malloc(64 + rand() % 900), 0xCD, 64);
     auto w = new World(); memset(w, 0, sizeof *w); w->level = 1; w->gravity = 9.81f;
-    auto p = new Player(); Fill(p, 1, "Hero", 100, 1, 120, 150); p->gold = 0; p->xp = 0; p->weapon = Gun("Rifle", 30, 12); Earn(p, 250);
+    auto p = new Player(); Fill(p, 1, "Hero", 100, 1, 120, 150); p->gold = 0; p->xp = 0; p->gems = GEMS; Gem(p, 5); p->weapon = Gun("Rifle", 30, 12); Earn(p, 250);
     w->player = p; w->entities[w->count++] = p;
     const char* names[] = { "Ghoul", "Knight", "Wisp", "Warden" };
     for (int i = 0; i < 4; i++) { auto e = new Enemy(); Fill(e, 10 + i, names[i], 60.f + i * 20, 2, 360.f + (i % 2) * 130, 90.f + i * 55); e->bounty = 25 * (i + 1); e->weapon = Gun("Claws", 1, 5 + i); w->entities[w->count++] = e; }
-    g_world = w;
+    g_world = w; g_note = ""; g_digits = -1;
 }
 
 static void Attack() {
@@ -80,22 +96,41 @@ static void Paint(HWND h) {
         SelectObject(d, small_); Text(d, x - 20, y + 20, e->name, RGB(173, 163, 167)); Bar(d, x - 22, y - 28, 44, e->health / e->maxHealth, e == p ? RGB(201, 33, 63) : RGB(173, 163, 167)); }
     SelectObject(d, big);
     sprintf_s(s, "Health %d", (int)p->health); Text(d, 20, r.bottom - 88, s); sprintf_s(s, "Ammo %d", p->weapon->ammo); Text(d, 170, r.bottom - 88, s); sprintf_s(s, "Gold %d", p->gold); Text(d, 300, r.bottom - 88, s, RGB(201, 168, 106));
-    SelectObject(d, small_); Text(d, 20, r.bottom - 40, "Space shoot     H get hit     G find gold     R reload     N new world     Arrows move     Q E look around", RGB(140, 127, 132));
+    sprintf_s(s, "Gems %d", (int)(p->gems ^ GEMS)); Text(d, 450, r.bottom - 88, s, RGB(120, 190, 200));
+    HBRUSH box = CreateSolidBrush(g_world->chest ? RGB(201, 168, 106) : RGB(96, 72, 44)); RECT q = { 104, 252, 136, 274 }; FillRect(d, &q, box); DeleteObject(box); SelectObject(d, small_); Text(d, 104, 278, g_world->chest ? "Open" : "Chest", RGB(173, 163, 167));
+    if (g_digits >= 0) { sprintf_s(s, "Code: %s%s", g_typed, &"____"[g_digits]); Text(d, 146, 256, s); } else Text(d, 146, 256, g_note);
+    Text(d, 20, r.bottom - 48, "Space shoot     H get hit     G find gold     J find a gem     R reload     C open the chest", RGB(140, 127, 132)); Text(d, 20, r.bottom - 28, "N new world     Arrows move     Q E look around", RGB(140, 127, 132));
     BitBlt(w, 0, 0, r.right, r.bottom, d, 0, 0, SRCCOPY); SelectObject(d, old); DeleteObject(bmp); DeleteDC(d); EndPaint(h, &ps);
 }
 static void Key(int k) {
     auto p = g_world->player;
-    switch (k) { case VK_SPACE: Attack(); break; case 'H': p->Hurt(7 + rand() % 9); if (p->health <= 0) p->health = p->maxHealth; break; case 'G': Earn(p, 5 + rand() % 40); break;
+    if (g_digits >= 0) { if (k >= '0' && k <= '9') { g_typed[g_digits++] = (char)k; g_typed[g_digits] = 0; if (g_digits == 4) { g_digits = -1; OpenChest(atoi(g_typed)); } return; } g_digits = -1; }
+    switch (k) { case VK_SPACE: Attack(); break; case 'J': Gem(p, 1 + rand() % 3); break; case 'C': g_digits = 0; g_typed[0] = 0; break; case 'K': g_world->found = 1; p->weapon = Gun("Cannon", 99, 60); g_note = "You found the cannon"; break; case 'H': g_world->hits++; p->Hurt(7 + rand() % 9); if (p->health <= 0) p->health = p->maxHealth; break; case 'G': Earn(p, 5 + rand() % 40); break;
         case 'Q': case 'E': Look(g_camera->yaw + (k == 'E' ? 10 : -10)); break; case 'R': p->weapon->ammo = 30; break; case 'N': NewWorld(); break; case VK_LEFT: p->pos[0] -= 6; break; case VK_RIGHT: p->pos[0] += 6; break; case VK_UP: p->pos[1] -= 6; break; case VK_DOWN: p->pos[1] += 6; break; }
 }
 static LRESULT CALLBACK Proc_(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) { case WM_PAINT: Paint(h); return 0; case WM_ERASEBKGND: return 1; case WM_TIMER: InvalidateRect(h, 0, 0); return 0; case WM_KEYDOWN: Key((int)w); return 0; case WM_DESTROY: PostQuitMessage(0); return 0; }
     return DefWindowProc(h, m, w, l);
 }
-static int Quiet() {
-    char line[64]; auto say = [] { auto p = g_world->player; printf("%llx %llx %g %d %d %llx\n", (unsigned long long)(size_t)&g_world, (unsigned long long)(size_t)p, p->health, p->weapon->ammo, p->gold, (unsigned long long)(size_t)&p->weapon->ammo); fflush(stdout); };
+static int* g_shown;
+/* sixty copies that always change together, of which the game shows one */
+static void Copies(int n) { static int* all; if (!all) all = (int*)calloc(60 * 8, sizeof(int)); for (int i = 0; i < 60; i++) all[i * 8] += n; g_shown = all + 37 * 8; }
+/* the number is kept once, as a float; what is shown is worked out from it: in the same object, and in one that only points to it */
+struct Purse { void* pad; float coins; int shown; }; struct Hud { Purse* of; int last; }; static Purse* g_purse; static Hud* g_hud;
+__declspec(noinline) void Pay(Purse* p, int n) { p->coins += (float)n * 1.0f; p->shown = (int)p->coins; }
+__declspec(noinline) float Shown(Purse* p) { return p->coins; }
+__declspec(noinline) void Say(int* n) { char b[16]; sprintf_s(b, "%d", *n); g_note = b[0] ? "" : "x"; }
+__declspec(noinline) void Draw_(Hud* h) { int n = (int)Shown(h->of); if (n == h->last) return; Say(&n); h->last = n; }
+static void Coins(int n, bool hud) { if (!g_purse) { g_purse = (Purse*)calloc(1, sizeof(Purse)); g_hud = (Hud*)calloc(1, sizeof(Hud)); g_hud->of = g_purse; } Pay(g_purse, n); Draw_(g_hud); g_shown = hud ? &g_hud->last : &g_purse->shown; }
+/* fuel is counted in thousandths, so the number that is shown stands nowhere */
+struct Tank { void* pad; long long fuel; }; static Tank* g_tank; __declspec(noinline) void Burn(Tank* t, int n) { t->fuel += n * 1000ll; }
+/* a busy game: threads come and go and messages are written all the time */
+static volatile int g_busy; static DWORD WINAPI Short(void*) { return 0; }
+static DWORD WINAPI Busy(void*) { while (g_busy) { OutputDebugStringA("busy"); if (HANDLE h = CreateThread(0, 0, Short, 0, 0, 0)) CloseHandle(h); Sleep(1); } return 0; }
+static int Quiet() {   // k75 presses the key K
+    char line[64]; auto say = [] { auto p = g_world->player; printf("%llx %llx %g %d %d %llx\n", (unsigned long long)(size_t)&g_world, (unsigned long long)(size_t)p, p->health, p->weapon->ammo, g_tank ? (int)(g_tank->fuel / 1000) : g_shown ? *g_shown : p->gold, (unsigned long long)(size_t)&p->weapon->ammo); fflush(stdout); };
     say(); while (fgets(line, sizeof line, stdin)) { int n = atoi(line + 1); auto p = g_world->player;
-        switch (line[0]) { case 'h': p->Hurt(n); break; case 'f': Fire(p); break; case 'g': Earn(p, n); break; case 'n': NewWorld(); break; case 'x': *(volatile int*)0x10 = n; break; case 'b': { static void* big; if (big) VirtualFree(big, 0, MEM_RELEASE); big = n ? VirtualAlloc(0, (size_t)n << 20, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) : 0; break; } case 'y': Look((float)n); break; case 'q': return 0; } say(); }
+        switch (line[0]) { case 'h': p->Hurt(n); break; case 'f': Fire(p); break; case 'g': Earn(p, n); break; case 'u': if (!g_tank) { g_tank = (Tank*)calloc(1, sizeof(Tank)); g_tank->fuel = 137; } Burn(g_tank, n); break; case 'n': g_shown = 0; g_tank = 0; NewWorld(); break; case 'm': Copies(n); break; case 'w': Coins(n, false); break; case 'v': Coins(n, true); break; case 'x': *(volatile int*)0x10 = n; break; case 'b': { static void* big; if (big) VirtualFree(big, 0, MEM_RELEASE); big = n ? VirtualAlloc(0, (size_t)n << 20, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) : 0; break; } case 'y': Look((float)n); break; case 'j': Gem(p, n); break; case 'c': OpenChest(n); break; case 'k': Key(n); break; case 'o': if (!g_busy && n) { g_busy = 1; CloseHandle(CreateThread(0, 0, Busy, 0, 0, 0)); } else g_busy = n; break; case 'q': return 0; } say(); }
     return 0;
 }
 int WINAPI WinMain(HINSTANCE i, HINSTANCE, LPSTR cmd, int show) {

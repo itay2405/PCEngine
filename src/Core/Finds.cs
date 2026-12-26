@@ -46,22 +46,83 @@ namespace PCEngine
 
         public static List<Find> Of(Analysis a)
         {
-            var o = new List<Find>(); var img = a.Image; var seen = new HashSet<(string, long)>();
-            foreach (var (sort, what, why, of) in InCode) foreach (var f in Holding(a, of[0])) { if (!seen.Add((what, f))) continue; if (of.Skip(1).All(v => Holding(a, v).Contains(f))) o.Add(new(sort, what, why, f)); }
-            foreach (var (sort, what, why, bytes) in InData) { var b = Convert.FromHexString(bytes); foreach (var s in a.Sections.Where(s => !s.code)) for (int at = s.at, end = Math.Min(img.Length, s.at + s.size); at < end;) { int i = img.AsSpan(at, end - at).IndexOf(b); if (i < 0) break; o.Add(new(sort, what, why, a.Base + at + i)); at += i + b.Length; } }
-            foreach (var (what, why, bits) in Numbers) foreach (var s in a.Sections.Where(s => !s.code && !s.write)) for (int at = s.at + 3 & ~3, end = Math.Min(img.Length, s.at + s.size) - 4; at <= end; at += 4) if (BinaryPrimitives.ReadUInt32LittleEndian(img.AsSpan(at)) == bits && a.RefsTo(a.Base + at).Any(r => r.kind != RefKind.Data)) o.Add(new("Math", what, why, a.Base + at));
-            foreach (var s in a.Strings) if (IsLeftover(s.Text)) o.Add(new("Left in", s.Text, "A text about cheating or testing. If the code that uses it is still there, the developers' own switch may be too.", a.Base + s.At, s.Text)); else if (s.Text.Length < 200 && Guard.IsMatch(s.Text)) o.Add(new("Protection", s.Text, "Names a program that protects games. Changing a game that runs one can get you banned.", a.Base + s.At, s.Text)); return o;
+            var o = new List<Find>();
+            var img = a.Image;
+            var seen = new HashSet<(string, long)>();
+            foreach (var (sort, what, why, of) in InCode)
+                foreach (var f in Holding(a, of[0]))
+                {
+                    if (!seen.Add((what, f)))
+                        continue;
+                    if (of.Skip(1).All(v => Holding(a, v).Contains(f)))
+                        o.Add(new(sort, what, why, f));
+                }
+            foreach (var (sort, what, why, bytes) in InData)
+            {
+                var b = Convert.FromHexString(bytes);
+                foreach (var s in a.Sections.Where(s => !s.code))
+                    for (int at = s.at, end = Math.Min(img.Length, s.at + s.size); at < end;)
+                    {
+                        int i = img.AsSpan(at, end - at).IndexOf(b);
+                        if (i < 0)
+                            break;
+                        o.Add(new(sort, what, why, a.Base + at + i));
+                        at += i + b.Length;
+                    }
+            }
+            foreach (var (what, why, bits) in Numbers)
+                foreach (var s in a.Sections.Where(s => !s.code && !s.write))
+                    for (int at = s.at + 3 & ~3, end = Math.Min(img.Length, s.at + s.size) - 4; at <= end; at += 4)
+                        if (BinaryPrimitives.ReadUInt32LittleEndian(img.AsSpan(at)) == bits && a.RefsTo(a.Base + at).Any(r => r.kind != RefKind.Data))
+                            o.Add(new("Math", what, why, a.Base + at));
+            foreach (var s in a.Strings)
+                if (IsLeftover(s.Text))
+                    o.Add(new("Left in", s.Text, "A text about cheating or testing. If the code that uses it is still there, the developers' own switch may be too.", a.Base + s.At, s.Text));
+                else if (s.Text.Length < 200 && Guard.IsMatch(s.Text))
+                    o.Add(new("Protection", s.Text, "Names a program that protects games. Changing a game that runs one can get you banned.", a.Base + s.At, s.Text));
+            return o;
         }
         /// <summary>The functions with an instruction that holds a number. The bytes are looked for first, then the instruction is read to be sure they aren't there by chance.</summary>
         static HashSet<long> Holding(Analysis a, ulong v)
         {
-            var o = new HashSet<long>(); var b = BitConverter.GetBytes(v); if (v <= uint.MaxValue) b = b[..4]; else if (!a.Is64) return o; var img = a.Image;
-            foreach (var s in a.Sections.Where(s => s.code)) for (int at = s.at, end = Math.Min(img.Length, s.at + s.size); at < end;)
-            {
-                int i = img.AsSpan(at, end - at).IndexOf(b); if (i < 0) break; at += i; var (start, stop) = a.Function(a.Base + at); if (start != 0 && !o.Contains(start)) { int f = (int)(start - a.Base), n = (int)Math.Min(stop - start, img.Length - f); var d = Iced.Intel.Decoder.Create(a.Is64 ? 64 : 32, new ByteArrayCodeReader(img, f, n), (ulong)start); while (d.IP < (ulong)stop && d.IP <= (ulong)(a.Base + at)) { d.Decode(out var x); if (x.IsInvalid) break; if (x.NextIP > (ulong)(a.Base + at) && Has(x, v)) o.Add(a.Owner(start) is var w and not 0 ? w : start); } } at++;
-            }
+            var o = new HashSet<long>();
+            var b = BitConverter.GetBytes(v);
+            if (v <= uint.MaxValue)
+                b = b[..4];
+            else if (!a.Is64)
+                return o;
+            var img = a.Image;
+            foreach (var s in a.Sections.Where(s => s.code))
+                for (int at = s.at, end = Math.Min(img.Length, s.at + s.size); at < end;)
+                {
+                    int i = img.AsSpan(at, end - at).IndexOf(b);
+                    if (i < 0)
+                        break;
+                    at += i;
+                    var (start, stop) = a.Function(a.Base + at);
+                    if (start != 0 && !o.Contains(start))
+                    {
+                        int f = (int)(start - a.Base), n = (int)Math.Min(stop - start, img.Length - f);
+                        var d = Iced.Intel.Decoder.Create(a.Is64 ? 64 : 32, new ByteArrayCodeReader(img, f, n), (ulong)start);
+                        while (d.IP < (ulong)stop && d.IP <= (ulong)(a.Base + at))
+                        {
+                            d.Decode(out var x);
+                            if (x.IsInvalid)
+                                break;
+                            if (x.NextIP > (ulong)(a.Base + at) && Has(x, v))
+                                o.Add(a.Owner(start) is var w and not 0 ? w : start);
+                        }
+                    }
+                    at++;
+                }
             return o;
         }
-        static bool Has(in Instruction x, ulong v) { for (int k = 0; k < x.OpCount; k++) if (x.GetOpKind(k) is >= OpKind.Immediate8 and <= OpKind.Immediate32to64 && (x.GetImmediate(k) == v || v <= uint.MaxValue && (uint)x.GetImmediate(k) == v)) return true; return (x.MemoryDisplacement64 == v || (uint)x.MemoryDisplacement64 == v) && !x.IsIPRelativeMemoryOperand && x.Mnemonic == Mnemonic.Lea; }
+        static bool Has(in Instruction x, ulong v)
+        {
+            for (int k = 0; k < x.OpCount; k++)
+                if (x.GetOpKind(k) is >= OpKind.Immediate8 and <= OpKind.Immediate32to64 && (x.GetImmediate(k) == v || v <= uint.MaxValue && (uint)x.GetImmediate(k) == v))
+                    return true;
+            return (x.MemoryDisplacement64 == v || (uint)x.MemoryDisplacement64 == v) && !x.IsIPRelativeMemoryOperand && x.Mnemonic == Mnemonic.Lea;
+        }
     }
 }

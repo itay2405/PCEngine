@@ -27,8 +27,15 @@ namespace PCEngine
         /// <summary>Puts a whole new text in place of a file, so that a crash never leaves half of one. A virus scanner or a backup may hold the old file for a moment: that is waited out.</summary>
         public static void Save(string file, string text)
         {
-            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file)); System.IO.File.WriteAllText(file + ".new", text);
-            for (int i = 0; ; i++) try { System.IO.File.Move(file + ".new", file, true); return; } catch (Exception e) when (i < 12 && (e is System.IO.IOException or UnauthorizedAccessException)) { System.Threading.Thread.Sleep(25); }
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file));
+            System.IO.File.WriteAllText(file + ".new", text);
+            for (int i = 0; ; i++)
+                try
+                {
+                    System.IO.File.Move(file + ".new", file, true);
+                    return;
+                }
+                catch (Exception e) when (i < 12 && (e is System.IO.IOException or UnauthorizedAccessException)) { System.Threading.Thread.Sleep(25); }
         }
     }
 
@@ -39,7 +46,14 @@ namespace PCEngine
         public static string File_ => System.IO.Path.Combine(Folder, "log.txt"); static readonly object gate = new object();
         public static void Write(string s)
         {
-            try { lock (gate) { System.IO.Directory.CreateDirectory(Folder); System.IO.File.AppendAllText(System.IO.Path.Combine(Folder, "log.txt"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {s}\n"); } }
+            try
+            {
+                lock (gate)
+                {
+                    System.IO.Directory.CreateDirectory(Folder);
+                    System.IO.File.AppendAllText(System.IO.Path.Combine(Folder, "log.txt"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {s}\n");
+                }
+            }
             catch (System.IO.IOException) { }
         }
     }

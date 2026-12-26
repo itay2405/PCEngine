@@ -1,0 +1,2 @@
+/*! tiny 1.0 */
+"use strict";class Purse{constructor(){this.coins=7;this.max=99;this.log=[]}add(n){if(n>0){this.coins+=n;this.log.push(`+${n}`);return this.coins}return 0}spend(n){return this.coins>=n?(this.coins-=n,!0):!1}kind(n){switch(n){case 1:case 2:return"few";case 3:{let a=n;return"three"+a}default:return n>9?"many":"some"}}static of(n){const p=new Purse;p.coins=n;return p}}!function(w){var a=1,b=/["'}]/g,c={x:1,y:2},d=function(e){return e/a/2};w.purse=new Purse;w.halve=function(e){for(var i=0,s=0;i<2;i++)s+=d(e);return b.test("}")?s/2:c.x}}(window);

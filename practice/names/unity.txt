@@ -1,0 +1,239 @@
+class Demo.PlayerVitals : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Single health @0x20
+  System.Single maxHealth @0x24
+  System.Single damageCooldown @0x28
+  System.Single sinceUseStamina @0x2C
+  System.Single staminaUsageMultiplier @0x30
+  System.Boolean DamageCooldown(0)
+class Demo.PlayerMotor : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Single walkSpeed @0x20
+  System.Single dashCooldown @0x24
+  System.Single MAX_FALL_VELOCITY @0x28
+  System.Single BIG_FALL_TIME @0x2C
+class Demo.LanternLight : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Single walkSpeed @0x20
+class Demo.EnemySlam : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Single health @0x20
+  System.Single GetDamage(0)
+class Demo.HealthStatId : System.Enum [Assembly-CSharp]
+  System.Int32 value__ @0x10
+class Demo.PlayerSettings : UnityEngine.ScriptableObject [Assembly-CSharp]
+  System.Int32 gold @0x20
+class Demo.Shooter : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Boolean CanReload(0)
+class Demo.Wares : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Int32 GetSellPrice(0)
+  System.Int32 GetBuyPrice(0)
+class Demo.DamagePlayerOnTouch : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Single damagePerTouch @0x20
+  System.Void TryToDamage(1: UnityEngine.GameObject who)
+class Demo.ChasePlayer : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Single speed @0x20
+class Demo.RunConfig : UnityEngine.ScriptableObject [Assembly-CSharp]
+  System.Int32 startingGold @0x20
+  System.Int32 startingCost @0x24
+class Demo.HashManager : System.Object [Assembly-CSharp]
+  System.Int32 GunChargeStart @0x20
+class Demo.Trails : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Void DestroyAll(0)
+class Demo.HeroType : System.Enum [Assembly-CSharp]
+  System.Int32 value__ @0x10
+class Demo.PlayerData : System.Object [Assembly-CSharp]
+  System.Int32 toolPouchUpgrades @0x20
+  System.Int32 deathCounts @0x24
+  System.Boolean mapAllRooms @0x28
+  System.Boolean hasLantern @0x29
+  System.Boolean hasSeenIntro @0x2A
+class Demo.SaveMgr : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Void UnlockHero(1: Demo.HeroType which)
+  System.Void UnlockAchievement(1: Demo.HeroType which)
+class Demo.PlayerRules : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Boolean debugPlayerImmune @0x20
+  System.Boolean debugEnemyImmune @0x21
+  System.Boolean debugTraceSphere @0x22
+class Demo.PlayerGun : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Boolean fullAuto @0x20
+  System.Single timeBetweenShots @0x24
+  System.Single nextFireTime @0x28
+class Demo.RangeStat : System.Object [Assembly-CSharp]
+  Demo.StatId id @0x10
+  System.Int32 currentValue @0x20
+  System.Int32 cachedMaxValue @0x24
+class Demo.StatComparison : System.Object [Assembly-CSharp]
+  System.Int32 currentValue @0x20
+class Demo.ItemStack : System.Object [Assembly-CSharp]
+  Demo.ItemInfo item @0x10
+  System.Int32 count @0x18
+class Demo.RoundManager : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Single roundTimeLeft @0x20
+  System.Single matchTimeLimit @0x24
+  System.Boolean timeFrozen @0x28
+  System.Void RestartRound(0)
+  System.Void EndGame(0)
+  System.Void SetTimeOfDay(1: System.Single hour)
+class Demo.BurnEffect : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Single timeLeft @0x20
+  System.Int32 burnDamage @0x24
+class Demo.EnemyAI : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Boolean CanSeePlayer(0)
+  System.Boolean CanAttack(0)
+class Demo.EnemySpawner : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Void SpawnEnemy(0)
+class Demo.PlayerStats : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Int32 maxStamina @0x20
+  System.Single cooldownRate @0x24
+  System.Int32 extraJumps @0x28
+  System.Int32 jumpCount @0x2C
+  System.Single slowMotionLeft @0x30
+  System.Void ApplyStatusEffect(1: System.Int32 which)
+  System.Void OnControllerColliderHit(1: UnityEngine.GameObject what)
+class Demo.TowerShop : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Single GetRefundRate(0)
+class Demo.PlayerScript : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Single runSpeed @0x20
+  System.Single runSpeedS @0x24
+  System.Boolean ignoreInvincible @0x28
+  System.Single fallDamageCap @0x2C
+  System.Single damageFromWater @0x30
+  System.Single durationPlayerCantMove @0x34
+  System.Single punchDamage @0x38
+  System.Void AddDamagedListener(1: System.Int32 who)
+  System.Void OnSuccessfulHit(0)
+  System.Void OnTakeDamage(1: System.Int32 amount)
+class Demo.ArtilleryCommand : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Void Attached(0)
+class Demo.CheatMenu : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Void ClearSaveData(0)
+  System.Void KillPlayer(0)
+  System.Void RebuildIcons(0)
+  System.Void GiveAmmo(0)
+class Demo.PlayerDamageTakenMutator : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Single damageMultiplier @0x20
+class _ : UnityEngine.MonoBehaviour [Assembly-CSharp]
+  System.Int32 _ @0x20
+  System.Void _(0)
+class Demo.OddMover : MonoSingleton
+  System.Int32 hp @0x10
+  System.Single walkSpeed @0x14
+  System.Single jumpPower @0x18
+  System.Single dashStorage @0x1C
+  System.Boolean crouching @0x20
+  System.Single sinceGrounded @0x24
+class Demo.TeamIndex : Enum [Assembly-CSharp]
+  System.Int32 value__ @0x10
+class Demo.TeamManager : MonoBehaviour
+  System.UInt32 GetTeamLevel(1: Demo.TeamIndex team)
+  System.Void SetTeamLevel(2: Demo.TeamIndex team, System.UInt32 level)
+class Demo.RunClock : MonoBehaviour
+  System.Void SetRunStopwatchPaused(1: System.Boolean paused)
+class Demo.PlayerSheet.Trait : Object
+  System.Void SetPermanentBonus(1: System.Single bonus)
+class Demo.HeroStats : Object
+  Demo.PlayerSheet.Trait Strength @0x10
+class Demo.HoldoutZone : MonoBehaviour
+  System.Single _charge @0x10
+class Demo.TowerManager : MonoBehaviour
+  System.Int32 towerLimit @0x10
+class Demo.PlayerMatch : MonoBehaviour
+  System.Single respawnDelay @0x10
+class Demo.PotSpawner : MonoBehaviour
+  System.Single potRespawnTime @0x10
+class Demo.Chapel : MonoBehaviour
+  System.Int32 ichor @0x10
+  System.Void AddIchor(1: System.Int32 amount)
+  System.Boolean SpendIchor(1: System.Int32 amount)
+class Demo.GameSettings : ScriptableObject
+  System.Int32 maxInventorySlots @0x10
+  System.Single upgradeCost @0x14
+  System.Single craftDuration @0x18
+  System.Int32 maxVillagers @0x1C
+  System.Boolean allowFreeUpgrades @0x20
+class Demo.PlayerShield : MonoBehaviour
+  System.Void SetInvincible(1: System.Boolean on)
+  System.Void SkipTutorial(0: )
+class Demo.OrderBook : MonoBehaviour
+  System.Void SetHarborOrdersDone(0: )
+class Demo.VillagePoint : Object
+  System.UInt32 _Point @0x10
+class Demo.SpawnPoint : Object
+  System.Int32 point @0x10
+class Demo.PlayerBuffs : MonoBehaviour
+  System.Int32 _r_Vital @0x10
+  System.Int32 _vitalMax @0x14
+  System.Single _AtkPowerUpTimer @0x18
+  System.Single oilBuffTime @0x1C
+  System.Single useDashStamina @0x20
+class Demo.Enemy.Em82Character : MonoBehaviour
+  System.Single powerUpTimer @0x10
+class Demo.VillagerConfiguration : ScriptableObject
+  System.Int32 naturalDeathAge @0x10
+class Demo.GameController : MonoBehaviour
+  System.Int32 maxTerrainAmount @0x10
+  System.Boolean didHarvestToday @0x14
+  System.Int32 gold @0x18
+class Demo.DiseaseData : Object
+  System.Double cureRequirements @0x10
+  System.Single cureCompletePercent @0x18
+  System.Int32 _bubbleAutopress @0x20
+class Demo.PlayerCourse : MonoBehaviour
+  System.Int32 m_hitCounter @0x10
+  System.Single sinceFallen @0x14
+  System.Void ResetToLastShot(0: )
+  System.Void HoleCompleted(0: )
+class Demo.TowerInventory : Object
+  System.Boolean IsPathTierLocked(2: System.Int32 path, System.Int32 tier)
+  System.Boolean IsTierUnLocked(1: System.Int32 tier)
+  System.Boolean HasUpgrade(1: System.String id)
+  System.Void ReduceFreeStock(0: )
+  System.Void DepleteProjectile(1: Projectile p)
+class Demo.DisasterManager : MonoBehaviour
+  System.Boolean DisasterRoutine(0: )
+class Demo.PlayerBody : MonoBehaviour
+  System.Boolean statusesLocked @0x10
+  System.Single zoomedPlayerCameraFOV @0x14
+  System.Single enemyAttackCooldown @0x18
+  System.Single dodgeCoolDown @0x1C
+  System.Single Id_Float_Health @0x20
+class Demo.PhysicsManager : MonoBehaviour
+  System.Single Gravity @0x10
+class Demo.TrainStation : MonoBehaviour
+  System.Boolean PauseTrainScheduling @0x10
+class Demo.Train : MonoBehaviour
+  System.Void Crash(1: Demo.Train other)
+class Demo.ProfileManager : MonoBehaviour
+  System.Boolean recordPlayTime @0x10
+class Demo.ExamQuestion : MonoBehaviour
+  System.Boolean CheckingAnswer(0: )
+class System.Demo.PlayerRange : Object
+  System.Int32 gold @0x10
+class Demo.PlayerWorks : MonoBehaviour
+  System.Single walkSpeed @0x10
+  System.Single GetWalkSpeed(0: )
+  System.Single GetSprintSpeed(0: )
+  System.Single CalcMaxStamina(0: )
+  System.Single GetSpeedText(0: )
+class Demo.GunWorks : MonoBehaviour
+  System.Single CalcRateFrames(0: )
+class Demo.EnemyWorks : MonoBehaviour
+  System.Single get_TotalSpeed(0: )
+class UnityEngine.ScriptableObject : UnityEngine.Object
+  System.Void .ctor(0: )
+class Demo.ItemData : UnityEngine.ScriptableObject
+  System.Int32 stack @0x10
+class Demo.RelicData : Demo.ItemData
+  System.Int32 rank @0x14
+class Demo.MaterialType : System.Enum
+  System.Int32 value__ @0x10
+class Demo.PlayerInventory : MonoBehaviour
+  System.Boolean AddItem(2: Demo.ItemData item, System.Int32 count)
+  System.Void GiveRelic(1: Demo.RelicData relic)
+  System.Void AddMaterial(2: Demo.MaterialType type, System.Int32 amount)
+  System.Void AddSlotItem(1: Demo.Shooter item)
+class QFSW.QC.Extras.FileCommands : Object
+  static System.Void GodMode(0: )
+class Demo.CheatConsole : MonoBehaviour
+  System.Void QuitGame(0: )
+  System.Void WriteFile(1: System.String name)
+  System.Void GiveCoins(1: System.Int32 n)
+class Demo.EnemyRange : MonoBehaviour
+  System.Boolean IsFarEnough(0: )

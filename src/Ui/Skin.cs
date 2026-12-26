@@ -31,46 +31,150 @@ namespace PCEngine
         static readonly Dictionary<string, SolidColorBrush> live = new(), flat = new(); static Dictionary<string, Color> now = Mix(Themes[0], null);
         /// <summary>Colours or sizes changed: views drawn by hand and highlighted text take the new ones.</summary>
         public static event Action Changed;
-        public static ScaleTransform Scale { get; } = new(1, 1); public static bool Light { get; private set; } public static string Mono { get; private set; } = "Cascadia Mono, Consolas"; public static double CodeSize { get; private set; } = 12.5; public static double Row { get; private set; } = 20;
+        public static ScaleTransform Scale { get; } = new(1, 1); public static bool Light
+        {
+            get; private set;
+        }
+        public static string Mono { get; private set; } = "Cascadia Mono, Consolas"; public static double CodeSize { get; private set; } = 12.5; public static double Row { get; private set; } = 20;
         public static Theme Chosen => Themes.FirstOrDefault(t => t.Name == Prefs.Now.Theme) ?? Themes[0];
 
-        public static Color Parse(string s) { try { return s != null && s.Trim().TrimStart('#').Length == 6 ? (Color)ColorConverter.ConvertFromString("#" + s.Trim().TrimStart('#')) : default; } catch (FormatException) { return default; } }
+        public static Color Parse(string s)
+        {
+            try
+            {
+                return s != null && s.Trim().TrimStart('#').Length == 6 ? (Color)ColorConverter.ConvertFromString("#" + s.Trim().TrimStart('#')) : default;
+            }
+            catch (FormatException) { return default; }
+        }
         public static string Hex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}"; public static Color Of(string key) => now.GetValueOrDefault(key);
         static Color Blend(Color a, Color b, double t) => Color.FromRgb((byte)Math.Round(a.R + (b.R - a.R) * t), (byte)Math.Round(a.G + (b.G - a.G) * t), (byte)Math.Round(a.B + (b.B - a.B) * t)); static Color Veil(Color c, int a) => Color.FromArgb((byte)a, c.R, c.G, c.B);
-        static double Shine(Color c) { double F(byte b) { var v = b / 255.0; return v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4); } return 0.2126 * F(c.R) + 0.7152 * F(c.G) + 0.0722 * F(c.B); }
+        static double Shine(Color c)
+        {
+            double F(byte b)
+            {
+                var v = b / 255.0;
+                return v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
+            }
+            return 0.2126 * F(c.R) + 0.7152 * F(c.G) + 0.0722 * F(c.B);
+        }
         /// <summary>How well one colour reads on another, by the web's rule: 4.5 is enough for small text.</summary>
-        public static double Contrast(Color a, Color b) { double x = Shine(a), y = Shine(b); return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05); }
+        public static double Contrast(Color a, Color b)
+        {
+            double x = Shine(a), y = Shine(b);
+            return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
+        }
         /// <summary>The colour, moved toward the text colour (or to black or white) only as far as it takes to be readable.</summary>
-        static Color Clear(Color c, Color on, double need) { var far = Contrast(Colors.White, on) > Contrast(Colors.Black, on) ? Colors.White : Colors.Black; for (double t = 0; t < 1; t += 0.04) if (Blend(c, far, t) is var x && Contrast(x, on) >= need) return x; return far; }
+        static Color Clear(Color c, Color on, double need)
+        {
+            var far = Contrast(Colors.White, on) > Contrast(Colors.Black, on) ? Colors.White : Colors.Black;
+            for (double t = 0; t < 1; t += 0.04)
+                if (Blend(c, far, t) is var x && Contrast(x, on) >= need)
+                    return x;
+            return far;
+        }
 
         public static Dictionary<string, Color> Mix(Theme t, IReadOnlyDictionary<string, string> own)
         {
-            Color Seed(string k) => own != null && own.TryGetValue(k, out var s) && Parse(s) is { A: 255 } c ? c : Parse(t[k]); bool Own(string k) => own != null && own.TryGetValue(k, out var s) && Parse(s).A == 255 && Parse(s) != Parse(t[k]);
-            Color bg = Seed("Bg"), text = Clear(Seed("Text"), bg, 7), accent = Seed("Accent"); Color M(double x) => Blend(bg, text, x); var o = new Dictionary<string, Color> { ["Bg"] = bg, ["Text"] = text, ["Accent"] = accent, ["Sidebar"] = M(.03), ["Surface"] = M(.05), ["Surface2"] = M(.09), ["Hover"] = M(.14), ["Line"] = M(.13), ["Raised"] = M(.08), ["Edge"] = M(.25), ["Good"] = M(.95), ["AccentHover"] = Blend(accent, text, .14), ["AccentSoft"] = Blend(bg, accent, .17), ["AccentEdge"] = Blend(bg, accent, .45), ["Selected"] = Blend(M(.13), accent, .2) };
-            var on = o["Surface2"]; o["Muted"] = Clear(M(.7), on, 5.5); o["Faint"] = Clear(M(.52), o["Surface"], 4.5); o["DEmpty"] = Clear(M(.4), bg, 3.4); foreach (var k in new[] { "DNumber", "DReal", "DText", "DPointer", "DCode", "Warn", "Bad" }) o[k] = Clear(Seed(k), o["Surface"], 4.5);
-            if (t.Exact != null && !Own("Bg") && !Own("Text")) foreach (var (k, v) in t.Exact) if (!Own("Accent") || !(k.StartsWith("Accent") || k == "Selected")) o[k] = Parse(v);
-            var said = o.GetValueOrDefault("AccentText"); accent = o["Accent"]; bool light = Shine(bg) > .3; o["AccentGradient"] = accent; o["OnAccent"] = Contrast(Colors.White, accent) >= 3.6 ? Colors.White : Blend(Colors.Black, accent, .08); o["AccentText"] = said.A == 255 ? said : Clear(accent, o["Surface"], 4.5);
-            foreach (var (k, a) in new[] { ("RowHover", light ? 0x0D : 0x0A), ("Over", light ? 0x16 : 0x1C), ("Over2", 0x33), ("Picked", light ? 0x1C : 0x24), ("PickLine", 0x1C), ("Same", 0x33) }) o[k] = Veil(light ? text : Colors.White, a); foreach (var (k, a) in new[] { ("Pick", 0x48), ("Hot", 0x5C), ("Warm", 0x2E) }) o[k] = Veil(accent, a); o["Mark"] = Veil(o["Warn"], 0x38); o["Shade"] = Veil(light ? Colors.Black : bg, light ? 0x40 : 0x80); o["Cover"] = Veil(bg, 0xE6); return o;
+            Color Seed(string k) => own != null && own.TryGetValue(k, out var s) && Parse(s) is { A: 255 } c ? c : Parse(t[k]);
+            bool Own(string k) => own != null && own.TryGetValue(k, out var s) && Parse(s).A == 255 && Parse(s) != Parse(t[k]);
+            Color bg = Seed("Bg"), text = Clear(Seed("Text"), bg, 7), accent = Seed("Accent");
+            Color M(double x) => Blend(bg, text, x);
+            var o = new Dictionary<string, Color> { ["Bg"] = bg, ["Text"] = text, ["Accent"] = accent, ["Sidebar"] = M(.03), ["Surface"] = M(.05), ["Surface2"] = M(.09), ["Hover"] = M(.14), ["Line"] = M(.13), ["Raised"] = M(.08), ["Edge"] = M(.25), ["Good"] = M(.95), ["AccentHover"] = Blend(accent, text, .14), ["AccentSoft"] = Blend(bg, accent, .17), ["AccentEdge"] = Blend(bg, accent, .45), ["Selected"] = Blend(M(.13), accent, .2) };
+            var on = o["Surface2"];
+            o["Muted"] = Clear(M(.7), on, 5.5);
+            o["Faint"] = Clear(M(.52), o["Surface"], 4.5);
+            o["DEmpty"] = Clear(M(.4), bg, 3.4);
+            foreach (var k in new[] { "DNumber", "DReal", "DText", "DPointer", "DCode", "Warn", "Bad" })
+                o[k] = Clear(Seed(k), o["Surface"], 4.5);
+            if (t.Exact != null && !Own("Bg") && !Own("Text"))
+                foreach (var (k, v) in t.Exact)
+                    if (!Own("Accent") || !(k.StartsWith("Accent") || k == "Selected"))
+                        o[k] = Parse(v);
+            // what can be pressed or typed into has to stand out from what it lies on: an edge of 3 to 1 is the web's rule for controls
+            var side = o["Sidebar"];
+            o["Line"] = Clear(o["Line"], side, 1.42);
+            o["Edge"] = Clear(o["Edge"], side, 2);
+            o["Rim"] = Clear(o["Edge"], o["Raised"], 3);
+            o["Face"] = Clear(o["Surface2"], side, Shine(bg) > .3 ? 1.1 : 1.3);
+            o["Hover"] = Clear(o["Hover"], o["Face"], 1.2);
+            o["Muted"] = Clear(o["Muted"], o["Face"], 4.7);
+            var said = o.GetValueOrDefault("AccentText");
+            accent = o["Accent"];
+            bool light = Shine(bg) > .3;
+            o["AccentGradient"] = accent;
+            o["OnAccent"] = Contrast(Colors.White, accent) >= 3.6 ? Colors.White : Blend(Colors.Black, accent, .08);
+            o["AccentText"] = said.A == 255 ? said : Clear(accent, o["Surface"], 4.5);
+            foreach (var (k, a) in new[] { ("RowHover", light ? 0x0D : 0x0A), ("Over", light ? 0x16 : 0x1C), ("Over2", 0x33), ("Picked", light ? 0x1C : 0x24), ("PickLine", 0x1C), ("Same", 0x33) })
+                o[k] = Veil(light ? text : Colors.White, a);
+            foreach (var (k, a) in new[] { ("Pick", 0x48), ("Hot", 0x5C), ("Warm", 0x2E) })
+                o[k] = Veil(accent, a);
+            o["Mark"] = Veil(o["Warn"], 0x38);
+            o["Shade"] = Veil(light ? Colors.Black : bg, light ? 0x40 : 0x80);
+            o["Cover"] = Veil(bg, 0xE6);
+            return o;
         }
 
         /// <summary>A brush for an element made in code. It changes its colour with the theme.</summary>
         public static Brush Brush(string key)
         {
-            if (!now.TryGetValue(key, out var c)) return null; if (Application.Current?.Dispatcher.CheckAccess() != true) return Flat(key); if (live.TryGetValue(key, out var b) && !b.IsFrozen) return b; return live[key] = new SolidColorBrush(c);
+            if (!now.TryGetValue(key, out var c))
+                return null;
+            if (Application.Current?.Dispatcher.CheckAccess() != true)
+                return Flat(key);
+            if (live.TryGetValue(key, out var b) && !b.IsFrozen)
+                return b;
+            return live[key] = new SolidColorBrush(c);
         }
         /// <summary>Colours that a template froze and that would stay behind when the theme changes. There must be none.</summary>
         internal static IEnumerable<string> Stuck => live.Where(b => b.Value.IsFrozen).Select(b => b.Key);
         /// <summary>The same for drawing by hand, where a fixed one is faster: only good until the next change.</summary>
-        public static Brush Flat(string key) { lock (flat) { if (flat.TryGetValue(key, out var b)) return b; b = new SolidColorBrush(now[key]); b.Freeze(); return flat[key] = b; } }
+        public static Brush Flat(string key)
+        {
+            lock (flat)
+            {
+                if (flat.TryGetValue(key, out var b))
+                    return b;
+                b = new SolidColorBrush(now[key]);
+                b.Freeze();
+                return flat[key] = b;
+            }
+        }
 
         /// <summary>A text with @names of colours in it, for the highlighters.</summary>
-        public static string Fill(string s) { foreach (var k in now.Keys.OrderByDescending(k => k.Length)) s = s.Replace("\"@" + k + "\"", "\"" + Hex(now[k]) + "\""); return s; }
+        public static string Fill(string s)
+        {
+            foreach (var k in now.Keys.OrderByDescending(k => k.Length))
+                s = s.Replace("\"@" + k + "\"", "\"" + Hex(now[k]) + "\"");
+            return s;
+        }
 
         /// <summary>Puts the user's choices to work, everywhere.</summary>
         public static void Apply()
         {
-            var p = Prefs.Now; now = Mix(Chosen, p.Colours); Light = Shine(now["Bg"]) > .3; lock (flat) flat.Clear(); var r = Application.Current.Resources; foreach (var (k, c) in now) { r[k] = Flat(k); if (live.TryGetValue(k, out var b) && !b.IsFrozen) b.Color = c; }
-            var fonts = Fonts.SystemFontFamilies.Any(f => f.Source == p.Font) ? p.Font + ", Cascadia Mono, Consolas" : "Cascadia Mono, Consolas"; Mono = fonts; CodeSize = p.CodeSize; Row = p.Roomy ? 24 : 20; Ui.Font = p.UiFont != "" && Fonts.SystemFontFamilies.Any(f => f.Source == p.UiFont) ? new FontFamily(p.UiFont + ", Segoe UI") : Ui.Own; r["UiFont"] = Ui.Font; r["MonoFont"] = new FontFamily(fonts); r["RowHeight"] = Row; r["CodeSize"] = p.CodeSize; Scale.ScaleX = Scale.ScaleY = p.Scale; Glyphs.Fit(); Changed?.Invoke();
+            var p = Prefs.Now;
+            now = Mix(Chosen, p.Colours);
+            Light = Shine(now["Bg"]) > .3;
+            lock (flat)
+                flat.Clear();
+            var r = Application.Current.Resources;
+            foreach (var (k, c) in now)
+            {
+                r[k] = Flat(k);
+                if (live.TryGetValue(k, out var b) && !b.IsFrozen)
+                    b.Color = c;
+            }
+            var fonts = Fonts.SystemFontFamilies.Any(f => f.Source == p.Font) ? p.Font + ", Cascadia Mono, Consolas" : "Cascadia Mono, Consolas";
+            Mono = fonts;
+            CodeSize = p.CodeSize;
+            Row = p.Roomy ? 24 : 20;
+            Ui.Font = p.UiFont != "" && Fonts.SystemFontFamilies.Any(f => f.Source == p.UiFont) ? new FontFamily(p.UiFont + ", Segoe UI") : Ui.Own;
+            r["UiFont"] = Ui.Font;
+            r["MonoFont"] = new FontFamily(fonts);
+            r["RowHeight"] = Row;
+            r["CodeSize"] = p.CodeSize;
+            Scale.ScaleX = Scale.ScaleY = p.Scale;
+            Glyphs.Fit();
+            Changed?.Invoke();
         }
     }
 }

@@ -15,7 +15,7 @@
     <SelfContained>false</SelfContained>
     <AssemblyName>PCEngine</AssemblyName>
     <RootNamespace>PCEngine</RootNamespace>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <Description>Game memory laboratory</Description>
     <ApplicationIcon>..\assets\icon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -34,6 +34,7 @@
     <Resource Include="Fonts\*.ttf" />
     <EmbeddedResource Include="Library\library*.bin" LogicalName="%(Filename)" />
     <EmbeddedResource Include="Library\takes.gz" LogicalName="takes" />
+    <EmbeddedResource Include="Library\known.txt" LogicalName="known" />
     <EmbeddedResource Include="..\THIRD-PARTY-NOTICES.txt" LogicalName="notices" />
     <Content Include="..\build\practice\Practice*.exe" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\build\net\**\*.*" Exclude="..\build\net\**\*.pdb" Link="net\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
