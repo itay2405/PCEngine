@@ -2120,6 +2120,23 @@ namespace PCEngine
                     Put(")");
                     return;
                 }
+                // Mono: the object's first field is its class's table, and the function lies at a fixed place in it
+                if (k.Sharp && to.Is(O.Load) && Split(to.A[0]) is var (t0, ti, to0) && ti == null && (t0.Is(O.Var) && only.TryGetValue(t0.V.Root, out var td) && td.E != null ? td.E : t0) is var tab && tab.Is(O.Load) && Split(tab.A[0]) is var (who, wi, wo) && wi == null && wo == 0 && Class(who) is { } whose && k.Virtual(whose, (int)(to0 / ptr)) is var virt and not 0 && k.Name(virt) is { } vn && e.A.Length > 1)
+                {
+                    int count = k.Sign(virt)?.Count ?? e.A.Length - 1;
+                    E(e.A[1], 15);
+                    Put("->");
+                    Put(vn[(vn.LastIndexOf('.') + 1)..], Tone.Name, virt);
+                    Put("(");
+                    for (int i = 2; i < e.A.Length && i <= count; i++)
+                    {
+                        if (i > 2)
+                            Put(", ");
+                        E(e.A[i], 0, Real(e.A[i]));
+                    }
+                    Put(")");
+                    return;
+                }
                 if (k.Sharp && to.IsNum && k.Name((long)(ulong)to.N) is var plain && (plain == null || plain.StartsWith("Shared")))
                 {
                     int by = Array.FindLastIndex(e.A, x => x.Is(O.Load) && x.A[0].IsNum && k.Name((long)(ulong)x.A[0].N)?.EndsWith("_method") == true);

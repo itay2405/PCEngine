@@ -154,6 +154,60 @@ namespace PCEngine
                 return m.Code = Made(m.Id);
             }
         }
+        int slotAt = -1, slotBit, tableFrom; readonly Dictionary<long, Dictionary<int, GameMethod>> virtuals = new();
+        int SlotOf(long id) => (int)(BitConverter.ToUInt32(p.Read(id + slotAt, 4)) >> slotBit & 0xFFFF);
+        /// <summary>
+        /// Mono: every virtual function has a number, its place in the tables of all classes. Where a function's record keeps it, and where a table begins, is worked out once:
+        /// the four that System.Object has are 0 to 3, System.String has the same ones, and a table is the first place in a class's data with nothing but code.
+        /// </summary>
+        void Slots()
+        {
+            slotAt = 0;
+            var four = new[] { "Equals", "GetHashCode", "ToString" };
+            long[] Of(string cls) => Classes().FirstOrDefault(c => c.Name == cls) is { } c ? four.Select(n => Methods(c.Id).FirstOrDefault(m => m.Name == n && !m.Static && m.Takes.All(t => t.type == "System.Object")) ?? new()).Select(m => m.Id).ToArray() : new long[1];
+            long[] any = Of("System.Object"), text = Of("System.String");
+            if (any.Contains(0) || text.Contains(0))
+                return;
+            for (int at = 0x10; at < 0x40 && slotAt == 0; at += 4)
+                for (int bit = 0; bit <= 16 && slotAt == 0; bit++)
+                {
+                    (slotAt, slotBit) = (at, bit);
+                    var a = any.Select(SlotOf).ToArray();
+                    if (a.Any(x => x > 3) || a.Distinct().Count() < 3 || !text.Select(SlotOf).SequenceEqual(a))
+                        slotAt = 0;
+                }
+            if (slotAt == 0)
+                return;
+            long table = u.Batch(new[] { ("mono_class_vtable", new[] { domain, Classes().First(c => c.Name == "System.String").Id }) })[0];
+            for (int from = 3 * p.PtrSize; from < 0x100 && tableFrom == 0; from += p.PtrSize)
+                if (Enumerable.Range(0, 4).All(i => p.IsCode(Ptr(table + from + i * p.PtrSize))))
+                    tableFrom = from;
+            Log.Write($"virtual functions: numbers at {slotAt:X} bit {slotBit}, tables from {tableFrom:X}");
+        }
+        public long Virtual(long id, int number)
+        {
+            if (il) // there a class's record holds its table, and compiled code reads it at a fixed distance
+                return number > 8 && Ptr(id + (long)number * p.PtrSize) is var c && c != 0 && p.IsCode(c) ? c : 0;
+            lock (gate)
+            {
+                if (slotAt < 0)
+                    Slots();
+                if (slotAt == 0 || tableFrom == 0 || (number -= tableFrom / p.PtrSize) < 0)
+                    return 0;
+                if (!virtuals.TryGetValue(id, out var l))
+                {
+                    virtuals[id] = l = new();
+                    foreach (var m in Methods(id).Where(m => !m.Static && m.Id != 0 && (p.U8(m.Id) & 0x40) != 0))
+                        l.TryAdd(SlotOf(m.Id), m);
+                }
+                if (!l.TryGetValue(number, out var hit))
+                    return 0;
+                long code = Compile(hit);
+                if (code == 0)
+                    starts[code = hit.Id] = hit; // it has no code of its own, only a name
+                return code;
+            }
+        }
         long handleClass;
         /// <summary>Asks for a function's code the way C# itself would, so that one that can't be made ends as an error in the runtime's hands. Asking the compiler directly ends the game then.</summary>
         long Made(long id)
@@ -559,8 +613,6 @@ namespace PCEngine
             var c = Classes().FirstOrDefault(x => x.Name == cls[8..]);
             return c == null ? null : Get(c.Id).Fields.FirstOrDefault(x => x.Static && x.Offset == offset);
         }
-        /// <summary>A class's record holds its table of virtual functions, and compiled code reads it at a fixed distance.</summary>
-        public long Virtual(long id, int number) => il && number > 8 && Ptr(id + (long)number * p.PtrSize) is var c && c != 0 && p.IsCode(c) ? c : 0;
         /// <summary>Names that can be typed: the compiler's own have brackets and bars in them.</summary>
         static string Plain(string s)
         {

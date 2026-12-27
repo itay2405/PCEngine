@@ -46,6 +46,12 @@ namespace PCEngine
                 var names = e.CodeNames();
                 if (w[0] == "il2cpp")
                     Check("functions by name", names.Count > own.Count, $"{names.Count}, {names.Values.Count(n => n.StartsWith("Shared"))} shared, {T()}: {string.Join(", ", names.Values.Where(n => !n.StartsWith("Shared")).Take(3))}");
+                else
+                {
+                    var str = cs.First(c => c.Name == "System.String").Id;
+                    var virt = Enumerable.Range(0, 60).Select(n => e.Virtual(str, n)).Where(v => v != 0).Select(v => e.MethodAt(v)?.Name).ToList();
+                    Check("virtual functions have names", virt.Count(v => v == "ToString") >= 1 && virt.Contains("GetHashCode") && virt.Contains("Equals"), $"{string.Join(" ", virt)}, {T()}");
+                }
                 T();
                 var ideas = Cheats.Find(e, x64: p.Is64);
                 var all_ = e.Names();
