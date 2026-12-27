@@ -52,6 +52,13 @@ namespace PCEngine
                     Is("Lua is found", m != null && (name == "jit" ? m.Shape.Jit != 0 : m.Shape.Name == "Lua " + name), $"{m?.Shape.Name} {m?.Shape.Jit}, {clock.Elapsed.TotalSeconds:0.00} s");
                     if (m == null)
                         continue;
+                    {
+                        var view = LuaView.For(p);
+                        view.Classes();
+                        long hp = view.Cell(LuaView.Parts("G.player.health")), item = view.Cell(LuaView.Parts("G.player.bag[2]"));
+                        Is("a way by names leads to a value", hp != 0 && view.Way(hp) is "G.player.health" or "player.health", $"{hp:X} {view.Way(hp)}");
+                        Is("into a list as well", item != 0 && view.Cell(LuaView.Parts("G.player.bag[99]")) == 0 && view.Cell(LuaView.Parts("G.nobody.health")) == 0, $"{item:X} {view.Way(item)}");
+                    }
                     LuaValue At(params string[] path)
                     {
                         var v = new LuaValue { Kind = LuaKind.Table, To = m.Globals };

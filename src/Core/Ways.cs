@@ -18,6 +18,11 @@ namespace PCEngine
         public static Address To(Shapes s, Proc p, long at)
         {
             var e = s?.Engine;
+            if (e is LuaView lua)
+                return lua.Way(at) is { } its ? new()
+                {
+                    Module = "@" + its
+                } : null;
             if (e is not (UnityView or NetView or ReView or GodotView))
                 return null;
             Address Named(string road) => new()

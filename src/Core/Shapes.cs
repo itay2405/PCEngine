@@ -352,7 +352,11 @@ namespace PCEngine
             catch (BadAddress) { return null; }
         }
         readonly ConcurrentDictionary<long, List<Field>> flat = new(); /// <summary>A class's fields as its objects have them, those of the structures inside included.</summary>
-        public List<Field> Fields(long id) => flat.GetOrAdd(id, _ => Engine.Get(id) is { Fields: not null } c ? Flat(c).ToList() : new());
+        public List<Field> Fields(long id)
+        {
+            List<Field> Now(long k) => Engine.Get(k) is { Fields: not null } c ? Flat(c).ToList() : new();
+            return Engine is LuaView or JsView ? Now(id) : flat.GetOrAdd(id, Now); // there a table gets and loses fields at any time, and they move when it grows
+        }
         Dictionary<string, long> named; long Named(string cls)
         {
             if (named == null)

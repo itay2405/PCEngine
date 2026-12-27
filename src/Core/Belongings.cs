@@ -215,6 +215,8 @@ namespace PCEngine
                         if ((parts[0] == "me" ? u.You() : u.U.Controller()) is var from and not 0)
                             at = Walk(from, null, parts, 1).at;
                     }
+                    else if (S.Shapes?.Engine is LuaView lua)
+                        at = lua.Cell(parts);
                     else if (Ways.Begin(S.Shapes, S.Game, parts) is { at: not 0 } b)
                         at = Walk(b.at, b.f, parts, b.used).at;
                 }

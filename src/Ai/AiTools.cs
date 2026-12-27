@@ -138,6 +138,8 @@ namespace PCEngine
             }
             if (S.Shapes?.Engine is { } en && en.Classes().FirstOrDefault(x => x.Name == s) is { } whole)
                 return (Cheats.One(en, whole.Id).at is var one and not 0 ? one : throw new InvalidOperationException($"No {whole.Name} exists right now."), null);
+            if (parts.Length > 0 && S.Shapes?.Engine is LuaView && Regex.IsMatch(parts[0], "^[A-Za-z_]\\w*$") && parts[0] != "_G" && S.Shapes.Engine.Classes().All(c => c.Name != parts[0]))
+                return Place("_G." + s); // a global variable
             if (S.Shapes?.Engine is not { } e || parts.Length < 2 && s[0] != '/')
                 throw new ArgumentException($"\"{s}\" leads nowhere: {why ?? "it is 0"}");
             long obj = 0;

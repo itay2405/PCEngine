@@ -475,7 +475,7 @@ namespace PCEngine
         /// <summary>What hangs from the player is found again after a restart, so it gets that address instead of a bare one. Looking takes a moment, so it is done aside.</summary>
         void Lasting(Kept k, long at)
         {
-            if (Shapes?.Engine is not (CppView or UnrealView or UnityView or NetView or ReView or GodotView))
+            if (Shapes?.Engine is not (CppView or UnrealView or UnityView or NetView or ReView or GodotView or LuaView))
                 return;
             var (g, looks) = (Game, Shapes);
             Task.Run(() => { try { return looks.Engine is CppView e ? e.Owner(at)?.Way : looks.Engine is UnrealView ? Belongings.Of(looks, g)?.At(at)?.Way : Ways.To(looks, g, at) ?? Ways.Follow(looks, g, at); } catch (Exception x) when (x is BadAddress or InvalidOperationException or TimeoutException or NotSupportedException) { return null; } }).ContinueWith(t => { if (t.Result is { } way) ui.BeginInvoke(() => { if (Game == g && Kept.Contains(k) && !k.Stable && k.At == at && way.Resolve(g) == at) k.MoveTo(way); }); });

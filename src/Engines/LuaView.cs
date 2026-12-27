@@ -252,6 +252,71 @@ namespace PCEngine
             return h;
         }
         /// <summary>The table whose values this lies among, by where it begins and ends: what stands at its beginning may be a plain number.</summary>
+        readonly System.Collections.Concurrent.ConcurrentDictionary<long, string> words = new();
+        /// <summary>Where the value lies right now that a way by names leads to: _G.gold, main.current.player.hp, units[2].level. 0 when nowhere. Only the tables on the way are read, so it can be asked often: a table that grows moves everything in it.</summary>
+        internal long Cell(IReadOnlyList<string> parts)
+        {
+            var at = Cell(parts, words);
+            if (at != 0)
+                return at;
+            words.Clear(); // a text that is gone may have left its place to another
+            return Cell(parts, words);
+        }
+        long Cell(IReadOnlyList<string> parts, System.Collections.Concurrent.ConcurrentDictionary<long, string> known)
+        {
+            long table = M.Globals;
+            for (int i = parts[0] == "_G" ? 1 : 0; i < parts.Count; i++)
+            {
+                if (M.Read(table) is not { } t)
+                    return 0;
+                var key = parts[i];
+                double number = key[0] == '[' && double.TryParse(key.Trim('[', ']'), NumberStyles.Float, CultureInfo.InvariantCulture, out var n) ? n : double.NaN;
+                if (double.IsNaN(number))
+                    key = key.Trim('[', ']', '"');
+                (LuaValue v, long at) hit = default;
+                foreach (var e in M.Entries(t))
+                    if (e.Key.Kind == LuaKind.Number ? e.Key.Number == number : e.Key.Kind == LuaKind.Text && known.GetOrAdd(e.Key.To, M.Text) == key && M.Text(e.Key.To) == key)
+                    {
+                        hit = (e.Value, t.Nodes + e.At);
+                        break;
+                    }
+                if (hit.at == 0 && !double.IsNaN(number))
+                    hit = M.List(t).Where(x => x.number == number).Select(x => (x.value, x.at)).FirstOrDefault();
+                if (hit.at == 0)
+                    return 0;
+                if (i == parts.Count - 1)
+                    return Of(key, hit.v, hit.at, 0, null, true).At;
+                if (hit.v.Kind != LuaKind.Table)
+                    return 0;
+                table = hit.v.To;
+            }
+            return 0;
+        }
+        /// <summary>The way by names to a value, when there is one. Null otherwise.</summary>
+        internal string Way(long at)
+        {
+            Fresh(20);
+            var (o, k) = Around(at);
+            if (k == 0) // found by searching: the table it is in was never opened
+            {
+                Def[] tables;
+                lock (gate)
+                    tables = byTable.Values.ToArray();
+                foreach (var x in tables)
+                    if (M.Read(x.At) is { } t && at >= t.Nodes && at < t.Nodes + (long)t.NodeCount * M.Shape.Node)
+                    {
+                        Home(x.At);
+                        (o, k) = Around(at);
+                        break;
+                    }
+            }
+            if (k == 0 || ById(k) is not { File: null } d || Get(k).Fields.FirstOrDefault(f => (f.Static ? f.At : o + f.Offset) == at) is not { } f)
+                return null;
+            var way = d.Name + (f.Name[0] == '[' ? "" : ".") + f.Name;
+            var parts = Parts(way);
+            return parts.Length > 1 && Cell(parts) == at ? way : null;
+        }
+        internal static string[] Parts(string way) => System.Text.RegularExpressions.Regex.Matches(way, @"[^.\[\]]+|\[[^\]]*\]").Select(m => m.Value).ToArray();
         internal (long o, long k) Around(long at)
         {
             long o = 0;
