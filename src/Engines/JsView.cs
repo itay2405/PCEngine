@@ -422,16 +422,7 @@ namespace PCEngine
             var o = new List<ClassInfo>();
             lock (talking)
             {
-                var names = Array.Empty<string>();
-                try
-                {
-                    names = link.Send("Runtime.globalLexicalScopeNames").GetProperty("names").EnumerateArray().Select(x => x.GetString()).Where(x => Regex.IsMatch(x, @"^[\w$]+$")).ToArray();
-                }
-                catch (NotSupportedException) { }
-                var lex = Good(link.Send("Runtime.evaluate", new
-                {
-                    expression = "[" + string.Join(",", names.Select(n => $"(function(){{try{{return ['{n}',{n}]}}catch(e){{return ['',0]}}}})()")) + "]"
-                }));
+                var lex = Lexical();
                 void Add(JsonElement l, string home)
                 {
                     foreach (var e in l.EnumerateArray())
@@ -481,6 +472,71 @@ namespace PCEngine
             return f;
         }
         public string Word(long names, long value, int size) => names != 1 ? null : value == 0 ? "false" : value == 1 ? "true" : null;
+        /// <summary>The page's own variables that aren't window's: made with let, const and class.</summary>
+        JsonElement Lexical()
+        {
+            var names = Array.Empty<string>();
+            try
+            {
+                names = link.Send("Runtime.globalLexicalScopeNames").GetProperty("names").EnumerateArray().Select(x => x.GetString()).Where(x => Regex.IsMatch(x, @"^[\w$]+$")).ToArray();
+            }
+            catch (NotSupportedException) { }
+            return Good(link.Send("Runtime.evaluate", new
+            {
+                expression = "[" + string.Join(",", names.Select(n => $"(function(){{try{{return ['{n}',{n}]}}catch(e){{return ['',0]}}}})()")) + "]"
+            }));
+        }
+        const string Name = @"[A-Za-z_$][\w$]*", Entry = @"\[(?:\d+|""(?:[^""\\]|\\.)*"")\]"; readonly ConcurrentDictionary<string, (long at, long when)> cells = new();
+        /// <summary>The way by names to a value of the mirror, from one of the page's variables: Game.player.health. Null when only something without a name leads there.</summary>
+        internal string Way(long at)
+        {
+            if (Around(at) is not { Dead: false } h || Info(h).Fields.FirstOrDefault(f => h.At + f.Offset == at) is not { } f)
+                return null;
+            JsonElement road;
+            lock (talking)
+            {
+                var lex = Lexical();
+                road = Ask("road", h.Id, lex);
+                Drop(lex);
+            }
+            if (road.GetString() is not { Length: > 0 } to)
+                return null;
+            var way = to + (Regex.IsMatch(f.Name, "^" + Name + "$") ? "." + f.Name : f.Name[0] == '[' ? f.Name : "[" + JsonSerializer.Serialize(f.Name) + "]");
+            if (Find(way) != at)
+                return null;
+            cells[way] = (at, Environment.TickCount64);
+            return way;
+        }
+        /// <summary>Where such a way leads right now. It is read again about once a second, aside: the page may be busy, and whoever asks may be the window.</summary>
+        internal long Reach(string way)
+        {
+            var has = cells.TryGetValue(way, out var c);
+            if (!has || Environment.TickCount64 - c.when > 1000)
+            {
+                cells[way] = (c.at, Environment.TickCount64);
+                System.Threading.Tasks.Task.Run(() =>
+                {
+                    long now = 0;
+                    try
+                    {
+                        now = Find(way);
+                    }
+                    catch (Exception e) when (e is FormatException or NotSupportedException or InvalidOperationException or TimeoutException or BadAddress) { }
+                    cells[way] = (now, Environment.TickCount64);
+                });
+            }
+            return c.at;
+        }
+        /// <summary>Only names, points and entries: a way from somebody else's table can't run anything in the game.</summary>
+        long Find(string way)
+        {
+            if (Regex.Match(way, $@"^({Name}(?:\.{Name}|{Entry})*?)(?:\.({Name})|({Entry}))$") is not { Success: true } m || Meant(Talk(m.Groups[1].Value, 0)) is not (var o and not 0) || Around(o) is not { } h)
+                return 0;
+            Fetch(new[] { h });
+            var last = m.Groups[2].Success ? m.Groups[2].Value : m.Groups[3].Value;
+            var word = last[0] == '[' && last[1] == '"' ? JsonSerializer.Deserialize<string>(last[1..^1]) : last;
+            return Info(h).Fields.FirstOrDefault(f => f.Name == word || f.Name == last) is { } f ? h.At + f.Offset : 0;
+        }
         ClassInfo Info(Held h)
         {
             if (h.Cells == null)
@@ -599,7 +655,7 @@ namespace PCEngine
             {
                 var f = Good(link.Send("Runtime.evaluate", new
                 {
-                    expression = $"(function(it,fn){{return fn.call(it{string.Concat(given.Select(g => "," + (g.Trim() == "" ? "undefined" : IEngine.Bare(g) ? $"(function(){{try{{return {g}}}catch(e){{return '{g.Trim()}'}}}})()" : g)))})}})"
+                    expression = $"(function(it,fn){{return fn.call(it{string.Concat(given.Select(g => "," + (g.Trim() == "" ? "undefined" : IEngine.Bare(g) ? $"(function(){{try{{var v={g};if(v!==undefined)return v}}catch(e){{}}return '{g.Trim()}'}})()" : g)))})}})"
                 }));
                 var r = Do("run", false, f, it, (int)m.Id);
                 return Tell(r);
@@ -615,6 +671,15 @@ namespace PCEngine
             var s = Ask("tell", r).GetString();
             Drop(r);
             return s;
+        }
+        /// <summary>The object a variable of the page holds under any name it has there: $SM is StateManager. 0 when it is none.</summary>
+        internal long Variable(string name)
+        {
+            try
+            {
+                return Regex.IsMatch(name, @"^[A-Za-z_$][\w$]*$") ? Meant(Talk(name, 0)) : 0;
+            }
+            catch (FormatException) { return 0; }
         }
         public string Talk(string code, long it)
         {

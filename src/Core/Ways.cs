@@ -23,6 +23,11 @@ namespace PCEngine
                 {
                     Module = "@" + its
                 } : null;
+            if (e is JsView js)
+                return js.Way(at) is { } road ? new()
+                {
+                    Module = "@" + road
+                } : null;
             if (e is not (UnityView or NetView or ReView or GodotView))
                 return null;
             Address Named(string road) => new()

@@ -26,6 +26,8 @@ namespace PCEngine
         public event Action<string, JsonElement> Told; public string Title { get; private set; } = "JavaScript"; public bool Alive => !dead;
         /// <summary>What lets a page that stands still go on, when only the page itself can say so. shortcut: the call it stood in then runs to its end, because NW.js never wakes up from a cancelled one or cancels something else; look again when a newer NW.js is out.</summary>
         public string Go => Title.StartsWith("NW.js") ? $"window['{word}'].go()" : null;
+        /// <summary>Where the script keeps what it has in the page of an NW.js game.</summary>
+        public string Mine => Title.StartsWith("NW.js") ? $"window['{word}']" : null;
         int Port => ((IPEndPoint)door.LocalEndpoint).Port;
 
         /// <summary>What both kinds of game share: the line to PCEngine. "send" runs a debugger command and answers with a promise.</summary>

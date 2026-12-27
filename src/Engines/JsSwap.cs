@@ -136,6 +136,8 @@ namespace PCEngine
             string frame = $"{parts[0]}.{parts[1]}.0", name = Regex.Match(old, @"^(?:async\s+)?function\s*\*?\s*([\w$]+)") is { Success: true } m ? m.Groups[1].Value : null;
             // the name is only given to the new one when it really means the old one there. "super" looks where the function sits, so the new one gets the same parent
             string js = "(()=>{const pceNew=" + Whole(now, plain) + ";let pceBound=false;" + (name == null ? "" : $"try{{if(typeof {name}=='function'&&Function.prototype.toString.call({name})==={JsonSerializer.Serialize(old)}){{{name}=pceNew;pceBound={name}===pceNew}}}}catch(e){{}}") + "return{f:pceNew,bound:pceBound}})()";
+            if (link.Mine is { } mine && Quietly(fid, js, mine) is { } quiet)
+                return Placed(f, quiet, id, plain);
             // "resume" and its kind overtake the other commands on their way to the page, so it may only be sent once the page really stands still
             var bp = link.Send("Debugger.setBreakpointOnFunctionCall", new
             {
@@ -179,7 +181,60 @@ namespace PCEngine
                 }
             }
             finally { link.Send("Debugger.setSkipAllPauses", new { skip = true }); link.Send("Debugger.removeBreakpoint", new { breakpointId = bp }); }
+            return Placed(f, Good(r), id, plain);
+        }
+        /// <summary>
+        /// NW.js: the page can't be stopped and cancelled from outside. So the new function is made while the browser asks whether to stop at the start of the old one, and that question takes longer than the call is allowed to:
+        /// nothing of the old function runs. Null in versions that don't ask; the old function then runs once.
+        /// </summary>
+        JsonElement? Quietly(string fid, string js, string mine)
+        {
+            string bp;
+            try
+            {
+                bp = link.Send("Debugger.setBreakpointOnFunctionCall", new
+                {
+                    objectId = fid,
+                    condition = $"(function(m){{if(m.did)return false;m.did=1;try{{m.made={js}}}catch(e){{m.made={{x:String(e)}}}}for(var t=Date.now();Date.now()-t<450;);return false}})({mine})"
+                }).GetProperty("breakpointId").GetString();
+            }
+            catch (NotSupportedException) { return null; }
+            try
+            {
+                Drop(link.Send("Runtime.callFunctionOn", new
+                {
+                    objectId = helper,
+                    functionDeclaration = $"function(f){{{mine}.old=f}}",
+                    arguments = new[] { new { objectId = fid } }
+                }).GetProperty("result"));
+                link.Together(8000, ("Debugger.setSkipAllPauses", new
+                {
+                    skip = false
+                }), ("Runtime.evaluate", new
+                {
+                    expression = $"{mine}.old.call(undefined)",
+                    timeout = 300
+                }));
+            }
+            finally { link.Send("Debugger.setSkipAllPauses", new { skip = true }); link.Send("Debugger.removeBreakpoint", new { breakpointId = bp }); }
+            var r = link.Send("Runtime.evaluate", new
+            {
+                expression = $"(function(m){{var r=m.made;delete m.made;delete m.did;delete m.old;return r}})({mine})"
+            });
             r = Good(r);
+            if (!r.TryGetProperty("objectId", out var o))
+                return null;
+            var x = Good(link.Send("Runtime.callFunctionOn", new
+            {
+                objectId = o.GetString(),
+                functionDeclaration = "function(){return this.x||''}",
+                returnByValue = true
+            })).GetProperty("value").GetString();
+            return x == "" ? r : throw new NotSupportedException("The new function couldn't be put in: " + x);
+        }
+        /// <summary>The new function out of what was made for it, sitting where the old one sat.</summary>
+        (JsonElement f, bool bound) Placed(JsonElement f, JsonElement r, int id, bool plain)
+        {
             JsonElement On(string code, bool value) => Good(link.Send("Runtime.callFunctionOn", new
             {
                 objectId = r.GetProperty("objectId").GetString(),

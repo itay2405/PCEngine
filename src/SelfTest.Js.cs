@@ -114,6 +114,8 @@ namespace PCEngine
                     Is("functions", M("Player", "takeHit").Sign == "takeHit(amount, weak)" && M("Boss", "takeHit").Owner == "Player" && M("Player", "count").Static && M("Enemy", "hurt").Written);
                     Is("a text needs no quotes in a call, and values can be left out", e.Invoke(M("Player", "rename"), hero, new[] { "stores.wood" }).Contains("stores.wood") && e.Invoke(M("Player", "rename"), hero, new[] { "Zed" }).Contains("Zed") && !IEngine.Bare("true") && !IEngine.Bare("a b"), e.Invoke(M("Player", "rename"), hero, new[] { "'Knight'" }));
                     Is("called", e.Invoke(M("Player", "takeHit"), hero, new[] { "10", "1.5" }) == "15" && e.Invoke(M("Player", "count"), 0, Array.Empty<string>()) == "2" && Wait(() => Now().StartsWith("85.5 999 1 ")), Now());
+                    Is("a way by names leads to a value and back", e.Way(hero + F("gold").Offset) == "Game.player.gold" && Wait(() => e.Reach("Game.player.gold") == hero + F("gold").Offset) && e.Reach("alert(1)") == 0 && e.Way(e.Meant(e.Talk("Game.player.bag", 0)) + 16) is "Game.player.bag[1]", e.Way(hero + F("gold").Offset) + " " + e.Way(e.Meant(e.Talk("Game.player.bag", 0)) + 16));
+                    Is("another name for the same object", e.Talk("$other = Game.player", 0) != "" && e.Variable("$other") == hero && e.Variable("noSuchName") == 0 && e.Variable("1+1") == 0);
                     Is("the console", e.Talk("it.gold", hero) == "999" && e.Talk("let q1 = 5; q1 + 1", hero) == "6" && e.Meant(e.Talk("it", hero)) == hero && e.Talk("it.nothing", hero) == "Done.", e.Talk("it", hero));
                     string Fail(Action a)
                     {
@@ -140,6 +142,14 @@ namespace PCEngine
                         why = e.Rewrite(K("Player").Id, e.Original(K("Player").Id));
                         e.Invoke(M("Player", "takeHit"), hero, new[] { "10", "1.5" });
                         Is("and put back", why == null && e.Original(K("Player").Id) == null && Wait(() => Now().StartsWith("85.5 999 3 ")), why + " " + Now());
+                    }
+                    {
+                        string had = e.Talk("secret.gems", 0), now = e.Source(K("Player").Id);
+                        why = e.Rewrite(K("Player").Id, now.Replace("return n * 2;", "return n * 3;"));
+                        var three = e.Talk("reward.toString().includes('n * 3')", 0);
+                        var back = e.Rewrite(K("Player").Id, now);
+                        Is("putting a new function in runs nothing of the old one", why == null && back == null && three == "true" && e.Talk("secret.gems", 0) == had && e.Talk("reward(4)", 0) == "8", $"{why} {back} {three} {had} > {e.Talk("secret.gems", 0)}");
+                        e.Talk("secret.gems -= 1000", 0);
                     }
                     {
                         var th = M("Player", "takeHit");

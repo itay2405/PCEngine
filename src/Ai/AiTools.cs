@@ -109,7 +109,7 @@ namespace PCEngine
         ClassInfo ClassOf(string n)
         {
             var all = E.Classes();
-            return all.FirstOrDefault(c => c.Name == n) ?? all.FirstOrDefault(c => string.Equals(c.Name, n, StringComparison.OrdinalIgnoreCase)) ?? all.FirstOrDefault(c => c.Name?.EndsWith("." + n, StringComparison.OrdinalIgnoreCase) == true);
+            return all.FirstOrDefault(c => c.Name == n) ?? all.FirstOrDefault(c => string.Equals(c.Name, n, StringComparison.OrdinalIgnoreCase)) ?? all.FirstOrDefault(c => c.Name?.EndsWith("." + n, StringComparison.OrdinalIgnoreCase) == true) ?? (E is JsView js && js.Variable(n) is var held and not 0 ? all.FirstOrDefault(c => c.Name == js.NameAt(held)) : null);
         }
         ClassInfo Class(string n) => ClassOf(n) ?? throw new ArgumentException($"There is no class {n}." + (E.Classes().Where(c => Has(c.Name, n)).OrderBy(c => c.Name.Length).Take(6).Select(c => c.Name).ToList() is { Count: > 0 } l ? " Close: " + string.Join(", ", l) : ""));
 
@@ -138,6 +138,8 @@ namespace PCEngine
             }
             if (S.Shapes?.Engine is { } en && en.Classes().FirstOrDefault(x => x.Name == s) is { } whole)
                 return (Cheats.One(en, whole.Id).at is var one and not 0 ? one : throw new InvalidOperationException($"No {whole.Name} exists right now."), null);
+            if (parts.Length == 1 && S.Shapes?.Engine is JsView js && js.Variable(s) is var held and not 0)
+                return (held, null);
             if (parts.Length > 0 && S.Shapes?.Engine is LuaView && Regex.IsMatch(parts[0], "^[A-Za-z_]\\w*$") && parts[0] != "_G" && S.Shapes.Engine.Classes().All(c => c.Name != parts[0]))
                 return Place("_G." + s); // a global variable
             if (S.Shapes?.Engine is not { } e || parts.Length < 2 && s[0] != '/')
