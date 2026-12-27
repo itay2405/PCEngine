@@ -458,9 +458,9 @@ namespace PCEngine
             for (int i = 0; i < m.Takes.Count; i++)
                 if (m.Takes[i].kind != Kind.Pointer && S.Tools.WordsOf(m.Takes[i].type) is { } l)
                     words[i] = l;
-            string First((string name, string type, Kind kind) t, int i) => words.TryGetValue(i, out var l) ? l.OrderBy(x => x.Key).First().Value : t.type == "System.Boolean" ? "true" : t.type == "System.String" ? "\"\"" : t.type == null ? "nil" : t.kind == Kind.Pointer ? "null" : t.kind == Kind.Auto ? "0, 0, 0" : "1";
+            string First((string name, string type, Kind kind) t, int i) => words.TryGetValue(i, out var l) ? l.OrderBy(x => x.Key).First().Value : t.type == "System.Boolean" ? "true" : t.type == "System.String" ? "\"\"" : t.type == null ? S.Shapes?.Engine is JsView ? "null" : "nil" : t.kind == Kind.Pointer ? "null" : t.kind == Kind.Auto ? "0, 0, 0" : "1";
             var title = $"Call {m.Sign}" + (m.Asks > 1 ? ", with ; between the values" : "") + string.Concat(words.Select(x => $"\n{m.Takes[x.Key].name}: {string.Join(", ", x.Value.Values.Take(24))}{(x.Value.Count > 24 ? $" and {x.Value.Count - 24} more" : "")}"));
-            W.Ask(title, string.Join("; ", m.Takes.Select((t, i) => (t, i)).Where(x => !m.Out(x.i)).Select(x => First(x.t, x.i))), Fields, new Rect(20, 20, 0, 0), t => { var given = t.Split(';'); if (given.Length != m.Asks) return $"It takes {m.Asks} values, with ; between them."; Go(t, m); return null; });
+            W.Ask(title, string.Join("; ", m.Takes.Select((t, i) => (t, i)).Where(x => !m.Out(x.i)).Select(x => First(x.t, x.i))), Fields, new Rect(20, 20, 0, 0), t => { var given = t.Split(';'); if (given.Length != m.Asks && !(S.Shapes?.Engine?.Loose == true && given.Length < m.Asks)) return $"It takes {m.Asks} values, with ; between them."; Go(t, m); return null; });
         }
         public string Answer
         {

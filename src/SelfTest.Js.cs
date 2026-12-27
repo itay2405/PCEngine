@@ -112,6 +112,7 @@ namespace PCEngine
                     Is("where to start", e.Roots().Any(r => r.name == "Game") && e.Roots().Any(r => r.name == "secret"), string.Join(" ", e.Roots().Select(r => r.name)));
                     GameMethod M(string c, string n) => e.Methods(K(c).Id).First(x => x.Name == n);
                     Is("functions", M("Player", "takeHit").Sign == "takeHit(amount, weak)" && M("Boss", "takeHit").Owner == "Player" && M("Player", "count").Static && M("Enemy", "hurt").Written);
+                    Is("a text needs no quotes in a call, and values can be left out", e.Invoke(M("Player", "rename"), hero, new[] { "stores.wood" }).Contains("stores.wood") && e.Invoke(M("Player", "rename"), hero, new[] { "Zed" }).Contains("Zed") && !IEngine.Bare("true") && !IEngine.Bare("a b"), e.Invoke(M("Player", "rename"), hero, new[] { "'Knight'" }));
                     Is("called", e.Invoke(M("Player", "takeHit"), hero, new[] { "10", "1.5" }) == "15" && e.Invoke(M("Player", "count"), 0, Array.Empty<string>()) == "2" && Wait(() => Now().StartsWith("85.5 999 1 ")), Now());
                     Is("the console", e.Talk("it.gold", hero) == "999" && e.Talk("let q1 = 5; q1 + 1", hero) == "6" && e.Meant(e.Talk("it", hero)) == hero && e.Talk("it.nothing", hero) == "Done.", e.Talk("it", hero));
                     string Fail(Action a)

@@ -568,6 +568,7 @@ namespace PCEngine
                 }
             }
         }
+        public bool Loose => true;
         public string Invoke(GameMethod m, long self, IReadOnlyList<string> given)
         {
             var f = fns[(int)m.Id - 1];
@@ -578,7 +579,7 @@ namespace PCEngine
                 throw new NotSupportedException("The game has thrown that function away.");
             try
             {
-                var r = Runner.Run($"local it,fn=... return fn({string.Join(", ", (f.Self ? new[] { "it" } : Array.Empty<string>()).Concat(given.Select(g => g.Trim() == "" ? "nil" : g)))})", it, f.Value);
+                var r = Runner.Run($"local it,fn=... return fn({string.Join(", ", (f.Self ? new[] { "it" } : Array.Empty<string>()).Concat(given.Select(g => g.Trim() == "" ? "nil" : IEngine.Bare(g) ? $"(function() local ok,v=pcall(function() return {g} end) if ok and v~=nil then return v end return '{g.Trim()}' end)()" : g)))})", it, f.Value);
                 return r == "" ? "Done." : r;
             }
             catch (FormatException e) { throw new NotSupportedException(e.Message); }

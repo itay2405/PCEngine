@@ -50,6 +50,10 @@ namespace PCEngine
         {
             get;
         } /// <summary>Its code was C#. Its code is made while the game runs. A file with library code, not the game's.</summary>
+        /// <summary>Whether a function can be called with fewer values than it takes, as in Lua and JavaScript.</summary>
+        bool Loose => false;
+        /// <summary>A value of a call that is written like a word, not like code: it may be a text without its quotes.</summary>
+        static bool Bare(string given) => System.Text.RegularExpressions.Regex.IsMatch(given.Trim(), @"^[A-Za-z_][\w.]*$") && given.Trim() is not ("true" or "false" or "nil" or "null" or "undefined" or "it" or "NaN" or "Infinity");
         bool Sharp => false; bool Unreal => false; bool Makes => false; /* functions can move while the game runs */ bool Moves => false; void Forget()
         {
         }

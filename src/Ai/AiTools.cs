@@ -413,7 +413,7 @@ namespace PCEngine
             else if (int.TryParse(game, out var pid))
                 q = Process.GetProcessById(pid);
             else
-                q = Process.GetProcessesByName(Regex.Replace(game, @"\.exe$", "", RegexOptions.IgnoreCase)).OrderByDescending(x => x.MainWindowHandle != IntPtr.Zero).ThenByDescending(x => JsLink.Leads(x.Id)).ThenByDescending(x => x.WorkingSet64).FirstOrDefault() ?? throw new ArgumentException($"No {game} runs. Use games to see what does.");
+                q = Process.GetProcessesByName(Regex.Replace(game, @"\.exe$", "", RegexOptions.IgnoreCase)).OrderByDescending(x => x.MainWindowHandle != IntPtr.Zero).ThenByDescending(x => JsLink.Leads(x)).ThenByDescending(x => x.WorkingSet64).FirstOrDefault() ?? throw new ArgumentException($"No {game} runs. Use games to see what does.");
             if (On(() => S.Game?.Process?.Id) != q.Id)
                 Tell(() => { if (MainWindow.Now is { } w) return w.OpenGame(q) ? true : throw new InvalidOperationException(w.ToastText.Text); try { S.Open(q); return true; } catch (Win32Exception e) when (e.NativeErrorCode == 5) { throw new InvalidOperationException("Windows doesn't let PCEngine in. The game runs as administrator (then PCEngine and the AI's program have to as well), or it protects itself."); } });
             for (int i = 0; i < 600 && S.EngineNote == "Reading the engine\u2026"; i++)
@@ -723,7 +723,7 @@ namespace PCEngine
             var m = Method(a.Must("function"), with.Length);
             if (m.Abstract || m.Generic)
                 throw new InvalidOperationException(m.Name + " can't be called by itself.");
-            if (with.Length != m.Takes.Count && with.Length != m.Asks && E is not RedView /* knows which can be left out */)
+            if (with.Length != m.Takes.Count && with.Length != m.Asks && !(E.Loose && with.Length < m.Takes.Count) && E is not RedView /* knows which can be left out */)
                 throw new ArgumentException(m.Wants);
             long on = 0;
             int among = 1;

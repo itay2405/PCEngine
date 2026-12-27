@@ -585,6 +585,7 @@ namespace PCEngine
             var c = Classes().FirstOrDefault(x => x.Name == full[..cut]);
             return c == null ? null : Methods(c.Id).FirstOrDefault(m => m.Name == full[(cut + 1)..]);
         }
+        public bool Loose => true;
         public string Invoke(GameMethod m, long self, IReadOnlyList<string> given)
         {
             int it = 0;
@@ -598,7 +599,7 @@ namespace PCEngine
             {
                 var f = Good(link.Send("Runtime.evaluate", new
                 {
-                    expression = $"(function(it,fn){{return fn.call(it{string.Concat(given.Select(g => "," + (g.Trim() == "" ? "undefined" : g)))})}})"
+                    expression = $"(function(it,fn){{return fn.call(it{string.Concat(given.Select(g => "," + (g.Trim() == "" ? "undefined" : IEngine.Bare(g) ? $"(function(){{try{{return {g}}}catch(e){{return '{g.Trim()}'}}}})()" : g)))})}})"
                 }));
                 var r = Do("run", false, f, it, (int)m.Id);
                 return Tell(r);

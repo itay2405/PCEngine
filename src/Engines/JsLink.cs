@@ -57,11 +57,17 @@ namespace PCEngine
             }
             catch (FileNotFoundException) { return null; }
         }
-        /// <summary>The one of a browser game's processes that the others belong to.</summary>
-        public static bool Leads(int pid)
+        /// <summary>The one of a browser game's processes that the others belong to: in NW.js the one that started first.</summary>
+        public static bool Leads(Process q)
         {
-            using var h = Handler(pid);
-            return h != null;
+            using var h = Handler(q.Id);
+            if (h != null)
+                return true;
+            try
+            {
+                return q.Modules.Cast<ProcessModule>().Any(m => m.ModuleName.Equals("nw.dll", StringComparison.OrdinalIgnoreCase)) && Process.GetProcessesByName(q.ProcessName).All(x => x.StartTime >= q.StartTime);
+            }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { return false; }
         }
         static bool Has(Proc p, string dll) => p.Mod(dll) != null;
         /// <summary>Whether the game is a web page PCEngine can talk to.</summary>
@@ -169,11 +175,10 @@ namespace PCEngine
             var name = p.Process.ProcessName;
             string dir = Path.GetDirectoryName(p.PathOf(p.Main));
             var tried = 0;
-            foreach (var q in Process.GetProcessesByName(name))
+            // a page that is hidden or has nothing to do runs a function only now and then: ask again before giving up
+            foreach (var q in Enumerable.Range(0, 5).SelectMany(round => round > 0 && tried == 0 ? Array.Empty<Process>() : Process.GetProcessesByName(name)))
                 using (q)
                 {
-                    if (q.Id == p.Process.Id)
-                        continue;
                     Proc r;
                     try
                     {

@@ -146,6 +146,7 @@ namespace PCEngine
                     Try("G.player.guarded = false");
                     GameMethod F(string c, string n) => e.Methods(K(c).Id).First(x => x.Name == n);
                     Is("functions", F("Player", "takeHit").Sign == "takeHit(amount, weak)" && F("Boss", "takeHit").Owner == "Player" && F("game.lua", "update").Written);
+                    Is("a text needs no quotes in a call, and values can be left out", e.Invoke(F("Player", "rename"), hg, new[] { "stores.wood" }).Contains("stores.wood") && e.Invoke(F("Player", "rename"), hg, new[] { "Zed" }).Contains("Zed") && !IEngine.Bare("true") && !IEngine.Bare("a b"), e.Invoke(F("Player", "rename"), hg, new[] { "'Knight'" }));
                     Is("called", e.Invoke(F("Player", "takeHit"), hg, new[] { "10", "1" }) == "10" && e.Invoke(F("Player", "count"), 0, Array.Empty<string>()) == "2");
                     Is("the console", e.Talk("it.gold", hg) is "999" or "999.0" && e.Talk("it.gold = 5", hg) == "Done." && e.Meant(e.Talk("G.player", 0)) == hg, e.Talk("it.gold", hg) + " " + e.Talk("G.player", 0));
                     var real = File.ReadAllText(Path.Combine(root, "hero.lua")).Replace("\r", "");
