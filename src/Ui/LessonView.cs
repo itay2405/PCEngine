@@ -214,7 +214,7 @@ namespace PCEngine
             (hints, told) = (3, true);
             Fill();
         }
-        static readonly Dictionary<string, string> games = new() { ["practice"] = "Practice game", ["workshop"] = "Workshop", ["assaultcube"] = "AssaultCube", ["any"] = "Any game", ["none"] = "No game needed" };
+        static readonly Dictionary<string, string> games = new() { ["practice"] = "Practice game", ["workshop"] = "Workshop", ["assaultcube"] = "AssaultCube", ["daggerfall"] = "Daggerfall Unity", ["rpgdemo"] = "Godot's role-playing demo", ["thrive"] = "Thrive", ["snkrx"] = "SNKRX", ["adarkroom"] = "A Dark Room", ["any"] = "Any game", ["none"] = "No game needed" };
         void Read(Lesson l)
         {
             var o = progress[l];
@@ -319,7 +319,7 @@ namespace PCEngine
                 foot.Children.Add(more);
             }
             if (!o.Done)
-                foot.Children.Add(tests.ContainsKey(l.Id) || l.Room != null
+                foot.Children.Add(tests.ContainsKey(l.Id) || Named.ContainsKey(l.Id) || l.Room != null
                     ? new TextBlock { Text = "PCEngine is watching the game, and ticks this off by itself.", FontSize = 11.5, Foreground = Ui.Brush("Faint"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center }
                     : Left(Bits.Word("I did it", "This is something only you can see", () => Finish(l))));
             if (foot.Children.Count > 0)
@@ -347,6 +347,8 @@ namespace PCEngine
                 "practice" when !Practice => Open("Open the practice game", () => W.OpenPractice()),
                 "workshop" when !Workshop => Open("Open the workshop", () => W.OpenPractice("Workshop64.exe")),
                 "assaultcube" when !Arena.Runs(S.Game) => Words("This one is played in AssaultCube, against bots. [How to get and start it](lesson:play-against-bots)", 12.5, "Warn"),
+                "daggerfall" when S.Game?.Name != "DaggerfallUnity" => Words(l.Id == "a-dungeon-of-your-own" ? "This one is played in Daggerfall Unity. The steps say how to get it." : "This one is played in Daggerfall Unity. [How to get and start it](lesson:a-dungeon-of-your-own)", 12.5, "Warn"),
+                "rpgdemo" or "thrive" or "snkrx" or "adarkroom" when S.Game == null => Words($"This one is played in {games[l.Game]}. It costs nothing, and the steps say how to get it.", 12.5, "Warn"),
                 "any" when S.Game == null => Words("Open a game first: [choose one](pce:games).", 12.5, "Warn"),
                 _ => null
             };

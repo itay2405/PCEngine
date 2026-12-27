@@ -134,7 +134,7 @@ namespace PCEngine
                     await Pick("DB_PartOfTheTeam");
                     ex.FindClick(null, null);
                     Check("a fact is an object", await Until(() => ex.Live.Items.Count == 1, 4000), ex.Live.Items.Count + "");
-                    w.Inspect(Convert.ToInt64((string)ex.Live.Items[0], 16));
+                    w.Inspect(((ExplorePage.LiveItem)ex.Live.Items[0]).At);
                     await Task.Delay(600);
                     Pic($"u{++n}");
                     Check("the game goes on", !q.HasExited);
@@ -1834,7 +1834,7 @@ namespace PCEngine
                 w.UpdateLayout();
                 Check("class names are drawn", Drawn(ex.List).Contains("Player"));
                 ex.FindClick(null, null);
-                Check("the player is found by class", await Until(() => ex.Live.Items.Cast<string>().Contains(H(1).ToString("X"))));
+                Check("the player is found by class", await Until(() => ex.Live.Items.Cast<ExplorePage.LiveItem>().Any(x => x.At == H(1))));
                 Pic("13-classes");
 
                 // the layout and the notes survive

@@ -17,6 +17,15 @@ namespace PCEngine
                 get => v; set => Set(ref v, value);
             }
         }
+        /// <summary>A living object: what it is called, and what a player would watch in it.</summary>
+        public class LiveItem : Row
+        {
+            string says = "";
+            public long At; public string Place => At.ToString("X"); public string Says
+            {
+                get => says; set => Set(ref says, value);
+            }
+        }
         /// <summary>A function of the class.</summary>
         public class MethodItem
         {
@@ -65,9 +74,10 @@ namespace PCEngine
                 FindClick(null, null);
                 return;
             }
-            Live.ItemsSource = new[] { of.ToString("X") };
+            Live.ItemsSource = new List<LiveItem> { new() { At = of } };
             Live.SelectedIndex = 0;
             LiveText.Text = "What you call here is called on this object:";
+            Tell();
             if (Fields.Items.OfType<HeadItem>().FirstOrDefault(h => h.Text == "Functions") is { } head)
             {
                 Fields.ScrollIntoView(Fields.Items[^1]); // so that the heading comes to stand at the top
@@ -215,6 +225,8 @@ namespace PCEngine
             catch (Exception x) when (x is BadAddress or TimeoutException or System.ComponentModel.Win32Exception) { S.Say("This class couldn't be read: " + x.Message); return; }
             if (List.SelectedItem != asked)
                 return;
+            if (picked != null && picked.Name != i.Name)
+                Member.Clear(); // what was looked for in the last class would hide most of this one
             picked = i;
             Detail.Visibility = Visibility.Visible;
             if (Lower.Height.Value == 0)
@@ -230,7 +242,8 @@ namespace PCEngine
             LiveText.Text = "";
             Beat();
         }
-        public async void FindClick(object s, RoutedEventArgs e)
+        public void FindClick(object s, RoutedEventArgs e) => _ = Find();
+        async Task Find()
         {
             var c = picked;
             var eng = S.Shapes?.Engine;
@@ -247,23 +260,56 @@ namespace PCEngine
             FindB.IsEnabled = true;
             if (picked != c)
                 return;
-            Live.ItemsSource = l.Select(a => a.ToString("X")).ToList();
+            Live.ItemsSource = l.Select(a => new LiveItem { At = a }).ToList();
+            Tell();
+            if (l.Count > 1 && Lower.Height is { IsStar: true, Value: 1.2 })
+                Lower.Height = new GridLength(2.4, GridUnitType.Star); // room for them and for the fields
             LiveText.Text = l.Count == 0 ? "None exist right now. The game may make one later: when a level loads, or when you meet that enemy." : l.Count == 1 ? "One object. Double-click to open it." : $"{l.Count} objects. Double-click one to open it.";
         }
         void LiveOpen(object s, MouseButtonEventArgs e)
         {
-            if (Live.SelectedItem is string a)
-                W.Inspect(Convert.ToInt64(a, 16));
+            if (Live.SelectedItem is LiveItem a)
+                W.Inspect(a.At);
+        }
+        bool telling;
+        /// <summary>Forty addresses don't say which one is the rat: its name, and its health, do.</summary>
+        async void Tell()
+        {
+            if (telling || Live.ItemsSource is not List<LiveItem> l || S.Shapes is not { } sh)
+                return;
+            telling = true;
+            var game = S.Game;
+            var all = fields.Select(f => f.F).Where(f => !f.Static && f.Via == 0).ToList();
+            var called = all.Where(f => Cheats.Words(f.Name) is var w && w.Length is 1 or 2 && w[^1] is "name" or "title" or "label").Take(1);
+            var told = called.Concat(all.Where(f => f.Kind is Kind.Int16 or Kind.Int32 or Kind.Int64 or Kind.Float or Kind.Double && Cheats.Watched(f.Name)).Take(3)).ToList();
+            string mine = picked?.Name;
+            var says = await Task.Run(() => l.Select(x =>
+            {
+                var o = new List<string>();
+                try
+                {
+                    if (sh.Engine?.NameAt(x.At) is { } n && n != mine)
+                        o.Add(n);
+                    foreach (var f in told)
+                        if (game.TryRead(x.At + f.Offset, Values.Size(f.Kind, game.PtrSize), out var b) && sh.Show(f, b) is { Length: > 0 } v)
+                            o.Add(f.Kind is Kind.Pointer or Kind.Text or Kind.Bytes ? v.Trim('"') : f.Name + " " + v);
+                }
+                catch (Exception e) when (e is BadAddress or InvalidOperationException or TimeoutException) { }
+                return string.Join("   ", o);
+            }).ToList());
+            for (int i = 0; i < l.Count; i++)
+                l[i].Says = says[i];
+            telling = false;
         }
         void LivePicked(object s, SelectionChangedEventArgs e)
         {
-            if (Live.SelectedItem is string a)
-                S.Go(Convert.ToInt64(a, 16), this);
+            if (Live.SelectedItem is LiveItem a)
+                S.Go(a.At, this);
         }
         void LiveKey(object s, KeyEventArgs e)
         {
-            if (e.Key == Key.Enter && Live.SelectedItem is string a)
-                W.Inspect(Convert.ToInt64(a, 16));
+            if (e.Key == Key.Enter && Live.SelectedItem is LiveItem a)
+                W.Inspect(a.At);
         }
         void MemberChanged(object s, TextChangedEventArgs e) => Members();
         void Members()
@@ -307,7 +353,7 @@ namespace PCEngine
             var (c, e) = (picked, S.Shapes?.Engine);
             if (e == null || c == null)
                 return;
-            long on = Live.SelectedItem is string a ? Convert.ToInt64(a, 16) : 0;
+            long on = Live.SelectedItem is LiveItem a ? a.At : 0;
             int among = 1;
             try
             {
@@ -327,6 +373,16 @@ namespace PCEngine
             if (among > 1)
                 S.Say($"This is one of {(among >= 60 ? "many" : among)}. Find live objects shows them all.");
         }
+        /// <summary>One cheat for every object of the class, also for those that come later.</summary>
+        void Every(Field f, string how, string says, string first) => W.Ask($"{f.Name}, in every {GameMethod.Short(picked.Name)}: {says}", first, Fields, new Rect(20, 20, 0, 0), t =>
+        {
+            if (!double.TryParse(t.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n))
+                return "A number, like " + first + ".";
+            string many = n.ToString(System.Globalization.CultureInfo.InvariantCulture), title = $"Every {GameMethod.Short(picked.Name)}: {f.Name} {says} {many}";
+            S.Keep(title, $"{how}(\"{picked.Name}\", \"{f.Name}\", {many})").On = true;
+            S.Say(title + ". It is in Cheats, switched on.");
+            return null;
+        });
         IEnumerable<Control> OfField(Field f)
         {
             bool one = f.At != 0;
@@ -335,6 +391,11 @@ namespace PCEngine
             {
                 yield return Acts.Do("Keep its value", "", () => In(f, p => p.KeepClick(null, null)), !f.Static);
                 yield return Acts.Do("Make a cheat of it", "", () => In(f, p => p.MakeClick(null, null)), !f.Static);
+                var every = new MenuItem { Header = "In all of them", IsEnabled = !f.Static && f.Via == 0 && f.Names == 0 && f.Kind is Kind.Byte or Kind.Int16 or Kind.Int32 or Kind.Int64 or Kind.Float or Kind.Double };
+                every.Items.Add(Acts.Do("Never above\u2026", "", () => Every(f, "limit", "never above", "1")));
+                every.Items.Add(Acts.Do("Always\u2026", "", () => Every(f, "hold", "always", "100")));
+                every.Items.Add(Acts.Do("Times\u2026", "", () => Every(f, "times", "times", "2")));
+                yield return every;
             }
             yield return new Separator();
             yield return Acts.Do("Copy its name", "", () => Clipboard.SetText(f.Owner + "." + f.Name));
@@ -458,10 +519,11 @@ namespace PCEngine
             for (int i = 0; i < m.Takes.Count; i++)
                 if (m.Takes[i].kind != Kind.Pointer && S.Tools.WordsOf(m.Takes[i].type) is { } l)
                     words[i] = l;
-            string First((string name, string type, Kind kind) t, int i) => words.TryGetValue(i, out var l) ? l.OrderBy(x => x.Key).First().Value : t.type == "System.Boolean" ? "true" : t.type == "System.String" ? "\"\"" : t.type == null ? S.Shapes?.Engine is JsView ? "null" : "nil" : t.kind == Kind.Pointer ? "null" : t.kind == Kind.Auto ? "0, 0, 0" : "1";
+            string First((string name, string type, Kind kind) t, int i) => words.TryGetValue(i, out var l) ? l.OrderBy(x => x.Key).First().Value : t.type == "System.Boolean" ? "true" : t.type == "System.String" ? "\"\"" : t.type == null ? S.Shapes?.Engine is JsView ? "null" : "nil" : t.kind == Kind.Pointer ? made.at != 0 && t.type == made.type ? made.at.ToString("X") : "null" : t.kind == Kind.Auto ? "0, 0, 0" : "1";
             var title = $"Call {m.Sign}" + (m.Asks > 1 ? ", with ; between the values" : "") + string.Concat(words.Select(x => $"\n{m.Takes[x.Key].name}: {string.Join(", ", x.Value.Values.Take(24))}{(x.Value.Count > 24 ? $" and {x.Value.Count - 24} more" : "")}"));
             W.Ask(title, string.Join("; ", m.Takes.Select((t, i) => (t, i)).Where(x => !m.Out(x.i)).Select(x => First(x.t, x.i))), Fields, new Rect(20, 20, 0, 0), t => { var given = t.Split(';'); if (given.Length != m.Asks && !(S.Shapes?.Engine?.Loose == true && given.Length < m.Asks)) return $"It takes {m.Asks} values, with ; between them."; Go(t, m); return null; });
         }
+        (string type, long at) made; /* the last object a call answered with: often the next one wants it */
         public string Answer
         {
             get; private set;
@@ -473,14 +535,29 @@ namespace PCEngine
                 return;
             Answer = null;
             var c = picked;
-            long on = Live.SelectedItem is string a ? Convert.ToInt64(a, 16) : 0;
+            long on = Live.SelectedItem is LiveItem a ? a.At : 0;
             int among = 1;
             try
             {
-                Answer = await Task.Run(() => { if (!m.Static && on == 0) (on, among) = Cheats.One(e, c.Id); if (!m.Static && on == 0) throw new NotSupportedException($"No {c.Name} exists right now, and this function works on one."); return e.Invoke(m, on, m.Asks == 0 ? Array.Empty<string>() : S.Tools.Worded(m, t.Split(';'))); });
+                if (!m.Static && on == 0)
+                    (on, among) = await Task.Run(() => Cheats.One(e, c.Id));
+                if (among > 1)
+                { // on whom is not a thing to guess: what a function does can't be taken back
+                    await Find();
+                    if (picked == c && Live.Items.OfType<LiveItem>().FirstOrDefault(x => x.At == on) is { } likely)
+                    {
+                        Live.SelectedItem = likely;
+                        Live.ScrollIntoView(likely);
+                    }
+                    S.Say($"On which one? There are {(among >= 60 ? "many" : among)}. Mark it in the list of live objects, then call again.");
+                    return;
+                }
+                Answer = await Task.Run(() => { if (!m.Static && on == 0) throw new NotSupportedException($"No {c.Name} exists right now, and this function works on one."); return e.Invoke(m, on, m.Asks == 0 ? Array.Empty<string>() : S.Tools.Worded(m, t.Split(';'))); });
                 long o = 0;
                 bool obj = m.Gives == Kind.Pointer && m.Returns != "System.String" && long.TryParse(Answer, System.Globalization.NumberStyles.HexNumber, null, out o) && o > 0x10000;
-                W.Say($"{m.Owner}.{m.Name}: {Answer}" + (among > 1 ? $"  (on one of {(among >= 60 ? "many" : among)} objects: mark another above)" : ""), obj ? "Open" : null, obj ? () => W.Inspect(o) : null);
+                if (obj)
+                    made = (m.Returns, o);
+                W.Say($"{m.Owner}.{m.Name}: {Answer}", obj ? "Open" : null, obj ? () => W.Inspect(o) : null);
             }
             catch (Exception x) when (x is BadAddress or TimeoutException or NotSupportedException or InvalidOperationException or MissingMethodException or System.ComponentModel.Win32Exception) { Answer = x.Message; S.Say(x.Message); }
         }
@@ -528,6 +605,7 @@ namespace PCEngine
                 Renew();
             if (++beat % 10 != 1 || picked == null || S.Game == null)
                 return;
+            Tell();
             foreach (var f in fields.Where(f => f.F.At != 0 && f.F.Kind != Kind.Auto))
                 f.Value = S.Game.TryRead(f.F.At, Values.Size(f.F.Kind, S.Game.PtrSize), out var b) ? S.Shapes.Show(f.F, b) : "";
         }

@@ -25,19 +25,21 @@ Functions of a game belong to two kinds:
 ## Do
 
 1. Look for the class `ItemBuilder`, and in it for the function that makes a weapon. It wants to know which one, and of what material.
-2. Call it. Ask for a katana, made by the Daedra. It answers with the address of a sword that didn't exist before. Write it down, or copy it.
+2. Call it. Ask for a katana, made by the Daedra. It answers with the address of a sword that didn't exist before.
 3. That sword belongs to nobody. Find *your* bag: you are an object, and one of your fields is called `items`. Open what it leads to.
 4. Give the sword to the bag, with its own function. Then look into your bag in the game.
 
 ## Hints
 
 1. *Call it…* on `CreateWeapon` shows which words it knows. Put a `;` between the two.
-2. The bag: in *Classes*, right-click `items` of `PlayerEntity`, *Show it in a living object*. A double-click on the line opens the bag itself. The button *Functions* shows what this one bag can do.
-3. `CreateWeapon` gets `Katana;Daedric`. The bag's `AddItem` gets three things: the address of the sword, where to put it, and *false*: `ADDRESS;Front;false`, with your address in the place of the first word.
+2. The bag: in *Classes*, right-click `items` of `PlayerEntity`, *Show it in a living object*. A double-click on the line opens the bag itself. The button *Functions* above it shows what this one bag can do.
+3. `CreateWeapon` gets `Katana;Daedric`. Then the bag's `AddItem`, *Call it…*. It wants three things: the sword, where to put it, and yes or no. The address of your sword stands there already, because it is the last thing that was made. Behind it write `Front` and `false`, so that it reads like `297FEB5EEA0;Front;false`.
 
 ## What happened
 
 The game made that sword the way it makes all of them. It has the right weight, the right price, and it is saved with your game.
+
+Why did the bag matter so much? There are more than fifty bags in this dungeon: one for each monster, and some that lie around. If you call `AddItem` without saying on which one, PCEngine asks you.
 
 The game doesn't know that a cheat was involved. No number was forced. That is why called functions are often the cleanest way: the game keeps its own books.
 

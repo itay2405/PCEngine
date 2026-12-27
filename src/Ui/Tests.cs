@@ -10,7 +10,7 @@ namespace PCEngine
     public partial class LearnPage
     {
         /// <summary>One of these for each lesson with a task of its own; the one for the game it is played in. Rooms of the workshop judge themselves.</summary>
-        sealed record Test(Func<Truth, bool> Practice = null, Func<Arena, bool> Arena = null, Func<bool> Any = null);
+        sealed record Test(Func<Truth, bool> Practice = null, Func<Arena, bool> Arena = null);
         readonly Dictionary<string, Test> tests;
         static bool Kept_(long at) => S.Kept.Any(k => k.At == at);
 
@@ -122,18 +122,24 @@ namespace PCEngine
                 {
                     if (l.Room != null)
                         return solved.Contains(l.Room);
-                    return tests.TryGetValue(l.Id, out var x) && (t != null && x.Practice?.Invoke(t) == true || a != null && x.Arena?.Invoke(a) == true || x.Any?.Invoke() == true && (l.Game != "any" || !practice && !workshop));
+                    return tests.TryGetValue(l.Id, out var x) && (t != null && x.Practice?.Invoke(t) == true || a != null && x.Arena?.Invoke(a) == true);
                 }
                 catch (BadAddress) { return false; } // a new match has just begun
             }
             foreach (var l in Course.All)
                 if (!progress[l].Done && Passed(l))
-                {
-                    Finish(l);
-                    if (IsVisible || arena || W.Practising)
-                        S.Say($"Done: {l.Title}." + (l.Questions.Count > 0 && !progress[l].Answered ? " One question is left in Learn." : ""));
-                }
+                    Tick(l);
+            if (!practice && !workshop && !arena)
+                Look();
         }
-        internal IEnumerable<string> Untested => tests.Keys.Where(id => Course.Find(id) == null).Concat(Course.All.Where(l => l.Room == null && !tests.ContainsKey(l.Id) && l.Game is "practice" or "workshop").Select(l => l.Id));
+        void Tick(Lesson l)
+        {
+            if (progress[l].Done)
+                return;
+            Finish(l);
+            if (IsVisible || shown == l || W.Practising || Arena.Runs(S.Game))
+                S.Say($"Done: {l.Title}" + (char.IsPunctuation(l.Title[^1]) ? "" : ".") + (l.Questions.Count > 0 && !progress[l].Answered ? " One question is left in Learn." : ""));
+        }
+        internal IEnumerable<string> Untested => tests.Keys.Concat(Named.Keys).Where(id => Course.Find(id) == null).Concat(Course.All.Where(l => l.Room == null && !tests.ContainsKey(l.Id) && !Named.ContainsKey(l.Id) && (l.Game is "practice" or "workshop" || l.Part == 3)).Select(l => l.Id));
     }
 }

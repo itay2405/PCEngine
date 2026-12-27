@@ -33,7 +33,7 @@ For you that is a gift. Change the one in `PlayerEntity`, and it is yours alone.
 
 1. Save your game first.
 2. Find `SetHealth` of `PlayerEntity`, and read its code. What does it do, and what does it answer? Do you find the god mode of the last lesson in it?
-3. Make it do nothing. The menu says that this isn't possible, because the function answers something. There is another line for that.
+3. Make it do nothing. In the menu that line is grey: the function answers something, a number. There is another line for that.
 4. Let a monster hit you. Then hit the monster. Only one of you may lose anything.
 
 ## Hints
@@ -46,7 +46,7 @@ For you that is a gift. Change the one in `PlayerEntity`, and it is yours alone.
 
 The damage still comes. `DecreaseHealth` works out what is left, and calls `SetHealth` with it. The monsters' version writes the number. Yours answers at once, and the number stays where it was.
 
-But look at what else is gone: healing calls `SetHealth` too. You can't be healed any more. Each place that you change has its own side effects, and the question is always the same: **who else comes along here?** [Callers](pce:callers) tells you.
+But look at what else is gone: healing calls `SetHealth` too. You can't be healed any more. Each place that you change has its own side effects, and the question is always the same: **who else comes along here?** [Who uses it](pce:refs) and [Callers](pce:callers) tell you.
 
 | Where | You | Monsters | Side effect |
 |---|---|---|---|
@@ -59,9 +59,9 @@ Now you know why the last line of the table is worth looking for first.
 
 ## Question
 
-You want to do no damage to *villagers*, and nothing else should change. You find `VillagerEntity`, built on `DaggerfallEntity`, but it has no `SetHealth` of its own. What now?
+In another game you want the *villagers* to be safe, and nobody else. There is a class `Villager`, built on `Creature`, but it has no `SetHealth` of its own: it uses that of `Creature`. What now?
 
-- [ ] Change that of `DaggerfallEntity` → Then everybody who has no version of their own is safe.
+- [ ] Change that of `Creature` → Then everybody who has no version of their own is safe.
 - [x] The shared function has to ask who it is → Yes. That is what the lesson *You, not them* is about.
 - [ ] It can't be done → It can, it only takes a little more.
 

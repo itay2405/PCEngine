@@ -650,6 +650,7 @@ namespace PCEngine
         /// Calls a function on the game's own thread between two frames, the way the runtime itself would: an error inside comes back as words
         /// and the game goes on. Numbers, yes/no, text in quotes or not, objects by address, and "1, 2, 3" for a position.
         /// </summary>
+        readonly Queue<long> answered = new();
         public string Invoke(GameMethod m, long self, IReadOnlyList<string> given)
         {
             lock (gate)
@@ -663,7 +664,16 @@ namespace PCEngine
                 if (m.Returns == "System.String")
                     return "\"" + Said(back) + "\"";
                 if (m.Gives == Kind.Pointer)
+                {
+                    // nobody in the game holds a new object yet, and the collector would take it before it can be given to something
+                    if (u.Has(f + "gchandle_new") && u.Has(f + "gchandle_free"))
+                    {
+                        answered.Enqueue(u.Batch(new[] { (f + "gchandle_new", new[] { back, 0L }) })[0]);
+                        if (answered.Count > 16)
+                            u.Batch(new[] { (f + "gchandle_free", new[] { answered.Dequeue() }) });
+                    }
                     return back.ToString("X");
+                }
                 if (m.Returns == "System.Boolean")
                     return p.U8(back + 2 * n) != 0 ? "true" : "false";
                 if (m.Gives == Kind.Auto)

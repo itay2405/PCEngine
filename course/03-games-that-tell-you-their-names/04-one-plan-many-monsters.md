@@ -29,15 +29,15 @@ For you it means two things. What you learn about one of them holds for the othe
 ## Do
 
 1. Look for `EnemyEntity` in [Classes](pce:classes), and find its live objects. How many monsters are waiting for you?
-2. Open a few of them. What are they called? Find the strongest one.
+2. The list says what each one is called and how healthy it is. Find the strongest one, and open it.
 3. Keep the health it has now, and set it to 1.
 4. That was one. Now all: make a cheat after which every monster here dies from one hit. It belongs in [Cheats](pce:cheats), and it has to be switched on.
 
 ## Hints
 
-1. *Find live objects* is the button beside the name of the class. A double-click opens one in *Object*. There, *Find a field* finds `name`, `maxHealth` and `currentHealth`.
-2. For the second half, go back to `EnemyEntity` in *Classes* and right-click its `currentHealth`: *Make a cheat of it*. You can choose what should happen to all of them.
-3. The cheat is `limit("DaggerfallWorkshop.Game.Entity.EnemyEntity", "currentHealth", 1)`. Look for `enemies` in *Cheats*: it is there, ready to switch on. For the first half, right-click the line `currentHealth` in *Object*, keep it, double-click the value and type 1.
+1. *Find live objects* is the button beside the name of the class. A double-click opens one in *Object*. There, *Find a field* finds `currentHealth`.
+2. Right-click that line in *Object*, *Keep this value*, and change it in *Values*. For the second half go back to *Classes*: a field of a class has a menu too, and one of its lines is about *all* objects.
+3. In *Classes*, type `currentHealth` into *Filter fields and functions* and right-click it: *In all of them*, *Never above…*, and type 1. The cheat is written and switched on. It is this line: `limit("DaggerfallWorkshop.Game.Entity.EnemyEntity", "currentHealth", 1)`.
 
 ## What happened
 
