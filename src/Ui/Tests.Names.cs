@@ -29,6 +29,7 @@ namespace PCEngine
             ["names-in-a-locked-box"] = s => s.E is UnityView && s.E.Title.Contains("IL2CPP") && s.Kept.Any(k => k.way.Contains('.') && k.at != 0),
             ["from-the-world-to-you"] = s => s.E is UnrealView && s.Keeps("me."),
             ["a-list-instead-of-a-field"] = s => s.Kept.Any(k => k.at != 0 && System.Text.RegularExpressions.Regex.IsMatch(k.way, @"\[[^\]\d][^\]]*\]")),
+            ["drawn-not-written"] = s => s.E is UnrealView { Edited: true },
             ["a-tree-of-nodes"] = s => s.E is GodotView && s.Kept.Any(k => k.held && k.at != 0 && s.Of(k.at, "health", "life")),
             ["objects-that-walk-away"] = s => s.Keeps("GameWorld", "PlayerSpecies.Population"),
             ["everything-is-a-table"] = s => s.E is LuaView && s.Kept.Any(k => k.way == "_G.gold" && k.at != 0 && BitConverter.ToDouble(s.P.Read(k.at, 8), 0) >= 100),

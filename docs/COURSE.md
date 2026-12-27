@@ -74,18 +74,18 @@ For anybody. Practice game and AssaultCube. *Afterwards you can make a cheat for
 
 ## Part 3: Games that tell you their names
 
-One chapter for each engine, in a free game where there is one. *Afterwards you find `Player.Health` without searching.*
+One chapter for each engine, in a free game where there is one: Daggerfall Unity, Godot's role-playing demo, Thrive, SNKRX and A Dark Room. IL2CPP and Unreal in a game the learner has. *Afterwards you find `Player.Health` without searching.*
 
-- [ ] What an engine is, and how to see which one a game uses
-- [ ] Unity with Mono: classes, objects, properties, functions
-- [ ] Unity with IL2CPP: what is the same, what is gone, functions that share code
-- [ ] Unreal: the player's chain, components, names and lists, Blueprints
-- [ ] Unreal: abilities and stats kept in lists
-- [ ] Godot: the scene as a tree, scripts as text
-- [ ] .NET: why objects move
-- [ ] Lua: everything is a table
-- [ ] JavaScript: games that are web pages
-- [ ] Leftovers of the makers: consoles, cheat managers, debug switches
+- [x] What an engine is, and how to see which one a game uses
+- [x] Unity with Mono: classes, objects, properties, functions
+- [x] Unity with IL2CPP: what is the same, what is gone, functions that share code
+- [x] Unreal: the player's chain, components, names and lists, Blueprints
+- [x] Unreal: abilities and stats kept in lists
+- [x] Godot: the scene as a tree, scripts as text
+- [x] .NET: why objects move
+- [x] Lua: everything is a table
+- [x] JavaScript: games that are web pages
+- [x] Leftovers of the makers: consoles, cheat managers, debug switches
 
 ## Part 4: Reading code
 

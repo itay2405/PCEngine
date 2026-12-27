@@ -111,6 +111,8 @@ namespace PCEngine
                 var found = e.Holds(at + Off("Found"), Fd("Found"));
                 Check("a set with a gap", found != null && string.Join(" ", found.All(9).Select(x => x.name + "=" + e.Word(found.Parts[0].Names, p.I32(x.at), 4))) == "0=Old_Key 2=Red_Gem");
                 Check("lists say what they are of", string.Join(" ", new[] { "Bag", "Way", "Stats", "Words", "Prices", "Found" }.Select(n => Fd(n).Type)) == "Array<Int> Array<Vector> Map<EPracticeStat, Float> Array<String> Map<String, Int> Set<Name>", string.Join(" ", new[] { "Bag", "Way", "Stats", "Words", "Prices", "Found" }.Select(n => Fd(n).Type)));
+                bool Task(string id, params (long, string, bool)[] kept) => LearnPage.Named[id](new(e, p, kept, Array.Empty<string>(), Array.Empty<GameMethod>()));
+                Check("tasks of the course see what was kept", Task("which-engine-is-it") && Task("from-the-world-to-you", (at, "me.Health", false)) && !Task("from-the-world-to-you", (at, "", false)) && Task("a-list-instead-of-a-field", (at, "me.Sheet[E_HEALTH_CURRENT].Value", false)) && !Task("a-list-instead-of-a-field", (at, "me.Stats[2].Value", false)) && !Task("names-in-a-locked-box", (at, "me.Health", false)));
                 var own = Belongings.Of(new Shapes(p, e), p);
                 string Said(long a) => own.At(a) is { } o ? $"{o.Name} {o.Field} {o.Way} {o.Score:0.0}" : "nobody's";
                 Check("what hangs from the player", own.Count > 3, own.Count + "");

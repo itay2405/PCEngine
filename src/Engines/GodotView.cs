@@ -482,6 +482,12 @@ return JSON.stringify(out)";
         }
         const long Whole = 1L << 40; // the object itself, not its variables
 
+        /// <summary>A new scene brings scripts of its own, and their classes only exist from then on.</summary>
+        public void Renew()
+        {
+            lock (gate)
+                Look();
+        }
         public List<ClassInfo> Classes()
         {
             lock (gate)

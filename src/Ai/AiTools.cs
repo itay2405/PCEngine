@@ -114,12 +114,29 @@ namespace PCEngine
         ClassInfo Class(string n) => ClassOf(n) ?? throw new ArgumentException($"There is no class {n}." + (E.Classes().Where(c => Has(c.Name, n)).OrderBy(c => c.Name.Length).Take(6).Select(c => c.Name).ToList() is { Count: > 0 } l ? " Close: " + string.Join(", ", l) : ""));
 
         /// <summary>A place the way an AI writes it: an address, a name, game.exe+10, [a+10]+8, a saved value, me (your body, in Unreal and C++ games), or fields: Class.staticField.field, 1F00A0.field, Class.field on the first live object.</summary>
+        /// <summary>What a person typed as an address, a type behind it if they like: "1F00A0 float", "game.exe+4A10 > 8", "Player.health".</summary>
+        internal (long at, Kind kind, string name, Address by) Given(string text)
+        {
+            text = text.Trim();
+            int cut = text.LastIndexOf(' ');
+            var kind = Kind.Auto;
+            if (cut > 0 && Types.Contains(text[(cut + 1)..].ToLowerInvariant()))
+                (kind, text) = (KindOf(text[(cut + 1)..], Kind.Auto), text[..cut].Trim());
+            var (at, f) = Place(text);
+            if (!G.TryRead(at, 1, out _))
+                throw new ArgumentException($"There is nothing at {Hex(at)} that could be read.");
+            return (at, kind != Kind.Auto ? kind : f?.Kind ?? Kind.Int32, f?.Name, Way(text, at));
+        }
+        /// <summary>What was typed is itself an address that lasts, when it is a way: by pointers, or by names that lead to the same place.</summary>
+        Address Way(string text, long at) => text.Contains('>') ? Address.Parse(text) : text.Trim().TrimStart('@') is var t && t.Contains('.') && !t.Contains('+') && Road(t) == at ? new Address { Module = "@" + t } : null;
         (long at, Field field) Place(string s)
         {
             s = s.Trim().TrimStart('@'); /* as ways that last are written */
             _ = G;
             if (Regex.IsMatch(s, "^0x[0-9A-Fa-f]+$"))
                 return (Convert.ToInt64(s, 16), null);
+            if (On(() => S.Kept.FirstOrDefault(k => k.Name == s && k.At != 0 && k.Code == null)) is { } own)
+                return (own.At, new Field { Name = own.Name, Kind = own.Kind, Type = Values.Name(own.Kind) });
             var (at, why) = On(() => { var k = S.Kept.FirstOrDefault(k => k.Name == s); if (k != null) return (k.At, "That value is gone right now."); var a = S.Find(s, out var w); return (a, w); });
             if (at == 0 && Regex.IsMatch(s, @"^[A-Za-z_][\w@?$!.]*(\+|$)") && On(() => S.Studies.All(x => x.Base != G.Main.Base)))
             {
@@ -580,7 +597,7 @@ namespace PCEngine
                 var text = a.Must("at");
                 var (at, f) = Place(text);
                 var k = KindOf(a.Str("type"), f?.Kind ?? Kind.Int32);
-                var by = text.Contains('>') ? Address.Parse(text) : null;
+                var by = Way(text, at);
                 var x = On(() => S.Keep(at, k, 0, a.Str("name") ?? (f == null ? null : f.Name), by));
                 if (a.Yes("hold"))
                     On(() => x.Held = true);
@@ -617,6 +634,7 @@ namespace PCEngine
 
         string Classes(Args a)
         {
+            (E as GodotView)?.Renew();
             var l = E.Classes().Where(c => Has(c.Name, a.Str("find")) && Has(c.Module, a.Str("module")));
             if (a.Str("find") == null && a.Str("module") == null)
                 l = l.Where(c => !E.Foreign(c.Module));

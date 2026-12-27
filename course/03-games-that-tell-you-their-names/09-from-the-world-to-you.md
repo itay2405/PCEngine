@@ -34,7 +34,7 @@ BP_Hero (your body)
 = One body, many parts. CharacterMovement has the same name in nearly all Unreal games.
 ```
 
-Names that begin with `BP_` or end in `_C` are **Blueprints**: classes that weren't written in C++ but drawn, with boxes and lines, in Unreal's editor. PCEngine can read and change them as well.
+Names that begin with `BP_` or end in `_C` are **Blueprints**: classes that weren't written in C++ but drawn, with boxes and lines, in Unreal's editor. [Drawn, not written](lesson:drawn-not-written) is about them.
 
 ## Do
 
@@ -46,7 +46,7 @@ Names that begin with `BP_` or end in `_C` are **Blueprints**: classes that were
 
 1. *Games* says which of yours are made with Unreal. [Classes](pce:classes) shows your body when you look for the class whose name has *Player*, *Hero* or *Character* in it and ask for its live objects.
 2. `CharacterMovement` is there almost always. In it is `MaxWalkSpeed`: how fast you may walk, 600 in many games. The unit is centimetres per second.
-3. In [Values](pce:values) add an address by hand and type `@me.CharacterMovement.MaxWalkSpeed`, as *Float*. Change it to twice as much, and walk.
+3. In [Values](pce:values), press *Add an address…* and type `me.CharacterMovement.MaxWalkSpeed`. Change it to twice as much, and walk.
 
 ## What happened
 

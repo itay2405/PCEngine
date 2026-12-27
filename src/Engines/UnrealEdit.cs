@@ -328,6 +328,15 @@ namespace PCEngine
                     return edits.TryGetValue(s.Fn, out var e) && e.Asks.ContainsKey(s.Op);
             }
         }
+        /// <summary>Whether any Blueprint runs with a change of ours now.</summary>
+        public bool Edited
+        {
+            get
+            {
+                lock (edits)
+                    return edits.Count > 0;
+            }
+        }
         public string Original(long id)
         {
             lock (edits)

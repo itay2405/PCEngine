@@ -23,24 +23,26 @@ To try this you need a Godot game. The makers of Godot offer small finished ones
 
 ## Do
 
-1. Get Godot from https://godotengine.org (the normal version, not .NET), and the demo projects from https://github.com/godotengine/godot-demo-projects. Unpack both.
+1. Get Godot from [godotengine.org](https://godotengine.org) (the normal version, not .NET), and the demo projects from [their page](https://github.com/godotengine/godot-demo-projects). Unpack both.
 2. Start Godot, choose *Import*, and take the project in the folder `2d/role_playing_game`. Press F5: the game runs in its own window. Open it [here](pce:games). It has the name of your Godot.
-3. Look at the class `health` in [Classes](pce:classes). What does somebody have who can be hurt?
-4. Walk to the other figure and begin the fight. Now make sure that you can't lose: your life stays full, that of the other doesn't. Let the cheat run while you fight.
+3. Walk to the other figure and begin the fight. Then look at the class `health` in [Classes](pce:classes). What does somebody have who can be hurt?
+4. Now make sure that you can't lose: your life stays full, that of the other doesn't. Let the cheat run while you fight.
 
 ## Hints
 
 1. The editor and the game are two programs of the same name. The game is the one that was started last. If you see classes such as *Grid* and *Combatant*, it is the right one.
-2. In a fight there are two objects of `health`: *Find live objects* shows both. One has 10 at most, the other 7. Which one are you?
-3. In *Classes*, open the live object of `health` in which `max_life` is 10. In *Object*, right-click `life`, keep it, and in [Values](pce:values) hold it at 10. Then fight.
+2. The class `health` appears when the first fight begins: Godot loads things when they are needed. *Find live objects* then shows two. One has 10 at most, the other 7. Which one are you?
+3. In *Classes*, open the live object of `health` in which `max_life` is 10. In *Object*, right-click `life`, *Keep this value*, and close its lock in [Values](pce:values). Then fight.
 
 ## What happened
+
+Look at the address in *Values*: `/root/Game/Combat/Combatants/Player/Health.life`. That is the way through the tree, from the root to your health. It holds for each fight, although each fight makes new objects.
 
 You held one number of one node. The other one is still built from the same class, and can still lose.
 
 In [Cheats](pce:cheats) PCEngine offers more for this game, for example one line that holds the life of *everybody* at its most. Now you know why that would be a bad idea here: the fight would never end.
 
-Look at `take_damage` too, by right-clicking it in *Classes*, *Read its code*. That isn't a translation of machine code: it is what somebody typed, with the names they chose.
+Look at `take_damage` too, by right-clicking it in *Classes*, *Read and change it*. That isn't a translation of machine code: it is what somebody typed, with the names they chose.
 
 > When a Godot game is sold, its scripts lie packed in a `.pck` beside the game or inside the `.exe`. Newer versions store them in a shortened form. PCEngine reads both.
 
@@ -60,4 +62,4 @@ Why can the code of this game be read so well?
 
 ## On your own
 
-Change `take_damage` so that whoever is hurt loses three times as much. Right-click it, read its code, change the line, and apply it. The next hit counts. Then put it back.
+Change `take_damage` so that whoever is hurt loses three times as much. Right-click it, *Read and change it*, change the line, and press *Apply*. The next hit counts. Then put it back.

@@ -58,12 +58,16 @@ namespace PCEngine
             var g = new Grid();
             g.Children.Add(list);
             g.Children.Add(empty);
-            var tools = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            tools.HorizontalAlignment = HorizontalAlignment.Stretch;
+            var tools = new WrapPanel();
             tools.Children.Add(Bits.Word("Make a cheat", "Of the chosen value, or of a new one: never goes down, rises faster and more", () => { if (list.SelectedItem is Kept k) W.MakeOf(k); else W.Open("make"); }));
+            tools.Children.Add(Bits.Word("Add an address\u2026", "One you know: a number, a way or a name", Add));
             tools.Children.Add(Bits.Word("Open table", "Add the values and scripts of a Cheat Engine table (.CT)", OpenTable));
             tools.Children.Add(Bits.Word("Save table", "Save this list as a Cheat Engine table (.CT)", SaveTable));
-            Content = Bits.Dock((Bits.Strip(tools, true), Dock.Top), (g, Dock.Left));
+            var strip = Bits.Strip(tools, true);
+            strip.Height = double.NaN; // a narrow panel gets a second row, so that none of them hides
+            strip.MinHeight = 35;
+            strip.Padding = new Thickness(6, 3, 4, 3);
+            Content = Bits.Dock((strip, Dock.Top), (g, Dock.Left));
             S.Kept.CollectionChanged += (s, e) => Reset();
             S.Scripts.CollectionChanged += (s, e) => Reset();
             S.Grouped += Reset;
@@ -96,6 +100,32 @@ namespace PCEngine
                     return;
                 e.Handled = true;
             };
+        }
+        public void Add() => W.Ask("An address, a way or a name. A type may follow.\n1F00A0 float     game.exe+4A10     Player.health", "", list, new Rect(10, 4, 0, 0), t =>
+        {
+            if (S.Game == null)
+                return "Open a game first.";
+            if (t.Trim() == "")
+                return "Nothing was typed.";
+            _ = Take(t);
+            return null;
+        });
+        async System.Threading.Tasks.Task Take(string t)
+        {
+            var g = S.Game;
+            try
+            {
+                var (at, kind, name, by) = await System.Threading.Tasks.Task.Run(() => S.Tools.Given(t));
+                if (S.Game != g)
+                    return;
+                var k = S.Kept.FirstOrDefault(x => x.At == at && x.Kind == kind && (x.Stable || by == null));
+                if (k != null)
+                    S.Say("Already in your list as " + k.Name + ".");
+                k ??= S.Keep(at, kind, 0, name, by);
+                list.SelectedItem = k;
+                list.ScrollIntoView(k);
+            }
+            catch (Exception x) when (x is ArgumentException or BadAddress or InvalidOperationException or TimeoutException or NotSupportedException or System.ComponentModel.Win32Exception) { S.Say(x.Message); }
         }
         static object Pick(object source) => (object)Under<Kept>(source) ?? (object)Under<SavedScript>(source) ?? Under<ValuesHeading>(source);
         static string GroupOf(object x) => x switch { Kept k => k.Group, SavedScript s => s.Group, _ => "" }; static string NameOf(object x) => x switch { Kept k => k.Name, SavedScript s => s.Name, _ => "" };

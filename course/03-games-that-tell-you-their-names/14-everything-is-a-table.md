@@ -28,16 +28,16 @@ Our game is *SNKRX*: a snake of heroes that buys new members in a shop. Its make
 
 ## Do
 
-1. Get the game from https://github.com/Kastakin/SNKRX (*Code*, *Download ZIP*), and LÖVE 11, the program that plays it, from https://love2d.org. Unpack both.
+1. Get the game from [its page](https://github.com/Kastakin/SNKRX) (*Code*, *Download ZIP*), and LÖVE 11, the program that plays it, from [love2d.org](https://love2d.org). Unpack both.
 2. Drag the folder of the game onto `love.exe`. Open it [here](pce:games): it is called *love*.
 3. Begin a run, so that you stand in the shop. You have a little gold. Search for that number as in part 1, if you like. How far do you get?
-4. Now by the name: keep `gold`, and buy whatever you want.
+4. Now by the name: keep `gold`, and buy whatever you want: a few hundred will do.
 
 ## Hints
 
 1. Small whole numbers are everywhere, and Lua keeps numbers as decimals with 8 bytes. That makes searching slow going.
-2. Type `gold` in [Classes](pce:classes). Global names belong to `_G`.
-3. In [Values](pce:values) add an address and type `@_G.gold`. Then double-click its value and make it 1000. The shop shows it as soon as it draws the number anew.
+2. Above the list in [Classes](pce:classes) is a button `_G`. It opens the table of all globals in *Object*, and there you can look for a field.
+3. In [Values](pce:values), press *Add an address…* and type `_G.gold`. Then double-click its value and make it 1000. The shop shows it as soon as it draws the number anew.
 
 ## What happened
 
@@ -63,4 +63,4 @@ Where does a function `buy` live that isn't in any class?
 
 ## On your own
 
-Find the class of the shop, and its function `gain_gold`. Read it. Then let the game itself give you gold by calling it: right-click, *Call it…*. What is different from writing the number?
+Find the class of the shop, and its function `gain_gold`. Right-click it, *Read and change it*, to see how it was written. Then let the game itself give you gold by calling it: right-click, *Call it…*. What is different from writing the number?

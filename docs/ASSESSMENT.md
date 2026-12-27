@@ -101,7 +101,7 @@ The 192 cheats PCEngine doesn't offer fall into few groups: **give me this thing
 
 ## F. Learning
 
-50 lessons with pictures, hints, questions and a task each, which PCEngine checks in the running program; parts 1, 2, 4 and 5 are complete. What is missing: engines, which is where most games are, most of the world in three dimensions, taking whole programs apart, and one's own tools. No person who is new to this has played it yet. The plan is [COURSE.md](COURSE.md).
+65 lessons with pictures, hints, questions and a task each, which PCEngine checks in the running program; parts 1 to 5 are complete. Part 3 goes through every engine in free, real games, and each of its tasks was done once by following its last hint. What is missing: most of the world in three dimensions, taking whole programs apart, and one's own tools. No person who is new to this has played it yet. The plan is [COURSE.md](COURSE.md).
 
 ## G. Compared with others
 

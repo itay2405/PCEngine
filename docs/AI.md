@@ -42,9 +42,11 @@ Wherever a tool takes `at`:
 | `Player.health` | on the first object of that class |
 | `me.Stats.Health` | your body in the game (Unreal, C++) |
 | `/root/Main/Player.health` | Godot: a place in the scene |
+| `gold`, `main.current.shop` | Lua: globals, by their name alone |
+| `State.stores.wood`, `$SM` | JavaScript: any variable of the page and what hangs from it |
 | `...bag[3].count`, `...stats[hp]` | what lists and dictionaries hold |
 
-Ways that last, which PCEngine shows with an `@` in front, can be used as they are.
+Ways that last, which PCEngine shows with an `@` in front, can be used as they are. `values do=keep` with a way by names keeps that way, not the place it led to at that moment.
 
 ## Cheats
 
@@ -100,7 +102,7 @@ Don't tell the user that a cheat works when the answer is only `Set` or `Waiting
 
 Arrays, lists and dictionaries are read by number and by name wherever a place is written: `Player.Current.Bag[1]`, `PlayerStats.stats[MaxHealth]`, `Way[0].X`; in Lua `p.stats.MaxHealth`, `p.Bag[0]`, `#p.Bag`. `object` on one shows all it holds.
 
-`call` and `always` work without names too: `call function=game.exe+1F0A0 with="3;1.5"` reads from the code what the function takes and gives, and runs it on the window's thread. It refuses the wrong number of values.
+`call` and `always` work without names too: `call function=game.exe+1F0A0 with="3;1.5"` reads from the code what the function takes and gives, and runs it on the window's thread. It refuses the wrong number of values; in Lua and JavaScript there may be fewer, and a word without quotes is a text.
 
 In Unreal games `call` takes a record by the names that matter: `with=Damage=50`.
 

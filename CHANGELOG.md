@@ -2,6 +2,16 @@
 
 ## Next
 
+- **The course goes through every engine.** Fifteen lessons in free, real games: find your health by its name, a cheat for every monster, the switches the makers left behind, a weapon made by the game's own function, Unity, Unreal and its Blueprints, Godot, .NET, Lua, JavaScript. PCEngine ticks the tasks off itself.
+- **Live objects say who they are.** *Find live objects* listed addresses. Now it says "Skeletal Warrior, currentHealth 58" beside each, and keeps it up to date.
+- **One cheat for all of them.** Right-click a field in *Classes*, *In all of them*: never above, always, or times a number, for every object of that class, also for those that come later.
+- **Add an address** in *Values* (Ctrl+Shift+A): a number, a way or a name, with a type behind it if you like.
+- **Calls ask on whom.** A function that works on one object was called on any of them when there were several. Now PCEngine shows them and waits for you. What a call made is filled in for the next call that wants one, and the game can't clear it away before you use it.
+- **.NET games move their objects, and nothing is lost by it:** kept values follow, and so does *Object*, with everything open in it. Functions are called on the thread of the game's window.
+- Unity (Mono): pseudocode names virtual functions, `this->SetHealth(...)` instead of `this->vfunc_20(...)`.
+- Lua: globals can be written by their name alone, what is kept has a name and survives tables that grow, and new ones are seen.
+- JavaScript: any variable's name leads to its object, kept values have lasting names, changing a function no longer runs the old one, hidden and quiet pages are found.
+- Godot: games started from the editor can be read, and scripts that a scene loads later appear by themselves.
 - **A real course.** *Learn* has lessons now instead of a list of missions: what a thing is in plain words, pictures that move, a task in a running game that PCEngine ticks off by itself, three hints up to the answer, what happened and when it fails, and questions. Lessons can be searched, marked, skipped, and take your notes. Parts 1, 2, 4 and 5 are complete: the first cheats, how a game keeps things, reading code, changing code. Others have begun. What you had done stays done.
 - **The workshop**: a second practice program with a room for each idea, from four bytes to a save file that notices changes. Every room judges itself.
 - **Call any function**, also where the game has no names: right-click it, *Call it…*. PCEngine reads from its code what it takes and gives, and runs it on the thread of the game's window. *Always answer…* and *Make it do nothing* are there for every function, too.

@@ -374,7 +374,7 @@ namespace PCEngine
                 S.Say($"This is one of {(among >= 60 ? "many" : among)}. Find live objects shows them all.");
         }
         /// <summary>One cheat for every object of the class, also for those that come later.</summary>
-        void Every(Field f, string how, string says, string first) => W.Ask($"{f.Name}, in every {GameMethod.Short(picked.Name)}: {says}", first, Fields, new Rect(20, 20, 0, 0), t =>
+        internal void Every(Field f, string how, string says, string first) => W.Ask($"{f.Name}, in every {GameMethod.Short(picked.Name)}: {says}", first, Fields, new Rect(20, 20, 0, 0), t =>
         {
             if (!double.TryParse(t.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n))
                 return "A number, like " + first + ".";
@@ -585,12 +585,12 @@ namespace PCEngine
         }
         int beat; bool looking, keeping; /* levels bring classes and take them along */ async void Renew()
         {
-            if (looking || all == null || S.Shapes?.Engine is not UnrealView e)
+            if (looking || all == null || S.Shapes?.Engine is not (UnrealView or GodotView or LuaView) || S.Shapes.Engine is not { } e || !IsVisible)
                 return;
             looking = true;
             try
             {
-                var l = await Task.Run(e.Classes);
+                var l = await Task.Run(() => { (e as GodotView)?.Renew(); return e.Classes(); });
                 if (S.Shapes?.Engine != e || l.Count == all.Count && l.Select(c => c.Id).SequenceEqual(all.Select(c => c.Id)))
                     return;
                 all = l;

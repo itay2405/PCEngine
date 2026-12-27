@@ -1,6 +1,6 @@
 # Objects that walk away
 
-- **Goal:** You see an address go bad while the game runs, and keep the value in a way that doesn't care.
+- **Goal:** You see an object move to another place while the game runs, and keep a value in a way that doesn't care.
 - **Needs:** health-by-its-name, the-treasure-moves
 - **Game:** thrive
 - **Minutes:** 15
@@ -34,28 +34,28 @@ You can see this in *Thrive*, a free game by volunteers: you begin as a single c
 
 ## Do
 
-1. Get Thrive from https://github.com/Revolutionary-Games/Thrive/releases, start a new game, and open it [here](pce:games).
+1. Get Thrive from [its page](https://github.com/Revolutionary-Games/Thrive/releases), start a new game, and open it [here](pce:games).
 2. Look at the top right in the game: your *population*. Find that number, by searching or by name.
 3. Keep it by its **name**. Its address in [Values](pce:values) must begin with `@`.
-4. For comparison, add the bare address it has at this moment. Play for a few minutes and watch both.
+4. Double-click the value: *Object* shows your species, and in its title the address it has at this moment. Write it down. Play for a few minutes, and look again.
 
 ## Hints
 
 1. The class of the world is called `GameWorld`. It knows which species is yours.
 2. In [Classes](pce:classes), choose `GameWorld`, right-click `PlayerSpecies`, *Show it in a living object*. A double-click leads to your species. `Population` is one of its fields.
-3. In *Values* add an address and type `@GameWorld.PlayerSpecies.Population`. That is the way: from the world to your species to the number.
+3. In *Values*, press *Add an address…* and type `GameWorld.PlayerSpecies.Population`. That is the way: from the world to your species to the number.
 
 ## What happened
 
-Sooner or later the bare address shows nonsense: the collector was there. The one with the name still shows your population.
+Sooner or later there is another address in the title: the collector was there. The number is still the right one, because PCEngine went along. Look with [Memory](pce:hex) at the address you wrote down, and you find something else there.
 
-PCEngine doesn't write down where the object *is*, but how to *get there*, and goes there for each look. In .NET games it follows objects also when you only searched for them. In older tools you would now have to learn how to find the code that reads the number, and to steal the address there. That still works, and part 5 has shown you how. Here you don't need it.
+PCEngine doesn't write down where the object *is*, but how to *get there*, and goes there for each look. Where there is no way with names, it asks for a handle. In older tools you would now have to learn how to find the code that reads the number, and to steal the address there. That still works, and part 5 has shown you how. Here you don't need it.
 
 > Unity games are written in C# too. Why did the address in Daggerfall stay good? Unity uses another collector, one that throws away but doesn't move.
 
 ## Question
 
-The bare address suddenly shows 1,953,066,601. What do you do?
+In another tool you wrote down the address of your gold. Suddenly it shows 1,953,066,601. What do you do?
 
 - [ ] Write the right number → You don't know what lies there now. The game may crash.
 - [x] Forget it, and go by the name → Yes. The object is somewhere else, and that place belongs to somebody else.

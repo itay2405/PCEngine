@@ -202,6 +202,7 @@ namespace PCEngine
             C("undo", "Values", "Take back the last change", "Ctrl+Z", () => { Say(S.Undo()); ShowChanges(); });
             C("redo", "Values", "Make it again", "Ctrl+Y", () => { Say(S.Undo(true)); ShowChanges(); });
             C("keep.hit", "Values", "Keep the chosen result", "K", () => Panel<SearchPage>("search").Keep(), "search");
+            C("values.add", "Values", "Add an address\u2026", "Ctrl+Shift+A", () => { Open("values"); Panel<ValuesPanel>("values").Add(); });
             C("keep.field", "Values", "Keep the chosen field", "K", () => Panel<InspectPage>("inspect").KeepClick(null, null), "inspect");
             C("group", "Values", "New heading", "Ctrl+G", () => Panel<ValuesPanel>("values").NewGroup(), "values");
             C("call", "Values", "Call the chosen function", "C", () => Panel<ExplorePage>("classes").CallPicked(), "classes");

@@ -1835,7 +1835,32 @@ namespace PCEngine
                 Check("class names are drawn", Drawn(ex.List).Contains("Player"));
                 ex.FindClick(null, null);
                 Check("the player is found by class", await Until(() => ex.Live.Items.Cast<ExplorePage.LiveItem>().Any(x => x.At == H(1))));
+                Check("a live object says how it is", await Until(() => ex.Live.Items.Cast<ExplorePage.LiveItem>().First(x => x.At == H(1)).Says.Contains("health "), 4000), ex.Live.Items.Cast<ExplorePage.LiveItem>().First().Says);
                 Pic("13-classes");
+                {
+                    ex.Every(ex.Fields.Items.OfType<ExplorePage.FieldItem>().First(f => f.Name == "health").F, "limit", "never above", "1");
+                    w.AskText.Text = "many";
+                    Check("a cheat for all of them wants a number", !w.Answer() && w.AskSays.Text != "", w.AskSays.Text);
+                    w.AskText.Text = "9999";
+                    Check("and is there with one", w.Answer() && S.Scripts.Any(x => x.On && x.Text.StartsWith("limit(") && x.Text.EndsWith("\"health\", 9999)")), string.Join(" | ", S.Scripts.Select(x => x.Text)));
+                    foreach (var x in S.Scripts.Where(x => x.Text.StartsWith("limit(")).ToList())
+                    {
+                        x.On = false;
+                        S.Scripts.Remove(x);
+                    }
+                    S.SaveScripts();
+                    int many = S.Kept.Count;
+                    var list_ = w.Panel<ValuesPanel>("values");
+                    foreach (var (typed, more) in new[] { (H(1).ToString("X") + " float", 1), (H(1).ToString("X") + " float", 1), ("nothing.here", 1) })
+                    {
+                        list_.Add();
+                        w.AskText.Text = typed;
+                        w.Answer();
+                        await Task.Delay(400);
+                        Check($"an address typed by hand: {typed.Split(' ')[^1]}", S.Kept.Count == many + more, $"{S.Kept.Count - many} {w.ToastText.Text}");
+                    }
+                    S.Drop(S.Kept[^1]);
+                }
 
                 // the layout and the notes survive
                 w.SetLayout("Dissect");

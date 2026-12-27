@@ -10,9 +10,9 @@
 Look into the folder of a newer Unity game. Often there is no `Assembly-CSharp.dll`, but a `GameAssembly.dll` of a hundred megabytes. The same engine, but a different way of building:
 
 ```chain
-C# (what the makers wrote) > IL, a language in between > !Mono turns it into machine code while you play
-C# (what the makers wrote) > IL, a language in between > C++ > !machine code before the game is sold
-= Above: Mono. Below: IL2CPP, "IL to C plus plus".
+C# > IL > !Mono: machine code while you play
+C# > IL > C++ > !machine code before it is sold
+= The makers write C#. IL is a language in between. Below is IL2CPP: "IL to C plus plus".
 ```
 
 Makers do this because the game runs faster, and because some devices allow nothing else. For whoever wants to understand the game, something is lost and something stays:
@@ -43,6 +43,8 @@ So for you hardly anything changes. *Classes* looks the same. Only *Pseudocode* 
 ## What happened
 
 You see what an engine is worth: the lesson with Daggerfall and this one are the same work, although the two games were built in different ways.
+
+One thing is new, and it surprises people. Two functions that do exactly the same become **one** in the machine code. Every "always say no" and every "hand out the number at 18" of the whole game, a hundred of them with a hundred names, may be the same few bytes. If you change them for one, you change them for all, and the game goes mad in strange places. That is why PCEngine refuses *Always answer…* there and says how many share the code. Take a bigger function near it instead, or the one that asks.
 
 Some makers want to prevent this. They give the names nonsense words (`a`, `b`, `aa`), or scramble the metadata file and unscramble it when the game starts. The first is called **obfuscation**. It takes away the words, but not the shape: a class with two floats, of which one is never above the other, and a function that takes from the first... you know what that is. Part 7 is about reading code without names.
 

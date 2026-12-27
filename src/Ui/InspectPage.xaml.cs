@@ -285,6 +285,32 @@ namespace PCEngine
             Where.Text = $"{At:X}   {S.Shapes.Place(At) ?? S.Shapes.Use(At)}{(onlyText != null && only != null ? "   " + onlyText : "")}";
             Where.ToolTip = Where.Text;
             Others.ItemsSource = others.Select(a => a.ToString("X")).ToList();
+            Tail();
+        }
+        long tail; /* .NET moves its objects when it tidies up: a fixed place that always holds where this one is, 0 when nothing moves here */
+        async void Tail()
+        {
+            tail = 0;
+            if (S.Shapes.Engine is not NetView e || kind == 0)
+                return;
+            long at = At;
+            long slot = await System.Threading.Tasks.Task.Run(() => { try { return e.Follow(at); } catch (Exception x) when (x is BadAddress or InvalidOperationException or TimeoutException or System.IO.IOException) { return 0; } });
+            if (At == at && S.Shapes?.Engine == e)
+                tail = slot;
+        }
+        /// <summary>Goes along when the object was moved; what is open, marked and filtered stays.</summary>
+        void Along()
+        {
+            if (tail == 0 || !S.Game.TryRead(tail, S.Game.PtrSize, out var b))
+                return;
+            long now = S.Game.Is64 ? BitConverter.ToInt64(b, 0) : BitConverter.ToUInt32(b, 0);
+            if (now <= 0x10000 || now == At)
+                return;
+            int? off = Sel?.Block == root ? Sel.Slot.Offset : null;
+            root.At = now;
+            Load();
+            if (off != null)
+                Slots.SelectedItem = rows.FirstOrDefault(r => r.Block == root && r.Slot.Offset == off);
         }
         /// <summary>Reads a block's fields anew, keeping open what was open.</summary>
         void Fill(Block b)
@@ -408,6 +434,7 @@ namespace PCEngine
                     Map.Show(S, At);
                 return;
             }
+            Along();
             if (beat % 12 == 0)
                 Check();
             Read();

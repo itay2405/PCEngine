@@ -444,7 +444,6 @@ namespace PCEngine
                 for (int c = 0; c < rows[r].Length; c++)
                 {
                     var t = Words(rows[r][c]);
-                    t.MaxWidth = 330;
                     t.Margin = new Thickness(0, 4, 26, 4);
                     if (r == 0)
                         t.Foreground = Ui.Brush("Muted");
@@ -453,7 +452,25 @@ namespace PCEngine
                     g.Children.Add(t);
                 }
             }
-            return new Border { Background = Ui.Brush("Surface2"), CornerRadius = new CornerRadius(6), Padding = new Thickness(13, 5, 0, 5), Margin = new Thickness(0, 4, 0, 12), HorizontalAlignment = HorizontalAlignment.Left, Child = g };
+            var box = new Border { Background = Ui.Brush("Surface2"), CornerRadius = new CornerRadius(6), Padding = new Thickness(13, 5, 0, 5), Margin = new Thickness(0, 4, 0, 12), HorizontalAlignment = HorizontalAlignment.Left, Child = g };
+            var cells = g.Children.OfType<TextBlock>().ToList();
+            var wants = new double[g.ColumnDefinitions.Count];
+            foreach (var t in cells)
+            {
+                t.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                wants[Grid.GetColumn(t)] = Math.Max(wants[Grid.GetColumn(t)], t.DesiredSize.Width);
+            }
+            var all = new Grid { Children = { box } };
+            all.SizeChanged += (o, e) =>
+            { // as wide as it wants to be; when there is less room, everyone gives in as far as their longest word
+                bool tight = wants.Sum() + 13 > all.ActualWidth;
+                box.HorizontalAlignment = tight ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
+                for (int c = 0; c < wants.Length; c++)
+                    g.ColumnDefinitions[c].Width = tight ? new GridLength(wants[c], GridUnitType.Star) : GridLength.Auto;
+                foreach (var t in cells)
+                    t.Margin = new Thickness(0, 4, tight ? 14 : 26, 4);
+            };
+            return all;
         }
         static Lesson Titled(string title) => Course.All.First(l => l.Title == title);
         /// <summary>The lines a lesson gives to copy.</summary>

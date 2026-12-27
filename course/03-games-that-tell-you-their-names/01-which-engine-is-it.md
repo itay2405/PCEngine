@@ -25,7 +25,7 @@ You see the engine from the outside, by the files that lie next to the game:
 | `love.dll`, `lua51.dll`, or files that end in `.lua` | Lua | Names, often the scripts |
 | `nw.dll`, or `resources\app.asar` | a web page (JavaScript) | Names, and the scripts themselves |
 | `re_chunk_000.pak` | RE Engine | Names of classes and values |
-| none of these | the makers' own engine, mostly in C++ | Sometimes the names of classes. Otherwise parts 1, 2 and 4 of this course |
+| none of these | an engine of their own | Mostly C++. Sometimes the names of classes, otherwise parts 1, 2 and 4 of this course |
 
 You don't have to learn the table by heart: PCEngine looks at the game and says it. But you should know what it means.
 

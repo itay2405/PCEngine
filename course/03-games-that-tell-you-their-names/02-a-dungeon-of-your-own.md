@@ -13,7 +13,7 @@ For the next lessons you need a game that is real, that is big, that costs nothi
 
 You need two things:
 
-- the game made anew, from the page of its makers: https://github.com/Interkarma/daggerfall-unity/releases
+- the game made anew, from the page of [its makers](https://github.com/Interkarma/daggerfall-unity/releases)
 - the pictures, texts and sounds of the old game. It is free in Steam: search for *The Elder Scrolls II: Daggerfall*
 
 ## Do
