@@ -1321,18 +1321,21 @@ namespace PCEngine
             public static double Rounded(Field f, double v) => f.Kind switch { Kind.Float => (float)v, Kind.Double => v, _ => Math.Round(v) };
         }
 
-        List<Idea> ideas; IEngine ideasOf; readonly object looking = new();
+        List<Idea> ideas; IEngine ideasOf; int ideasFrom; readonly object looking = new();
         /// <summary>The cheats this game's names suggest; looked for once, and again when asked.</summary>
         public List<Idea> Ideas(bool again = false)
         {
             var e = E;
+            // these load their scripts as the game goes on: a fight or a level brings new classes
+            int own = e is GodotView or LuaView or JsView ? e.Classes().Count(c => c.Module == "game") : 0;
             lock (looking)
             {
-                if (again || ideas == null || ideasOf != e)
+                if (again || ideas == null || ideasOf != e || ideasFrom != own)
                 {
                     var clock = System.Diagnostics.Stopwatch.StartNew();
                     ideas = PCEngine.Cheats.Find(e, x64: G.Is64, tags: Tags, roads: Roads, there: There(), fits: m => m.Code == 0 || Answers.Problem(G, m.Code, m.Gives) == null);
                     ideasOf = e;
+                    ideasFrom = own;
                     Log.Write($"cheats: {ideas.Count} in {clock.Elapsed.TotalSeconds:0.0} s");
                 }
                 return ideas;

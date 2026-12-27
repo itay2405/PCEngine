@@ -353,6 +353,7 @@ return 'yes' if a == b else 'vars'";
                     foreach (var k in defs)
                         if (k.Script)
                             k.Info = null;
+                    Look(true); // an editor's Godot gives every object of the script new variables
                     return null;
                 }
                 catch (Exception e) when (e is TimeoutException or FormatException) { return e.Message; }

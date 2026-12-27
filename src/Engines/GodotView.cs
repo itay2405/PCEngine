@@ -336,7 +336,7 @@ return JSON.stringify(out)";
                 try
                 {
                     var ids = strange.ToList();
-                    var said = G.Json($"var o := []\nfor i in [{string.Join(", ", ids.Select(x => x.Value))}]:\n\tvar x = instance_from_id(i)\n\to.append(x.get_class() if x else \"\")\nreturn JSON.stringify(o)");
+                    var said = G.Json($"var o := []\nfor i in [{string.Join(", ", ids.Select(x => x.Value))}]:\n\tvar x = instance_from_id(i)\n\to.append({(three ? "x.get_class()" : "str(x).get_slice(\"<\", str(x).get_slice_count(\"<\") - 1).get_slice(\"#\", 0)" /* the few classes scripts don't know refuse every call */)} if x else \"\")\nreturn JSON.stringify(o)");
                     int j = 0;
                     foreach (var n in said.EnumerateArray())
                         if (byName.TryGetValue(n.GetString() ?? "", out var d))

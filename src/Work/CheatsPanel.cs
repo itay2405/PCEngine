@@ -327,7 +327,7 @@ namespace PCEngine
         async Task Look(bool more)
         {
             var e = S.Shapes?.Engine;
-            if (e == null || busy || !more && done == e)
+            if (e == null || busy || !more && done == e && e is not (GodotView or LuaView or JsView) /* their scripts come as the game goes on */)
                 return;
             busy = true;
             int me = ++looks;

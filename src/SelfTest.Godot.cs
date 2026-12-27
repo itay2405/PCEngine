@@ -20,14 +20,16 @@ namespace PCEngine
                 Check("no Godot players here to test on", true);
                 return;
             }
-            foreach (var dir in all)
+            // the same game, run by the editor instead of an exported player: how the course's reader starts one
+            var editors = Directory.Exists(Path.Combine(root, "editors")) ? all.Select(d => (d, Directory.GetFiles(Path.Combine(root, "editors", Path.GetFileName(d)) is var there && Directory.Exists(there) ? there : d, "Godot_v4*_win64.exe").FirstOrDefault())).Where(x => x.Item2 != null).ToArray() : Array.Empty<(string, string)>();
+            foreach (var (dir, exe) in all.Select(d => (d, Path.Combine(d, "Practice.exe"))).Concat(editors))
             {
-                File.Delete(Path.Combine(dir, "said.txt"));
-                var v = Path.GetFileName(dir);
+                File.Delete(Path.Combine(Path.GetDirectoryName(exe), "said.txt"));
+                var v = Path.GetFileName(dir) + (exe.EndsWith("Practice.exe") ? "" : " from the editor");
                 bool three = v[0] == '3';
-                using var q = Process.Start(new ProcessStartInfo(Path.Combine(dir, "Practice.exe"), three ? "--no-window" : "--headless") { WorkingDirectory = dir, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, UseShellExecute = false, CreateNoWindow = true });
+                using var q = Process.Start(new ProcessStartInfo(exe, three ? "--no-window" : exe.EndsWith("Practice.exe") ? "--headless" : $"--headless --path \"{dir}\"") { WorkingDirectory = dir, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, UseShellExecute = false, CreateNoWindow = true });
                 string last = "";
-                var note = Path.Combine(dir, "said.txt");
+                var note = Path.Combine(Path.GetDirectoryName(exe), "said.txt");
                 q.OutputDataReceived += (s, e) => { };
                 q.BeginOutputReadLine();
                 q.ErrorDataReceived += (s, e) => { };
@@ -74,6 +76,8 @@ namespace PCEngine
                     var live = e.Instances(hero.Id, 9);
                     Is("both heroes are found", live.Count == 2, string.Join(" ", live.Select(a => $"{a:X} {e.Get(e.ClassAt(a)).Name}")));
                     long at = live.First(a => e.Get(e.ClassAt(a)).Name == "Hero"), boss = live.First(a => a != at);
+                    string[] they = { e.Talk("it", at), e.Talk("it", boss) };
+                    void Again() => (at, boss) = (e.Meant(they[0]), e.Meant(they[1])); // the editor's Godot moves an object's variables when its script changes
                     Is("its values", p.TryRead(at + F("health").Offset, 8, out var hb) && BitConverter.ToDouble(hb) == 100 && p.I64(at + F("gold").Offset) == 250, $"{at:X}");
                     var sh = new Shapes(p, e, new Layouts());
                     var slots = sh.Read(at, sh.SizeOf(at));
@@ -129,7 +133,7 @@ namespace PCEngine
                     {
                         try
                         {
-                            return e.Invoke(M(n), at, a);
+                            return e.Invoke(M(n), e.Meant(they[0]), a);
                         }
                         catch (Exception x) when (x is NotSupportedException or TimeoutException) { return x.Message; }
                     }
@@ -153,14 +157,18 @@ namespace PCEngine
                     Is("new variables are refused", wrong?.StartsWith("Variables") == true, wrong);
                     var hp = BitConverter.ToDouble(p.Read(at + F("health").Offset, 8));
                     wrong = e.Rewrite(hero.Id, text.Replace("health -= real", "health += real"));
+                    Again();
                     var r3 = Call("take_hit", "3", "1");
                     Is("a changed script runs, and nothing is forgotten", wrong == null && r3 == "3" && BitConverter.ToDouble(p.Read(at + F("health").Offset, 8)) == hp + 3 && p.I64(at + F("gold").Offset) == 999 && (three || e.Get(hero.Id).Fields.First(f => f.Name == "made") is var made && p.I64(made.At) == 2), $"{wrong} {r3} {hp} {last}");
                     Is("the boss has it too", e.Invoke(M("take_hit"), boss, new[] { "4", "1" }) == "4" && BitConverter.ToDouble(p.Read(boss + F("health").Offset, 8)) == 104);
-                    Is("and it is put back", e.Rewrite(hero.Id, e.Original(hero.Id)) == null && e.Original(hero.Id) == null && Call("take_hit", "3", "1") == "3" && BitConverter.ToDouble(p.Read(at + F("health").Offset, 8)) == hp);
+                    var undone = e.Rewrite(hero.Id, e.Original(hero.Id));
+                    Again();
+                    Is("and it is put back", undone == null && e.Original(hero.Id) == null && Call("take_hit", "3", "1") == "3" && BitConverter.ToDouble(p.Read(at + F("health").Offset, 8)) == hp);
                     string Hit() => Call("take_hit", "3", "1");
                     var fixes = new[] { ((IEngine)e).Always(M("take_hit"), "7"), Hit(), ((IEngine)e).Always(M("take_hit"), "8"), ((IEngine)e).Always(M("rename"), "Bob"), Call("rename", "x"), ((IEngine)e).Always(M("heal"), null), ((IEngine)e).Always(M("take_hit"), null, true), ((IEngine)e).Always(M("rename"), null, true), ((IEngine)e).Always(M("heal"), null, true), Hit() };
                     Is("one always answers the same", fixes[0] == null && fixes[1] == "7" && fixes[2]?.Contains("Put that back") == true && fixes[3] == null && fixes[4].Contains("Bob") && !fixes[4].Contains("now") && fixes[5] == null, string.Join(" | ", fixes));
                     Is("until it is put back", fixes[6] == null && fixes[7] == null && fixes[8] == null && fixes[9] == "3" && e.Source(hero.Id) == text, string.Join(" | ", fixes));
+                    Again();
                     Is("lines of its own language", e.Talk("tree.root.get_node(\"Game\").score * 6", 0) == "42" && e.Talk("it.gold", at) == "999" && e.Talk("var x = 2\nit.gold = 500 * x", at) == "Done." && p.I64(at + F("gold").Offset) == 1000);
                     string bad;
                     try
