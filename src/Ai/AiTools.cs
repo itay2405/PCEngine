@@ -392,6 +392,8 @@ namespace PCEngine
         }
         string AttachFile(string path)
         {
+            if (!Disk.Here(path))
+                throw new ArgumentException("Only files on this PC can be read.");
             Tell(() => { try { S.OpenFile(path); return true; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new InvalidOperationException(e.Message); } });
             for (int i = 0; i < 1200 && On(() => { S.Study(G.Main.Base); return S.Studying != null || S.EngineNote == "Reading the engine\u2026"; }); i++)
                 Thread.Sleep(50);

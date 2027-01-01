@@ -154,7 +154,11 @@ namespace PCEngine
                 try
                 {
                     c.Connect(ms);
-                    return c;
+                    using var me = WindowsIdentity.GetCurrent();
+                    if (c.GetAccessControl().GetOwner(typeof(SecurityIdentifier)) is SecurityIdentifier owner && (owner == me.User || owner.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid)))
+                        return c;
+                    c.Dispose();
+                    throw new InvalidOperationException("Another user's program answers in PCEngine's place, so nothing was asked.");
                 }
                 catch (Exception e) when (e is TimeoutException or IOException) { c.Dispose(); return null; }
                 catch (UnauthorizedAccessException) { c.Dispose(); throw new InvalidOperationException("PCEngine runs as administrator, so the program that talks to it has to as well."); }
