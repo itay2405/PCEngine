@@ -127,7 +127,7 @@ namespace PCEngine
             lock (one)
             {
                 var h = (IntPtr)(++turn);
-                SymSetOptions(0x2 | 0x200 | 0x1000 | 0x10000 | 0x80000); /* plain names, no dialogs, not the _NT_SYMBOL_PATH servers */
+                SymSetOptions(0x2 | 0x80 | 0x200 | 0x1000 | 0x10000 | 0x80000); /* plain names, no dialogs, not the _NT_SYMBOL_PATH servers, not the folder the program names itself: it can be on another computer */
                 if (!SymInitializeW(h, System.IO.Path.GetDirectoryName(path), false))
                     return o;
                 try

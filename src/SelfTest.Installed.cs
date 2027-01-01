@@ -63,6 +63,13 @@ namespace PCEngine
                 Make(@"xbox\Broken\Content\appxmanifest.xml");
                 var x = Installed.Xbox(Path.Combine(root, "xbox")).ToList();
                 Check("installed: an Xbox game starts by its package", x.Count == 1 && x[0].Name == "Gamma Ray" && x[0].Start == @"shell:AppsFolder\Some.Gamma_8wekyb3d8bbwe!Game", string.Join(",", x.Select(g => g.Start)));
+                string Starts(string id, string app, string head = "")
+                {
+                    File.WriteAllText(Path.Combine(root, @"xbox\Gamma\Content\appxmanifest.xml"), head + $"<Package><Identity Name=\"{id}\" Publisher=\"CN=X\"/><Applications><Application Id=\"{app}\"/></Applications></Package>");
+                    return Installed.Xbox(Path.Combine(root, "xbox")).Select(g => g.Start ?? "none").FirstOrDefault() ?? "unread";
+                }
+                Check("installed: a package that leads elsewhere isn't started, one with a DTD isn't read", Starts(@"..\..\x", "A") == "none" && Starts("A", "a b") == "none" && Starts("A", "B").EndsWith("!B") && Starts("A", "B", "<!DOCTYPE Package [<!ENTITY x \"y\">]>") == "unread");
+                Check("only paths on this PC count as here", Disk.Here(@"C:\a\b.lua") && Disk.Here("scripts/a.lua") && !Disk.Here(@"\\other\share\a.lua") && !Disk.Here("//other/share/a.lua") && !Disk.Here(@"\\?\UNC\other\share\a") && !Disk.Here(@"\??\UNC\other\share\a") && !Disk.Here(@"/\other/a") && !Disk.Here(""));
                 Check("installed: no Steam", !Installed.Steam(null).Any() && !Installed.Steam(Path.Combine(root, "nowhere")).Any());
                 Check("installed: where a program runs from", Installed.PathOf(Environment.ProcessId)?.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase) == true, Installed.PathOf(Environment.ProcessId));
             }

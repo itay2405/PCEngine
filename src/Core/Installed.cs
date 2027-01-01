@@ -86,7 +86,7 @@ namespace PCEngine
                 }
         }
         static IEnumerable<Installed> Gog() => Keys(@"SOFTWARE\WOW6432Node\GOG.com\Games", (id, k) => new Installed { Store = "GOG", Name = k.GetValue("gameName") as string, Folder = k.GetValue("path") as string });
-        static IEnumerable<Installed> Ubisoft() => Keys(@"SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs", (id, k) => { var dir = (k.GetValue("InstallDir") as string)?.Replace('/', '\\').TrimEnd('\\'); return new Installed { Store = "Ubisoft", Name = dir == null ? null : Path.GetFileName(dir), Folder = dir, Start = $"uplay://launch/{id}/0" }; });
+        static IEnumerable<Installed> Ubisoft() => Keys(@"SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs", (id, k) => { var dir = (k.GetValue("InstallDir") as string)?.Replace('/', '\\').TrimEnd('\\'); return new Installed { Store = "Ubisoft", Name = dir == null ? null : Path.GetFileName(dir), Folder = dir, Start = id.All(char.IsAsciiDigit) ? $"uplay://launch/{id}/0" : null }; });
         public static IEnumerable<Installed> Xbox(string root)
         {
             if (!Directory.Exists(root))
@@ -100,16 +100,17 @@ namespace PCEngine
                 XElement x;
                 try
                 {
-                    x = XDocument.Load(f).Root;
+                    using var r = XmlReader.Create(f, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+                    x = XDocument.Load(r).Root;
                 }
                 catch (Exception e) when (Bad(e)) { continue; }
                 XElement At(string n) => x.Descendants().FirstOrDefault(e => e.Name.LocalName == n);
                 var name = At("DisplayName")?.Value;
                 if (string.IsNullOrEmpty(name) || name.StartsWith("ms-resource"))
                     name = Path.GetFileName(g);
-                var who = At("Identity");
-                var app = (string)At("Application")?.Attribute("Id");
-                yield return new Installed { Store = "Xbox", Name = name, Folder = dir, Start = who == null || app == null ? null : $@"shell:AppsFolder\{(string)who.Attribute("Name")}_{Maker((string)who.Attribute("Publisher"))}!{app}" };
+                string who = (string)At("Identity")?.Attribute("Name"), maker = (string)At("Identity")?.Attribute("Publisher"), app = (string)At("Application")?.Attribute("Id");
+                static bool Word(string s) => s != null && Regex.IsMatch(s, @"^[A-Za-z0-9.\-]+\z"); // Windows is asked to open it: nothing that leads elsewhere
+                yield return new Installed { Store = "Xbox", Name = name, Folder = dir, Start = Word(who) && Word(app) && maker != null ? $@"shell:AppsFolder\{who}_{Maker(maker)}!{app}" : null };
             }
         }
         /// <summary>The thirteen letters Windows makes of a publisher's name, which end the name of every package of theirs.</summary>

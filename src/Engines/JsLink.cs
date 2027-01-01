@@ -113,7 +113,10 @@ namespace PCEngine
                     var all = JsonDocument.Parse(http.GetStringAsync("http://127.0.0.1:9229/json/list").Result).RootElement;
                     using var ws = new ClientWebSocket();
                     using var stop = new CancellationTokenSource(5000);
-                    ws.ConnectAsync(new Uri(all[0].GetProperty("webSocketDebuggerUrl").GetString()), stop.Token).Wait(stop.Token);
+                    var at = new Uri(all[0].GetProperty("webSocketDebuggerUrl").GetString());
+                    if (!at.IsLoopback)
+                        break; // whoever answers on this port may name another computer
+                    ws.ConnectAsync(at, stop.Token).Wait(stop.Token);
                     string Ask(string js)
                     {
                         var b = JsonSerializer.SerializeToUtf8Bytes(new

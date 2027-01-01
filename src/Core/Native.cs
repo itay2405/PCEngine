@@ -1,6 +1,8 @@
 using System;
 using System.Runtime.InteropServices;
 
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)] // Windows' own libraries only: never one of the same name lying beside PCEngine, as in a downloads folder
+
 namespace PCEngine
 {
     static unsafe partial class N
@@ -24,6 +26,15 @@ namespace PCEngine
 
     public static class Disk
     {
+        /// <summary>Whether a path leads to a drive of this PC. A path out of a game, a file or an AI's question may name another computer, and Windows signs in to that one with the user's password hash as soon as it is opened.</summary>
+        public static bool Here(string path)
+        {
+            try
+            {
+                return System.IO.Path.GetFullPath(path) is var p && char.IsAsciiLetter(p[0]) && p[1..].StartsWith(@":\");
+            }
+            catch (Exception e) when (e is ArgumentException or NotSupportedException or System.IO.IOException) { return false; }
+        }
         /// <summary>Puts a whole new text in place of a file, so that a crash never leaves half of one. A virus scanner or a backup may hold the old file for a moment: that is waited out.</summary>
         public static void Save(string file, string text)
         {

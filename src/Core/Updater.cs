@@ -139,6 +139,9 @@ namespace PCEngine
                 }
                 File.Move(part, Staged, true);
             }
+            using var held = File.OpenRead(Staged); // nobody can change it between this check and its first start
+            if (!Same(Staged, r))
+                throw new InvalidDataException("The update changed after it was downloaded, so it wasn't used.");
             var i = FileVersionInfo.GetVersionInfo(Staged);
             if (new Version(i.FileMajorPart, i.FileMinorPart, i.FileBuildPart) != r.Version)
                 throw new InvalidDataException($"The file in release {r.Version} is another version, so it wasn't used."); // an older build would update forever
