@@ -40,6 +40,8 @@ namespace PCEngine
         {
             if (source == "" || source[0] is not ('@' or '='))
                 return source;
+            if (!Disk.Here(source[1..]))
+                return null; // the game isn't asked to open it either
             var name = source[1..].Replace('/', '\\').TrimStart('.', '\\');
             if (source[1..] is var whole && Path.IsPathRooted(whole) && File.Exists(whole))
                 return File.ReadAllText(whole);

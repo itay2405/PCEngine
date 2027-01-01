@@ -610,6 +610,8 @@ namespace PCEngine
             }
             if (file != null)
             {
+                if (!Disk.Here(file))
+                    throw new ArgumentException("Only files on this PC can be read.");
                 if (!File.Exists(file))
                     throw new ArgumentException($"There is no file {file}.");
                 var name = Regex.Replace(Path.GetFileName(file), @"\.[0-9A-F]{8}-[0-9A-F]+\.old$", "");

@@ -44,6 +44,16 @@
 - .NET games: a call could fail for a moment while .NET was compiling the function anew.
 - The practice game wipes the old world when a new one begins, as real games do.
 
+## 1.3.1
+
+**Security**
+
+- A Lua game's script, or the debugging information inside a program, could name a file on another computer. PCEngine opened it, and Windows then sends your sign-in, scrambled, to that computer. Only drives of this PC are read now, also when an AI asks for a file.
+- An AI's program makes sure that it talks to your PCEngine, not to one another user of this PC put in its place.
+- An update can't be exchanged between its check and its first start.
+- A JavaScript game's debugger is only used on this PC, and Xbox and Ubisoft games are started only by proper names.
+- Windows' own libraries are loaded from Windows only, never from the folder PCEngine lies in.
+
 ## 1.3.0
 
 **From a number to a cheat, in any game**
