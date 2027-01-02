@@ -6,6 +6,7 @@ namespace PCEngine
 {
     public static class Program
     {
+        [System.Runtime.InteropServices.DllImport("shell32.dll")] static extern void SHChangeNotify(int what, uint flags, IntPtr a, IntPtr b);
         [STAThread]
         public static int Main(string[] a)
         {
@@ -94,7 +95,7 @@ namespace PCEngine
             if (a.Length == 1 && System.IO.File.Exists(a[0]))
                 w.Loaded += (s, e) => w.OpenFile(a[0]); // a file dropped on the exe
             if (Setup.Installed)
-                System.Threading.Tasks.Task.Run(() => { Updater.Sweep(); try { Setup.Register(); } catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException) { Log.Write("installed apps: " + e.Message); } /* after an update its version is new */ });
+                System.Threading.Tasks.Task.Run(() => { Updater.Sweep(); SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero); /* an update may have brought a new icon */ try { Setup.Register(); } catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException) { Log.Write("installed apps: " + e.Message); } /* after an update its version is new */ });
             AiLink.Serve(w.Session, true);
             return app.Run(w);
         }
